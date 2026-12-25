@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerMapa } from '../src/regras/mapa.js';
+import { ALTURA_MURO, ARVORE, TILE, lerMapa } from '../src/regras/mapa.js';
+import { RAIO_TRONCO, contornarTroncos, criarDesvio } from '../src/regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import {
   GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, golpeAcerta, pensarGoblin, sofrerDano,
@@ -15,6 +16,60 @@ test('mapa: todo goblin alcança o herói e nenhum o vê no começo', () => {
     assert.ok(distancias[y * mapa.largura + x] > 0, `goblin preso em ${x},${y}`);
     const longe = Math.hypot(goblin.x - mapa.heroi.x, goblin.y - mapa.heroi.y);
     assert.ok(longe > GOBLIN.visao, `goblin perto demais em ${x},${y}`);
+  }
+});
+
+test('mapa: nenhuma árvore invade parede ou lago', () => {
+  const { celulas } = lerMapa();
+  const lista = (letras) => celulas.flatMap((linha, y) => linha.flatMap((letra, x) => (
+    letras.includes(letra) ? [{ letra, x, y }] : [])));
+  for (const arvore of lista('T')) {
+    const centro = (arvore.x + 0.5) * TILE;
+    const base = (arvore.y + 1) * TILE;
+    for (const outro of lista('#~')) {
+      const esquerda = outro.x * TILE;
+      const pe = (outro.y + 1) * TILE;
+      const topo = pe - (outro.letra === '#' ? ALTURA_MURO : TILE);
+      const invade = centro + ARVORE.direita > esquerda
+        && centro - ARVORE.esquerda < esquerda + TILE
+        && base > topo && base - ARVORE.altura < pe;
+      assert.ok(!invade, `árvore em ${arvore.x},${arvore.y} invade ${outro.letra} em ${outro.x},${outro.y}`);
+    }
+  }
+});
+
+// Anda em linha reta por `segundos` e devolve onde parou, conferindo que nunca entra no tronco.
+function andar(inicio, direcao, troncos, segundos, quadros = 60) {
+  const ponto = { ...inicio };
+  const desvio = criarDesvio();
+  const tamanho = Math.hypot(direcao.x, direcao.y);
+  const velocidade = { x: (direcao.x / tamanho) * 82, y: (direcao.y / tamanho) * 82 };
+  for (let i = 0; i < segundos * quadros; i++) {
+    const v = contornarTroncos(ponto, velocidade, troncos, 1 / quadros, desvio);
+    ponto.x += v.x / quadros;
+    ponto.y += v.y / quadros;
+    for (const t of troncos) assert.ok(Math.hypot(ponto.x - t.x, ponto.y - t.y) > RAIO_TRONCO - 1, 'entrou no tronco');
+  }
+  return ponto;
+}
+
+test('troncos: em qualquer direção, o herói contorna em vez de travar', () => {
+  for (const quadros of [30, 60, 120]) {
+    for (let graus = 0; graus < 360; graus += 15) {
+      for (const lateral of [-6, 0, 6]) {
+        const d = { x: Math.cos((graus * Math.PI) / 180), y: Math.sin((graus * Math.PI) / 180) };
+        const inicio = { x: -d.x * 30 - d.y * lateral, y: -d.y * 30 + d.x * lateral };
+        const fim = andar(inicio, d, [{ x: 0, y: 0 }], 1.2, quadros);
+        assert.ok(fim.x * d.x + fim.y * d.y > 30, `travou a ${graus} graus, ${quadros} quadros`);
+      }
+    }
+  }
+});
+
+test('troncos: contorna duas árvores coladas, mesmo mirando no vão', () => {
+  const par = [{ x: -8, y: 0 }, { x: 8, y: 0 }];
+  for (const x of [-9, -1, 0, 1, 9]) {
+    assert.ok(andar({ x, y: 40 }, { x: 0, y: -1 }, par, 2).y < -30, `travou em x=${x}`);
   }
 });
 

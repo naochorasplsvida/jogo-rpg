@@ -20,7 +20,8 @@ export const GOBLIN = {
   preparo: 420, // aviso antes do golpe: é a chance de o jogador recuar
   descanso: 650,
   atordoado: 260,
-  armas: ['adaga', 'faca', null], // distribuídas em sequência; null luta com as mãos
+  golpe: 240, // duração da animação de ataque
+  armas: ['adaga', 'faca', 'punho'], // distribuídas em sequência
 };
 
 export function criarLutador(vida) {

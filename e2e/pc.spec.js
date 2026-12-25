@@ -121,18 +121,86 @@ test('o cenário se mexe e alguns goblins têm adaga ou faca', async ({ page }) 
       agua: agua.texture.key,
       peixe: [peixe.x, peixe.y],
       copas: cena.altos.filter((a) => a.imagens.length === 2).map((a) => a.imagens[0].x).join(),
-      armas: cena.goblins.map((g) => g.arma?.texture.key ?? null),
+      armas: cena.goblins.map((g) => g.arma.texture.key),
     };
   });
   const antes = await ler();
   expect(antes.armas.filter((a) => a === 'adaga').length).toBeGreaterThan(0);
   expect(antes.armas.filter((a) => a === 'faca').length).toBeGreaterThan(0);
-  expect(antes.armas).toContain(null);
+  expect(antes.armas).toContain('punho');
   await expect.poll(async () => (await ler()).agua).not.toBe(antes.agua);
   await page.waitForTimeout(500);
   const depois = await ler();
   expect(depois.peixe).not.toEqual(antes.peixe);
   expect(depois.copas).not.toBe(antes.copas);
+  expect(erros).toEqual([]);
+});
+
+test('goblins atacam com movimento, e a arma volta para a mão', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  // Põe o herói ao lado de cada tipo de goblin e grava a arma quadro a quadro.
+  for (const tipo of ['adaga', 'faca', 'punho']) {
+    const quadros = await page.evaluate(async (nome) => {
+      const cena = window.jogo.scene.getScene('jogo');
+      cena.heroi.lutador.vida = 100;
+      const goblin = cena.goblins.find((g) => g.nomeArma === nome);
+      cena.heroi.body.reset(goblin.x + 14, goblin.y);
+      const lista = [];
+      const inicio = cena.agora;
+      await new Promise((pronto) => {
+        const anotar = () => {
+          lista.push({
+            distancia: Math.hypot(goblin.arma.x - goblin.x, goblin.arma.y - goblin.y),
+            golpeando: cena.agora < goblin.golpeAte,
+            preparando: goblin.lutador.estado === 'preparando',
+            visivel: goblin.arma.visible,
+            x: goblin.x,
+            angulo: goblin.arma.rotation,
+          });
+          if (cena.agora - inicio > 1100) { cena.events.off('postupdate', anotar); pronto(); }
+        };
+        cena.events.on('postupdate', anotar);
+      });
+      cena.heroi.body.reset(cena.mapa.heroi.x, cena.mapa.heroi.y);
+      return lista;
+    }, tipo);
+    const golpe = quadros.filter((q) => q.golpeando);
+    const calmo = quadros.filter((q) => !q.golpeando && !q.preparando);
+    expect(golpe.length, tipo).toBeGreaterThan(3);
+    if (tipo === 'punho') {
+      expect(golpe.every((q) => q.visivel)).toBe(true);
+      const xs = golpe.map((q) => q.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(3); // investida do corpo
+    } else {
+      const angulos = golpe.map((q) => q.angulo);
+      expect(Math.max(...angulos) - Math.min(...angulos), tipo).toBeGreaterThan(0.8); // o corte
+      // A mão fica a cerca de 5 px do centro; a folga cobre um passo e o avanço do golpe.
+      expect(Math.max(...calmo.map((q) => q.distancia)), tipo).toBeLessThan(6.5);
+      expect(Math.max(...golpe.map((q) => q.distancia)), tipo).toBeLessThan(10);
+    }
+  }
+  expect(erros).toEqual([]);
+});
+
+test('o herói contorna um tronco ao andar contra ele', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  // Árvore isolada em (20,13), longe dos goblins: tenta de baixo, dos lados e na diagonal.
+  const centro = { x: 20.5 * 16, y: 13.5 * 16 };
+  for (const [teclas, dx, dy] of [[['KeyW'], 0, -1], [['KeyS'], 0, 1], [['KeyA'], -1, 0], [['KeyW', 'KeyA'], -0.7, -0.7]]) {
+    await page.evaluate(([x, y]) => {
+      const cena = window.jogo.scene.getScene('jogo');
+      cena.goblins.forEach((g) => { g.lutador.estado = 'parado'; });
+      cena.heroi.body.reset(x, y - 4);
+    }, [centro.x - dx * 26, centro.y - dy * 26]);
+    for (const tecla of teclas) await page.keyboard.down(tecla);
+    await expect.poll(async () => {
+      const { heroi } = await lerEstado(page);
+      return (heroi.x - centro.x) * dx + (heroi.y - centro.y) * dy;
+    }, { timeout: 3000, message: teclas.join('+') }).toBeGreaterThan(14);
+    for (const tecla of teclas) await page.keyboard.up(tecla);
+  }
   expect(erros).toEqual([]);
 });
 
