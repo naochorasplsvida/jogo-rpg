@@ -165,3 +165,33 @@ test('dá para pausar com o outro dedo na alavanca, e o herói não sai andando 
   expect([depois.heroi.x, depois.heroi.y]).toEqual([antes.heroi.x, antes.heroi.y]);
   expect(erros).toEqual([]);
 });
+
+test('com o direcional escondido, o herói continua andando e o painel não atrapalha os controles', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('jogo-rpg:configuracoes', JSON.stringify({ diagnostico: true, esconderDirecional: true }));
+  });
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await expect(page.locator('#alavanca')).toBeHidden();
+  const caixa = async (seletor) => page.locator(seletor).boundingBox();
+  const painel = await caixa('#diagnostico');
+  for (const seletor of ['#vida', '#goblins', '#fps', '#pausar', '#atacar']) {
+    const c = await caixa(seletor);
+    const cobre = painel.x < c.x + c.width && c.x < painel.x + painel.width
+      && painel.y < c.y + c.height && c.y < painel.y + painel.height;
+    expect(cobre, seletor).toBe(false);
+  }
+  const antes = await lerEstado(page);
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await tocar('touchStart', { x: 100, y: 250, id: 1 });
+  for (let i = 0; i < 20; i++) {
+    await tocar('touchMove', { x: 60 - (i % 2) * 5, y: 250, id: 1 });
+    await page.waitForTimeout(30);
+  }
+  await expect.poll(async () => (await lerEstado(page)).heroi.x).toBeLessThan(antes.heroi.x - 10);
+  await expect.poll(async () => Number(await page.locator('#diagnostico [data-nome="toques"] td').last().textContent())).toBeGreaterThan(2);
+  await tocar('touchEnd');
+  await page.screenshot({ path: `test-results/${info.project.name}-sem-direcional.png` });
+  expect(erros).toEqual([]);
+});

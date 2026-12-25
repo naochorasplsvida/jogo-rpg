@@ -1,6 +1,12 @@
 // Escolhas da tela de configurações, guardadas no navegador entre uma visita e outra.
 const CHAVE = 'jogo-rpg:configuracoes';
-export const PADRAO = { graficosSimples: false, poucaAnimacao: false, mostrarFps: true };
+export const PADRAO = {
+  graficosSimples: false,
+  poucaAnimacao: false,
+  mostrarFps: true,
+  diagnostico: false, // temporário, ver diagnostico.js
+  esconderDirecional: false, // só vale com o diagnóstico ligado
+};
 
 // Sem permissão para guardar, ou com dados estragados, o jogo abre no padrão.
 export function criarConfiguracoes(abrirGuarda = () => window.localStorage) {

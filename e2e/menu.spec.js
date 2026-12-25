@@ -62,7 +62,7 @@ test('mudar as opções e jogar em seguida não perde o começo da partida', asy
     document.getElementById('botao-painel').click();
   });
   await expect.poll(async () => (await lerEstado(page)).fase).toBe('jogando');
-  expect((await lerCena(page)).opcoes).toEqual({ graficosSimples: false, poucaAnimacao: true, mostrarFps: true });
+  expect((await lerCena(page)).opcoes).toMatchObject({ graficosSimples: false, poucaAnimacao: true, mostrarFps: true });
   await expect(page.locator('#fps')).toBeVisible();
   expect(erros).toEqual([]);
 });
@@ -108,6 +108,7 @@ test('os menus cabem na tela, têm alvos grandes e funcionam pelo teclado', asyn
     await page.setViewportSize(tamanho);
     const cabe = async (...alvos) => {
       for (const alvo of alvos) {
+        await alvo.scrollIntoViewIfNeeded(); // em telas baixas, as configurações rolam
         const c = await alvo.boundingBox();
         expect(c.x >= 0 && c.y >= 0 && c.x + c.width <= tamanho.width && c.y + c.height <= tamanho.height,
           `${tamanho.width}x${tamanho.height}`).toBe(true);
@@ -118,7 +119,7 @@ test('os menus cabem na tela, têm alvos grandes e funcionam pelo teclado', asyn
     await botao(page, 'Configurações').focus();
     await page.keyboard.press('Enter');
     await expect(botao(page, 'Voltar')).toBeFocused();
-    await cabe(botao(page, 'Voltar'), page.getByRole('tab'), ...await page.locator('.opcao').all());
+    await cabe(botao(page, 'Voltar'), page.getByRole('tab'), ...await page.locator('.opcao:visible').all());
     await page.keyboard.press('Escape');
     await expect(botao(page, 'Configurações')).toBeFocused();
   }
@@ -178,4 +179,73 @@ test('Esc pausa, volta das configurações e continua', async ({ page }) => {
   await expect(botao(page, 'Continuar')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#painel')).toBeHidden();
+});
+
+test('o diagnóstico mede 10 segundos, congela o resultado e não deixa nada ligado', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    window.ouvintes = 0;
+    const { addEventListener, removeEventListener } = window;
+    const deToque = (tipo, opcoes) => /^pointer(down|move)$/.test(tipo) && opcoes?.capture && opcoes.passive;
+    window.addEventListener = function add(tipo, f, o) { if (deToque(tipo, o)) window.ouvintes++; return addEventListener.call(this, tipo, f, o); };
+    window.removeEventListener = function remove(tipo, f, o) { if (deToque(tipo, o)) window.ouvintes--; return removeEventListener.call(this, tipo, f, o); };
+  });
+  const erros = await abrir(page);
+  const contar = () => page.evaluate(() => [window.ouvintes, window.jogo.events.listenerCount('prestep'), window.jogo.events.listenerCount('postrender')]);
+  const desligado = await contar();
+  expect(desligado[0]).toBe(0);
+  await expect(page.locator('#diagnostico')).toHaveCount(0);
+
+  await tocar(botao(page, 'Configurações'));
+  await expect(opcao(page, 'Diagnóstico')).not.toBeChecked();
+  await expect(opcao(page, 'Esconder direcional')).toBeHidden();
+  await tocar(opcao(page, 'Diagnóstico'));
+  await expect(opcao(page, 'Esconder direcional')).toBeVisible();
+  await tocar(botao(page, 'Voltar'));
+  await tocar(botao(page, 'Jogar'));
+  await page.evaluate(() => { window.jogo.scene.getScene('jogo').atualizarGoblins = () => {}; });
+
+  const ler = (nome) => page.locator(`#diagnostico [data-nome="${nome}"] td`).allTextContents();
+  await botao(page, 'Zerar').dispatchEvent('pointerdown');
+  await expect(page.locator('#diagnostico')).toContainText('direcional visível');
+  await expect.poll(async () => Number((await ler('fps'))[1])).toBeGreaterThan(0);
+  // Uma trava de 300 ms dentro do jogo e um toque atrasado precisam aparecer.
+  await page.evaluate(() => {
+    window.jogo.events.once('step', () => {
+      const fim = performance.now() + 300;
+      while (performance.now() < fim) { /* ocupa o jogo */ }
+    });
+    const toque = new PointerEvent('pointermove', { bubbles: true, pointerType: 'touch' });
+    Object.defineProperty(toque, 'timeStamp', { value: performance.now() - 200 });
+    document.body.dispatchEvent(toque);
+  });
+  await expect.poll(async () => Number((await ler('trabalho'))[1])).toBeGreaterThanOrEqual(300);
+  await expect.poll(async () => Number((await ler('espera'))[1])).toBeGreaterThanOrEqual(300);
+  expect(Number((await ler('atraso'))[1])).toBeGreaterThanOrEqual(200);
+  expect(Number((await ler('toques'))[1])).toBeGreaterThanOrEqual(1);
+  await page.screenshot({ path: `test-results/${info.project.name}-diagnostico.png` });
+
+  await expect(page.locator('#diagnostico')).toContainText('Pronto', { timeout: 15_000 });
+  const pior = (await ler('trabalho'))[1];
+  await page.evaluate(() => {
+    window.jogo.events.once('step', () => {
+      const fim = performance.now() + 600;
+      while (performance.now() < fim) { /* como a pausa ao tirar um print */ }
+    });
+  });
+  await page.waitForTimeout(1300);
+  expect((await ler('trabalho'))[1]).toBe(pior);
+  await botao(page, 'Zerar').dispatchEvent('pointerdown');
+  await expect(page.locator('#diagnostico')).toContainText('Medindo');
+  await expect.poll(async () => Number((await ler('trabalho'))[1])).toBeLessThan(300);
+
+  await tocar(botao(page, 'Pausar'));
+  await tocar(botao(page, 'Configurações'));
+  await tocar(opcao(page, 'Esconder direcional'));
+  await expect(page.locator('#diagnostico')).toContainText('direcional escondido');
+  await expect(page.locator('body')).toHaveClass(/sem-direcional/);
+  await tocar(opcao(page, 'Diagnóstico'));
+  await expect(page.locator('#diagnostico')).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveClass(/sem-direcional/); // sem o painel, o direcional volta
+  expect(await contar()).toEqual(desligado);
+  expect(erros).toEqual([]);
 });

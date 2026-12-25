@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './estilo.css';
 import CenaJogo from './cenas/CenaJogo.js';
 import { criarConfiguracoes } from './configuracoes.js';
+import { criarDiagnostico } from './diagnostico.js';
 import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
@@ -39,7 +40,9 @@ const interfaceDoJogo = criarInterface({
   },
 });
 // O cenário atrás do menu já mostra como o jogo vai ficar. A partida em andamento continua a mesma.
-configuracoes.aoMudar((nome) => { if (nome !== 'mostrarFps') jogo.scene.getScene('jogo').aplicarOpcoes(); });
+configuracoes.aoMudar((nome) => {
+  if (nome === 'graficosSimples' || nome === 'poucaAnimacao') jogo.scene.getScene('jogo').aplicarOpcoes();
+});
 
 const jogo = new Phaser.Game({
   type: Phaser.AUTO,
@@ -70,6 +73,7 @@ const jogo = new Phaser.Game({
 });
 
 medirFps(jogo, interfaceDoJogo.mostrarFps);
+criarDiagnostico(jogo, configuracoes);
 
 // Só existe no build de teste (vite build --mode teste).
 if (import.meta.env.MODE === 'teste') window.jogo = jogo;

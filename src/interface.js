@@ -26,7 +26,10 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   // Tela de configurações: troca de lugar com o menu que a abriu, para o foco nunca ir para trás dela.
   const ajustes = el('configuracoes');
   const abrir = el('abrir-configuracoes');
-  const aplicarFps = () => { el('fps').hidden = !configuracoes.valores.mostrarFps; };
+  const aplicarVisiveis = () => {
+    el('fps').hidden = !configuracoes.valores.mostrarFps;
+    el('opcao-direcional').hidden = !configuracoes.valores.diagnostico;
+  };
   const mostrarAjustes = (aberta) => {
     ajustes.hidden = !aberta;
     painel.hidden = aberta;
@@ -36,8 +39,8 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     opcao.checked = configuracoes.valores[opcao.name];
     opcao.addEventListener('change', () => configuracoes.mudar(opcao.name, opcao.checked));
   }
-  configuracoes.aoMudar(aplicarFps);
-  aplicarFps();
+  configuracoes.aoMudar(aplicarVisiveis);
+  aplicarVisiveis();
   abrir.addEventListener('click', () => mostrarAjustes(true));
   el('fechar-configuracoes').addEventListener('click', () => mostrarAjustes(false));
 
