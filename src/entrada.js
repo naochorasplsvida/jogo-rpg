@@ -1,9 +1,8 @@
-// Junta teclado e toque em uma só entrada: direção de -1 a 1 em cada eixo e ataque.
+// Junta teclado, mouse e toque em uma só entrada: direção de -1 a 1 em cada eixo e ataque.
 const TECLAS = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
-const TECLAS_ATAQUE = new Set(['Space', 'KeyJ']);
 const RAIO_ALAVANCA = 48;
 const ZONA_MORTA = 0.18;
 
@@ -15,6 +14,8 @@ export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
   let origem = null;
   let ataquePendente = false; // guarda toques mais curtos que um quadro
   let ligada = false;
+  let mousePressionado = false;
+  let mira = null; // ponto da tela clicado; null quando o ataque vem do toque
 
   const soltarAlavanca = () => {
     dedoMover = null;
@@ -28,6 +29,8 @@ export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
   };
   const limpar = () => {
     teclas.clear();
+    mousePressionado = false;
+    mira = null;
     ataquePendente = false;
     soltarAlavanca();
     soltarAtaque();
@@ -35,18 +38,30 @@ export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
 
   window.addEventListener('keydown', (evento) => {
     if (!ligada || evento.ctrlKey || evento.metaKey || evento.altKey) return;
-    if (!TECLAS[evento.code] && !TECLAS_ATAQUE.has(evento.code)) return;
+    if (!TECLAS[evento.code]) return;
     evento.preventDefault(); // evita rolar a página
     teclas.add(evento.code);
-    if (TECLAS_ATAQUE.has(evento.code) && !evento.repeat) ataquePendente = true;
   });
   window.addEventListener('keyup', (evento) => teclas.delete(evento.code));
   window.addEventListener('blur', limpar);
   document.addEventListener('visibilitychange', limpar);
 
+  // Lê os botões em todos os eventos: apertar o esquerdo com o direito já apertado
+  // chega como pointermove, não como pointerdown.
+  const lerMouse = (evento) => {
+    if (evento.pointerType === 'touch') return;
+    const pressionado = ligada && (evento.buttons & 1) === 1;
+    if (pressionado && !mousePressionado) ataquePendente = true;
+    if (pressionado) mira = { x: evento.clientX, y: evento.clientY };
+    mousePressionado = pressionado;
+  };
+  for (const tipo of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    window.addEventListener(tipo, lerMouse);
+  }
+
   // A alavanca nasce onde o dedo encosta, na metade esquerda da tela.
   zonaMover.addEventListener('pointerdown', (evento) => {
-    if (dedoMover !== null) return;
+    if (evento.pointerType !== 'touch' || dedoMover !== null) return;
     evento.preventDefault();
     zonaMover.setPointerCapture(evento.pointerId);
     dedoMover = evento.pointerId;
@@ -68,10 +83,11 @@ export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
   });
   botaoAtacar.addEventListener('pointerdown', (evento) => {
     evento.preventDefault();
-    if (!ligada || dedoAtacar !== null) return;
+    if (evento.pointerType !== 'touch' || !ligada || dedoAtacar !== null) return;
     botaoAtacar.setPointerCapture(evento.pointerId);
     dedoAtacar = evento.pointerId;
     ataquePendente = true;
+    mira = null;
     botaoAtacar.classList.add('ativo');
   });
   for (const fim of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -93,9 +109,9 @@ export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
       return { x: x / tamanho, y: y / tamanho };
     },
     querAtacar() {
-      return ligada
-        && (ataquePendente || dedoAtacar !== null || [...TECLAS_ATAQUE].some((t) => teclas.has(t)));
+      return ligada && (ataquePendente || dedoAtacar !== null || mousePressionado);
     },
+    mira: () => mira,
     ataqueFeito() { ataquePendente = false; },
   };
 }

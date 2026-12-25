@@ -9,9 +9,9 @@ Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um
 | | PC | Celular |
 |---|---|---|
 | Andar | WASD ou setas | Arraste o dedo no lado esquerdo da tela |
-| Atacar | Espaço ou J (pode segurar) | Botão Atacar (pode segurar) |
+| Atacar | Clique esquerdo do mouse (pode segurar) | Botão Atacar (pode segurar) |
 
-O golpe sai na direção em que o herói andou por último.
+No PC, o golpe sai na direção do cursor. No celular, sai na direção em que o herói andou por último.
 
 ## Como abrir no seu computador
 
@@ -31,7 +31,7 @@ Abra o endereço "Local" que aparecer. Para jogar no celular, conecte-o ao mesmo
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade e tempos.
 - `src/arte.js`: desenhos provisórios, feitos em código.
-- `src/entrada.js`: teclado e toque.
+- `src/entrada.js`: teclado, mouse e toque.
 - `src/interface.js`, `src/estilo.css` e `index.html`: barra de vida, painéis e textos.
 - `src/cenas/CenaJogo.js`: junta tudo com a [Phaser](https://phaser.io) 4.
 

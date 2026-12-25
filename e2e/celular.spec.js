@@ -48,7 +48,8 @@ test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   await page.waitForTimeout(150); // tempo para o quadro seguinte ao soltar
   const parado = await lerEstado(page);
   await page.waitForTimeout(300);
-  expect((await lerEstado(page)).heroi).toEqual(parado.heroi); // soltar o dedo para o herói
+  const depois = await lerEstado(page); // soltar o dedo para o herói
+  expect([depois.heroi.x, depois.heroi.y]).toEqual([parado.heroi.x, parado.heroi.y]);
   expect(erros).toEqual([]);
 });
 

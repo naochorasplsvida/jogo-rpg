@@ -8,6 +8,7 @@ import {
 
 const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
 const FOLGA = 5;
+const DURACAO_GOLPE = 150;
 const QUADRADOS_VISIVEIS = 12; // no lado menor da tela
 
 export default class CenaJogo extends Phaser.Scene {
@@ -22,7 +23,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.tileDoHeroi = null;
     this.direcao = { x: 0, y: 1 };
     this.proximoAtaque = 0;
-    this.proximaPiscada = 0;
+    this.miraAte = 0;
     this.entrada = this.registry.get('entrada');
     this.interface = this.registry.get('interface');
     this.menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -118,17 +119,26 @@ export default class CenaJogo extends Phaser.Scene {
   moverHeroi() {
     const { x, y } = this.entrada.direcao();
     this.heroi.setVelocity(x * HEROI.velocidade, y * HEROI.velocidade);
-    if (x || y) this.direcao = { x, y };
-    this.animar(this.heroi, x, y);
+    const andando = Boolean(x || y);
+    // Durante o golpe, o herói continua virado para onde mirou, mesmo andando.
+    if (andando && this.agora >= this.miraAte) this.direcao = { x, y };
+    this.animar(this.heroi, andando, this.direcao);
   }
 
   atacar() {
     this.entrada.ataqueFeito();
     this.proximoAtaque = this.agora + HEROI.esperaAtaque;
+    const origem = pes(this.heroi);
+    const mira = this.entrada.mira();
+    if (mira) {
+      const { x, y } = this.cameras.main.getWorldPoint(mira.x, mira.y);
+      this.direcao = { x: x - this.heroi.x, y: y - this.heroi.y };
+      this.miraAte = this.agora + DURACAO_GOLPE;
+      this.animar(this.heroi, this.heroi.body.velocity.lengthSq() > 0, this.direcao);
+    }
     const angulo = Math.atan2(this.direcao.y, this.direcao.x);
     this.girarEspada(angulo);
 
-    const origem = pes(this.heroi);
     for (const goblin of [...this.goblins]) {
       const alvo = pes(goblin);
       if (!golpeAcerta(origem, angulo, alvo, HEROI) || !caminhoLivre(this.mapa, origem, alvo)) continue;
@@ -143,7 +153,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.tweens.add({
       targets: this.espada,
       rotation: angulo + meio,
-      duration: 150,
+      duration: DURACAO_GOLPE,
       ease: 'Cubic.easeOut',
       onComplete: () => this.espada.setVisible(false),
     });
@@ -216,11 +226,11 @@ export default class CenaJogo extends Phaser.Scene {
     const distancia = Math.hypot(dx, dy);
     if (distancia < 1) {
       goblin.setVelocity(0, 0);
-      this.animar(goblin, 0, 0);
+      this.animar(goblin, false);
       return;
     }
     goblin.setVelocity((dx / distancia) * GOBLIN.velocidade, (dy / distancia) * GOBLIN.velocidade);
-    this.animar(goblin, dx, dy);
+    this.animar(goblin, true, { x: dx, y: dy });
   }
 
   ferirHeroi() {
@@ -239,21 +249,25 @@ export default class CenaJogo extends Phaser.Scene {
     this.entrada.desligar();
     for (const personagem of [this.heroi, ...this.goblins]) {
       personagem.setVelocity(0, 0);
-      this.animar(personagem, 0, 0);
+      this.animar(personagem, false);
     }
     if (resultado === 'derrota') this.heroi.setAngle(90);
     this.interface.mostrarPainel(resultado);
   }
 
-  animar(personagem, x, y) {
-    if (!x && !y) {
+  // Sem direção, o personagem continua virado para onde estava.
+  animar(personagem, andando, direcao) {
+    if (direcao) {
+      const { x, y } = direcao;
+      if (Math.abs(x) >= Math.abs(y)) personagem.lado = 'lado';
+      else personagem.lado = y < 0 ? 'costas' : 'frente';
+      personagem.setFlipX(personagem.lado === 'lado' && x < 0);
+    }
+    if (!andando) {
       personagem.anims.stop();
       personagem.setTexture(`${personagem.tipo}-${personagem.lado}-0`);
       return;
     }
-    if (Math.abs(x) >= Math.abs(y)) personagem.lado = 'lado';
-    else personagem.lado = y < 0 ? 'costas' : 'frente';
-    personagem.setFlipX(personagem.lado === 'lado' && x < 0);
     personagem.play(`${personagem.tipo}-${personagem.lado}-andar`, true);
   }
 

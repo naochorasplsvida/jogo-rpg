@@ -21,9 +21,14 @@ function teclasPara({ x, y }) {
   return teclas;
 }
 
-// Joga com teclas reais até a condição ser verdadeira.
+// Joga com teclas e mouse reais até a condição ser verdadeira.
 async function jogar(page, { atacar, ate }) {
   const segurar = criarTeclado(page);
+  let clicando = false;
+  const clicar = async (apertar) => {
+    if (apertar !== clicando) await page.mouse[apertar ? 'down' : 'up']();
+    clicando = apertar;
+  };
   for (;;) {
     const estado = await lerEstado(page);
     if (ate(estado)) break;
@@ -32,11 +37,13 @@ async function jogar(page, { atacar, ate }) {
     // Como um jogador atento: recua ao ver o "!" e, fora isso, vai para cima atacando.
     const recuar = atacar && alvo.estado === 'preparando';
     const teclas = distancia > 10 || atacar ? teclasPara(recuar ? { x: -x, y: -y } : { x, y }) : [];
-    if (atacar && !recuar && distancia < 27) teclas.push('Space');
     await segurar(...teclas);
+    if (atacar) await page.mouse.move(alvo.tela.x, alvo.tela.y);
+    await clicar(atacar && !recuar && distancia < 27);
     await page.waitForTimeout(30);
   }
   await segurar();
+  await clicar(false);
 }
 
 test('anda com o teclado e é barrado pelas árvores', async ({ page }) => {
@@ -52,6 +59,36 @@ test('anda com o teclado e é barrado pelas árvores', async ({ page }) => {
   expect(heroi.y).toBeLessThan(27 * 16);
   await page.waitForTimeout(200);
   expect((await lerEstado(page)).heroi.y).toBeCloseTo(heroi.y, 0);
+  expect(erros).toEqual([]);
+});
+
+test('só o clique esquerdo ataca, na direção do cursor', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.waitForTimeout(300);
+  expect((await lerEstado(page)).golpeando).toBe(false); // o clique em Começar não ataca
+
+  const { heroi } = await lerEstado(page);
+  await page.mouse.move(heroi.tela.x - 100, heroi.tela.y);
+  for (const tecla of ['Space', 'KeyJ']) {
+    await page.keyboard.down(tecla);
+    await page.waitForTimeout(100);
+    expect((await lerEstado(page)).golpeando, tecla).toBe(false);
+    await page.keyboard.up(tecla);
+  }
+  await page.mouse.down({ button: 'right' });
+  await page.waitForTimeout(100);
+  expect((await lerEstado(page)).golpeando).toBe(false);
+
+  await page.mouse.down(); // esquerdo com o direito ainda apertado
+  await expect.poll(async () => (await lerEstado(page)).golpeando, { intervals: [20] }).toBe(true);
+  expect((await lerEstado(page)).virado).toBe('lado-esquerda');
+  await page.mouse.move(heroi.tela.x, heroi.tela.y - 100);
+  await expect.poll(async () => (await lerEstado(page)).virado).toBe('costas');
+  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(500);
+  expect((await lerEstado(page)).golpeando).toBe(false);
   expect(erros).toEqual([]);
 });
 

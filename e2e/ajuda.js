@@ -18,11 +18,15 @@ export async function abrir(page) {
 export const lerEstado = (page) => page.evaluate(() => {
   const cena = window.jogo.scene.getScene('jogo');
   const pes = ({ x, y }) => ({ x, y: y + 4 });
+  const { worldView, zoom } = cena.cameras.main;
+  const tela = ({ x, y }) => ({ x: (x - worldView.x) * zoom, y: (y - worldView.y) * zoom });
   return {
     fase: cena.fase,
     vida: cena.heroi.lutador.vida,
-    heroi: pes(cena.heroi),
-    goblins: cena.goblins.map((g) => ({ ...pes(g), vida: g.lutador.vida, estado: g.lutador.estado })),
+    heroi: { ...pes(cena.heroi), tela: tela(cena.heroi) },
+    golpeando: cena.espada.visible,
+    virado: `${cena.heroi.lado}${cena.heroi.flipX ? '-esquerda' : ''}`,
+    goblins: cena.goblins.map((g) => ({ ...pes(g), tela: tela(g), vida: g.lutador.vida, estado: g.lutador.estado })),
   };
 });
 
