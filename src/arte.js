@@ -1,6 +1,6 @@
 // Arte provisória, desenhada em código para este projeto (sem arquivos de terceiros).
 // Cada letra dos desenhos é um pixel; "." é transparente.
-import { TILE } from './regras/mapa.js';
+import { ALTURA_MURO, TILE } from './regras/mapa.js';
 
 const CORES = {
   k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
@@ -74,7 +74,11 @@ const PEIXE = [
   ['....kkkk..', 'o.koooook.', 'ookoooowk.', 'o.koOOook.', '....kkkk..'],
   ['....kkkk..', '..koooook.', 'ookoooowk.', '..koOOook.', '....kkkk..'],
 ];
+// Punho do goblin sem arma, que só aparece no soco.
+const PUNHO = ['.kkk.', 'kgggk', 'kgGgk', '.kkk.'];
+
 const CORES_PEIXE = { k: '#7a3b1e', o: '#f08a3c', O: '#ffc27a', w: '#1a1423' };
+const CORES_PEIXE_FUNDO = { k: '#12305a', o: '#8fbbd6', O: '#cfe9f0', w: '#0b1c38' }; // debaixo d'água
 
 // O mesmo tufo em pé, inclinado e bem inclinado pelo vento.
 const CAPIM = [
@@ -105,10 +109,13 @@ export function criarTexturas(cena) {
   }
   pintarArvore(cena);
   pintarMuros(cena);
+  pintarContornos(cena);
   pintar(cena, 'espada', ESPADA);
   pintar(cena, 'adaga', ADAGA);
   pintar(cena, 'faca', FACA);
+  pintar(cena, 'punho', PUNHO);
   pintarQuadros(cena, 'peixe', PEIXE, CORES_PEIXE);
+  pintarQuadros(cena, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
   pintarQuadros(cena, 'capim', CAPIM, CORES_CAPIM);
   pintar(cena, 'folha', ['.w', 'ww', 'w.']);
   pintar(cena, 'pixel', ['ww', 'ww']);
@@ -123,6 +130,14 @@ function pintar(cena, chave, linhas, cores = CORES) {
     textura.context.fillRect(x, y, 1, 1);
   }));
   textura.refresh();
+}
+
+// Quatro quadros em que cada linha do peixe escorrega para os lados, como visto através da água.
+function ondularPeixe() {
+  return [0, 1, 2, 3].map((quadro) => PEIXE[quadro % 2].map((linha, y) => {
+    const desvio = 1 + Math.round(Math.sin(((quadro + y) / 4) * Math.PI * 2));
+    return '.'.repeat(desvio) + linha + '.'.repeat(2 - desvio);
+  }));
 }
 
 // Vários quadros lado a lado na mesma textura, numerados a partir de zero.
@@ -172,7 +187,6 @@ function pintarArvore(cena) {
 }
 
 // Um muro por combinação de vizinhos: 1 = há muro à esquerda, 2 = à direita, 4 = atrás.
-export const ALTURA_MURO = 44;
 function pintarMuros(cena) {
   for (let vizinhos = 0; vizinhos < 8; vizinhos++) {
     const textura = cena.textures.createCanvas(`muro-${vizinhos}`, TILE, ALTURA_MURO);
@@ -200,6 +214,23 @@ function pintarMuros(cena) {
     if (!(vizinhos & 2)) ponto('#39332f', TILE - 1, 0, 1, ALTURA_MURO);
     if (!(vizinhos & 4)) ponto('#39332f', 0, 0, TILE, 1);
     ponto('#39332f', 0, ALTURA_MURO - 1, TILE, 1);
+    textura.refresh();
+  }
+}
+
+// Contorno forte, mostrado enquanto o muro está transparente. Soma 8 quando há muro na frente.
+function pintarContornos(cena) {
+  for (let vizinhos = 0; vizinhos < 16; vizinhos++) {
+    const textura = cena.textures.createCanvas(`contorno-${vizinhos}`, TILE, ALTURA_MURO);
+    const ctx = textura.context;
+    // Linha clara por dentro e escura por fora: aparece sobre piso, grama ou terra.
+    for (const [cor, recuo] of [['#f3e6c8', 1], ['#1a1423', 0]]) {
+      ctx.fillStyle = cor;
+      if (!(vizinhos & 1)) ctx.fillRect(recuo, 0, 1, ALTURA_MURO);
+      if (!(vizinhos & 2)) ctx.fillRect(TILE - 1 - recuo, 0, 1, ALTURA_MURO);
+      if (!(vizinhos & 4)) ctx.fillRect(0, recuo, TILE, 1);
+      if (!(vizinhos & 8)) ctx.fillRect(0, ALTURA_MURO - 1 - recuo, TILE, 1);
+    }
     textura.refresh();
   }
 }

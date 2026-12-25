@@ -30,6 +30,7 @@ Abra o endereço "Local" que aparecer. Para jogar no celular, conecte-o ao mesmo
 
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade e tempos.
+- `src/regras/movimento.js`: como se contorna um tronco.
 - `src/ambiente.js`: água, peixe e vento.
 - `src/arte.js`: desenhos provisórios, feitos em código.
 - `src/entrada.js`: teclado, mouse e toque.

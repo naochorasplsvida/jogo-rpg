@@ -5,11 +5,15 @@
 //   H  onde o herói começa          G  onde nasce um goblin
 export const TILE = 16;
 
+// Tamanho dos desenhos, em pixels, a partir do pé. Passa do quadrado que eles ocupam no mapa.
+export const ALTURA_MURO = 44;
+export const ARVORE = { esquerda: 24, direita: 25, altura: 54 }; // já conta o balanço do vento
+
 export const DESENHO = [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
   'TT....TT.....TT.TTT.,T.T,TT.TTTTTT....TT',
-  'T.............T.,......,.T.......,..T..T',
-  'TT...................T.......T..,..,..TT',
+  'T...............,......,.T.......,..T..T',
+  'TT................T..T.......T..,..,..TT',
   'T....###########,......................T',
   'TT...#_________#..T...G...,.....,......T',
   'T....#______G__#......,..~~~~~~~.,G.T.TT',
@@ -17,13 +21,13 @@ export const DESENHO = [
   'TT...#______#___..T....~~~~~~~~~~~.....T',
   'TT.,.#__G______#.T.....~~~~~~~~~~~.....T',
   'T....#_________#,......~~~~~~~~~~~.....T',
-  'T...T####__#####..,..,.~~~~~~~~~~~.....T',
-  'T,..T....==......,.......~~~~~~~....,.TT',
-  'TT,....,.==..,,.TT..T......,...........T',
-  'T..T..,..==,....................==.T..,T',
-  'TT......T=G...,T..,............T=G,...TT',
-  'TT.......==.......,.............==..T..T',
-  'TT.......==..,...........T.T...,==.....T',
+  'T.T..####__#####..,..,.~~~~~~~~~~~.....T',
+  'T,.......==......,.......~~~~~~~....,.TT',
+  'TT,....,.==..,,..TT.T......,...........T',
+  'T.....,..==,....................==.T..,T',
+  'TT.T....T=G...,T..,.............=G,...TT',
+  'TT.......==.......,............T==..T..T',
+  'TT....T..==..,...........T.T...,==.....T',
   'T........==..........,.,,.,...,.==T...TT',
   'TT.T...,.==..,..................==..,..T',
   'T.......T=========================....TT',
@@ -57,7 +61,13 @@ export function lerMapa(desenho = DESENHO) {
   if (!heroi) throw new Error('O mapa precisa de um H, onde o herói começa.');
 
   const solido = (x, y) => SOLIDOS.has(celulas[y]?.[x] ?? '#');
-  return { largura, altura, celulas, heroi, goblins, solido };
+  // As árvores da borda formam uma parede contínua; as outras têm tronco redondo.
+  const troncos = [];
+  celulas.forEach((linha, y) => linha.forEach((letra, x) => {
+    const naBorda = x === 0 || y === 0 || x === largura - 1 || y === altura - 1;
+    if (letra === 'T' && !naBorda) troncos.push({ ...centroDoTile(x, y), tile: { x, y } });
+  }));
+  return { largura, altura, celulas, heroi, goblins, solido, troncos };
 }
 
 export function centroDoTile(x, y) {

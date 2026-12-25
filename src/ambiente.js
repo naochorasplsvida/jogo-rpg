@@ -4,6 +4,7 @@ import { TILE } from './regras/mapa.js';
 const QUADROS_AGUA = 8;
 const CORES_FUNDO = [[78, 146, 184], [58, 120, 168], [45, 100, 149]]; // do raso ao fundo
 const CORES_SOMBRA = CORES_FUNDO.map((cor) => cor.map((c) => c - 9));
+const COR_ONDA = [139, 191, 217];
 const AREIA = 3; // largura da margem, em pixels
 const VOLTA = Math.PI * 2;
 
@@ -58,7 +59,7 @@ function corDaAgua(x, y, distancia, fase) {
   if (distancia <= espuma) return [205, 228, 232];
   const onda = Math.sin(x * 0.13 + Math.sin(y * 0.4) * 2 + fase)
     + Math.sin(y * 0.9 - x * 0.05 + fase * 2) * 0.7;
-  if (onda > 1.45) return [139, 191, 217];
+  if (onda > 1.45) return COR_ONDA;
   // Ondula o limite entre raso e fundo, que sem isso repetiria o contorno quadrado do mapa.
   const funda = distancia + 3 * Math.sin(x * 0.17 + y * 0.09) + 2 * Math.sin(y * 0.21 - x * 0.07);
   const fundo = funda < 10 ? 0 : funda < 22 ? 1 : 2;
@@ -72,7 +73,10 @@ export function criarTexturasDaAgua(cena, mapa) {
   const quadros = [];
   for (let quadro = 0; quadro < QUADROS_AGUA; quadro++) {
     const textura = cena.textures.createCanvas(`agua-${quadro}`, largura, altura);
+    // As cristas ficam em outra camada, por cima do peixe: é o que o põe dentro da água.
+    const cristas = cena.textures.createCanvas(`ondas-${quadro}`, largura, altura);
     const imagem = textura.context.createImageData(largura, altura);
+    const imagemCristas = cristas.context.createImageData(largura, altura);
     for (let i = 0; i < distancia.length; i++) {
       if (!distancia[i]) continue;
       const cor = corDaAgua(i % largura, Math.floor(i / largura), distancia[i], (quadro / QUADROS_AGUA) * VOLTA);
@@ -80,17 +84,31 @@ export function criarTexturasDaAgua(cena, mapa) {
       imagem.data[i * 4 + 1] = cor[1];
       imagem.data[i * 4 + 2] = cor[2];
       imagem.data[i * 4 + 3] = 255;
+      if (cor === COR_ONDA) {
+        imagemCristas.data.set(COR_ONDA, i * 4);
+        imagemCristas.data[i * 4 + 3] = 255;
+      }
     }
     textura.context.putImageData(imagem, 0, 0);
     textura.refresh();
-    quadros.push({ key: `agua-${quadro}` });
+    cristas.context.putImageData(imagemCristas, 0, 0);
+    cristas.refresh();
+    quadros.push(quadro);
   }
-  cena.anims.create({ key: 'agua', frames: quadros, frameRate: 6, repeat: -1 });
+  for (const chave of ['agua', 'ondas']) {
+    cena.anims.create({
+      key: chave, frames: quadros.map((quadro) => ({ key: `${chave}-${quadro}` })), frameRate: 6, repeat: -1,
+    });
+  }
 }
 
 export function criarAmbiente(cena, mapa, arvores) {
   const lago = medirLago(mapa);
-  if (lago) cena.add.sprite(lago.esquerda, lago.topo, 'agua-0').setOrigin(0).setDepth(-0.9).play('agua');
+  if (lago) {
+    for (const [chave, camada] of [['agua', -0.9], ['ondas', -0.75]]) {
+      cena.add.sprite(lago.esquerda, lago.topo, `${chave}-0`).setOrigin(0).setDepth(camada).play(chave);
+    }
+  }
   const peixe = lago && criarPeixe(cena, lago);
   const capins = plantarCapim(cena, mapa);
   const folhas = cena.add.particles(0, 0, 'folha', {
@@ -161,6 +179,7 @@ function criarPeixe(cena, lago) {
   let destino = sortearDestino(posicao);
   let proximoSalto = 3500;
   let inicioSalto = -Infinity;
+  let estavaNoAr = false;
   const SALTO = 700;
   const sprite = cena.add.sprite(0, 0, 'peixe', 0).setDepth(-0.8);
   const respingo = cena.add.particles(0, 0, 'pixel', {
@@ -191,13 +210,16 @@ function criarPeixe(cena, lago) {
       }
       const salto = (agora - inicioSalto) / SALTO;
       const noAr = salto < 1;
-      if (!noAr && sprite.alpha === 1) respingo.explode(7, x, y); // caiu de volta
+      if (!noAr && estavaNoAr) respingo.explode(7, x, y); // caiu de volta
+      estavaNoAr = noAr;
       const altura = noAr ? Math.sin(salto * Math.PI) * 13 : 0;
       const inclinacao = noAr ? (salto - 0.5) * 1.6 : 0;
       sprite.setPosition(x, y - altura)
         .setRotation(sprite.flipX ? -inclinacao : inclinacao)
-        .setAlpha(noAr ? 1 : 0.8) // debaixo d'água fica mais apagado
-        .setFrame(Math.floor(agora / 160) % 2);
+        .setDepth(noAr ? -0.72 : -0.8) // no salto passa por cima das ondas
+        .setAlpha(noAr ? 1 : 0.5);
+      if (noAr) sprite.setTexture('peixe', Math.floor(agora / 160) % 2);
+      else sprite.setTexture('peixe-fundo', Math.floor(agora / 180) % 4); // azulado e ondulando
     },
   };
 }
