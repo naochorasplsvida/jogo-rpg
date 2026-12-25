@@ -41,7 +41,7 @@ html, body {
 #fps {
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
+  right: calc(max(12px, env(safe-area-inset-right)) + 56px); /* ao lado do botão de pausa */
   padding: 0 6px;
   background: rgb(26 20 35 / .6);
   color: #fff;
@@ -51,8 +51,21 @@ html, body {
   pointer-events: none;
 }
 #fps:empty { display: none; }
-/* Em telas estreitas não cabe ao lado do contador: desce uma linha. */
-@media (max-width: 400px) { #fps { top: calc(max(12px, env(safe-area-inset-top)) + 36px); } }
+#pausar {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 3px solid var(--escuro);
+  background: rgb(26 20 35 / .6);
+  touch-action: none;
+  cursor: pointer;
+}
+#pausar i { display: block; width: 16px; height: 20px; margin: auto; border: solid #fff; border-width: 0 5px; }
+/* Em telas estreitas não cabem ao lado do contador: descem uma linha. */
+@media (max-width: 400px) { #fps, #pausar { top: calc(max(12px, env(safe-area-inset-top)) + 36px); } }
 
 #zona-mover, #alavanca, #atacar, .so-toque { display: none; }
 .toque .so-teclado { display: none; }
@@ -111,8 +124,8 @@ html, body {
 #painel[data-tipo="inicio"] h1 { font-size: 60px; text-shadow: 0 4px 0 var(--escuro); }
 #painel[data-tipo="inicio"] .botoes { margin: 28px auto; }
 #painel[data-tipo="inicio"] .ajuda { opacity: .85; }
-#painel:not([data-tipo="inicio"]) #abrir-configuracoes { display: none; }
-.tela-inicial #placar, .tela-inicial #fps, .tela-inicial #alavanca, .tela-inicial #atacar { visibility: hidden; }
+#painel:not([data-tipo="inicio"], [data-tipo="pausa"]) #abrir-configuracoes { display: none; }
+.tela-inicial #placar, .tela-inicial #fps, .tela-inicial #alavanca, .tela-inicial #atacar, .tela-inicial #pausar { visibility: hidden; }
 .caixa {
   width: min(400px, 100%);
   padding: 24px;

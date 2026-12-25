@@ -3,11 +3,12 @@ const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hor
 
 const PAINEIS = {
   inicio: { titulo: 'Jogo RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Jogar' },
+  pausa: { titulo: 'Pausa', texto: 'A partida está parada. Nada acontece até você continuar.', botao: 'Continuar' },
   derrota: { titulo: 'Você caiu', texto: 'Recue quando aparecer o "!" sobre o goblin: é o aviso do golpe.', botao: 'Tentar de novo' },
   vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados.', botao: 'Jogar de novo' },
 };
 
-export function criarInterface({ configuracoes, aoConfirmar }) {
+export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   const el = (id) => document.getElementById(id);
   const painel = el('painel');
   const botao = el('botao-painel');
@@ -19,10 +20,10 @@ export function criarInterface({ configuracoes, aoConfirmar }) {
     painel.hidden = true;
     document.body.classList.remove('tela-inicial');
     botao.blur();
-    aoConfirmar();
+    aoConfirmar(painel.dataset.tipo);
   });
 
-  // Tela de configurações: troca de lugar com a inicial, para o foco nunca ir para trás dela.
+  // Tela de configurações: troca de lugar com o menu que a abriu, para o foco nunca ir para trás dela.
   const ajustes = el('configuracoes');
   const abrir = el('abrir-configuracoes');
   const aplicarFps = () => { el('fps').hidden = !configuracoes.valores.mostrarFps; };
@@ -39,7 +40,21 @@ export function criarInterface({ configuracoes, aoConfirmar }) {
   aplicarFps();
   abrir.addEventListener('click', () => mostrarAjustes(true));
   el('fechar-configuracoes').addEventListener('click', () => mostrarAjustes(false));
-  ajustes.addEventListener('keydown', (evento) => { if (evento.key === 'Escape') mostrarAjustes(false); });
+
+  // Reage já ao encostar: com o outro dedo na alavanca, o navegador não gera clique.
+  const pausar = el('pausar');
+  pausar.addEventListener('pointerdown', (evento) => {
+    evento.preventDefault();
+    evento.stopPropagation(); // no PC, clicar aqui não é um ataque
+    aoPausar();
+  });
+  pausar.addEventListener('click', aoPausar);
+  window.addEventListener('keydown', (evento) => {
+    if (evento.key !== 'Escape' || evento.repeat) return;
+    if (!ajustes.hidden) mostrarAjustes(false);
+    else if (painel.hidden) aoPausar();
+    else if (painel.dataset.tipo === 'pausa') botao.click();
+  });
 
   // Mostra os controles de toque em telas de toque ou assim que alguém encostar o dedo.
   const usarToque = () => document.body.classList.add('toque');
@@ -70,12 +85,13 @@ export function criarInterface({ configuracoes, aoConfirmar }) {
       painel.dataset.tipo = tipo;
       document.body.classList.toggle('tela-inicial', tipo === 'inicio');
       painel.hidden = false;
-      botao.disabled = tipo !== 'inicio';
+      const semEspera = tipo === 'inicio' || tipo === 'pausa';
+      botao.disabled = !semEspera;
       clearTimeout(espera);
       espera = setTimeout(() => {
         botao.disabled = false;
         botao.focus();
-      }, tipo === 'inicio' ? 0 : ESPERA_BOTAO);
+      }, semEspera ? 0 : ESPERA_BOTAO);
     },
   };
 }

@@ -13,29 +13,33 @@ const entrada = criarEntrada({
 });
 
 const configuracoes = criarConfiguracoes();
-let jaJogou = false;
-let refazendo = false; // a cena só recomeça na imagem seguinte ao pedido
-
-function refazerCena() {
-  if (refazendo) return;
-  refazendo = true;
-  const cena = jogo.scene.getScene('jogo');
-  cena.events.once(Phaser.Scenes.Events.CREATE, () => { refazendo = false; });
-  cena.scene.restart();
-}
-
+let pausado = false;
 const interfaceDoJogo = criarInterface({
   configuracoes,
-  aoConfirmar() {
+  aoConfirmar(tipo) {
     const cena = jogo.scene.getScene('jogo');
-    if (jaJogou) refazerCena();
-    jaJogou = true;
-    if (refazendo) cena.events.once(Phaser.Scenes.Events.CREATE, () => cena.comecar());
-    else cena.comecar();
+    if (tipo === 'pausa') {
+      pausado = false;
+      cena.scene.resume();
+      entrada.ligar();
+    } else if (tipo === 'inicio') {
+      cena.comecar();
+    } else {
+      cena.events.once(Phaser.Scenes.Events.CREATE, () => cena.comecar());
+      cena.scene.restart();
+    }
+  },
+  aoPausar() {
+    const cena = jogo.scene.getScene('jogo');
+    if (pausado || cena.fase !== 'jogando') return;
+    pausado = true;
+    entrada.desligar(); // solta a alavanca e as teclas que estavam seguras
+    cena.scene.pause();
+    interfaceDoJogo.mostrarPainel('pausa');
   },
 });
-// O cenário atrás do menu já mostra como o jogo vai ficar.
-configuracoes.aoMudar((nome) => { if (nome !== 'mostrarFps') refazerCena(); });
+// O cenário atrás do menu já mostra como o jogo vai ficar. A partida em andamento continua a mesma.
+configuracoes.aoMudar((nome) => { if (nome !== 'mostrarFps') jogo.scene.getScene('jogo').aplicarOpcoes(); });
 
 const jogo = new Phaser.Game({
   type: Phaser.AUTO,
