@@ -38,6 +38,9 @@ export function criarInterface(aoConfirmar) {
     mostrarGoblins(restantes) {
       el('goblins').textContent = `Goblins: ${restantes}`;
     },
+    mostrarFps(fps) {
+      el('fps').textContent = `${fps} FPS`;
+    },
     mostrarPainel(tipo) {
       el('carregando')?.remove(); // o primeiro painel só aparece com o jogo pronto
       const { titulo, texto, botao: rotulo } = PAINEIS[tipo];

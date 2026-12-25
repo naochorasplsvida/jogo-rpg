@@ -7,6 +7,7 @@ const RAIO_ALAVANCA = 48;
 const ZONA_MORTA = 0.18;
 
 export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
+  const pino = alavanca.querySelector('i');
   const teclas = new Set();
   let toque = { x: 0, y: 0 };
   let dedoMover = null;
@@ -17,9 +18,21 @@ export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
   let mousePressionado = false;
   let mira = null; // ponto da tela clicado; null quando o ataque vem do toque
 
+  // O dedo pode mandar várias posições por imagem; a tela só precisa da última.
+  let posicaoPino = null;
+  let desenhoPendente = 0;
+  const desenharPino = () => {
+    desenhoPendente = 0;
+    const { x, y } = posicaoPino;
+    pino.style.transform = `translate(${x}px, ${y}px)`;
+  };
+
   const soltarAlavanca = () => {
     dedoMover = null;
     toque = { x: 0, y: 0 };
+    cancelAnimationFrame(desenhoPendente);
+    desenhoPendente = 0;
+    pino.removeAttribute('style');
     alavanca.removeAttribute('style');
     alavanca.classList.remove('ativa');
   };
@@ -78,8 +91,8 @@ export function criarEntrada({ zonaMover, alavanca, botaoAtacar }) {
     const forca = Math.hypot(dx, dy);
     const limite = Math.max(1, forca);
     toque = forca < ZONA_MORTA ? { x: 0, y: 0 } : { x: dx / limite, y: dy / limite };
-    alavanca.style.setProperty('--dx', `${(dx / limite) * RAIO_ALAVANCA}px`);
-    alavanca.style.setProperty('--dy', `${(dy / limite) * RAIO_ALAVANCA}px`);
+    posicaoPino = { x: Math.round((dx / limite) * RAIO_ALAVANCA), y: Math.round((dy / limite) * RAIO_ALAVANCA) };
+    if (!desenhoPendente) desenhoPendente = requestAnimationFrame(desenharPino);
   });
   botaoAtacar.addEventListener('pointerdown', (evento) => {
     evento.preventDefault();

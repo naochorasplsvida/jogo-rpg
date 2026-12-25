@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import { MARGEM, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
+import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
+import { avancarPassos, criarPassos } from '../regras/passos.js';
+import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
 import {
@@ -33,6 +36,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.direcao = { x: 0, y: 1 };
     this.proximoAtaque = 0;
     this.miraAte = 0;
+    this.acaoAte = 0;
     this.entrada = this.registry.get('entrada');
     this.interface = this.registry.get('interface');
     this.menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,6 +95,7 @@ export default class CenaJogo extends Phaser.Scene {
       if (letra === 'T') {
         const tronco = this.add.image(centro, base, 'tronco').setOrigin(0.5, 1).setDepth(base - 3);
         const copa = this.add.image(centro, base - 14, 'copa').setOrigin(0.5, 1).setDepth(base - 2.9);
+        [tronco, copa].forEach(desenharSoNaVista);
         arvores.push({ x: centro, y: base, copa });
         this.altos.push({ x: centro, meia: 17, topo: base - 52, base, imagens: [copa, tronco] });
       } else if (letra === '#') {
@@ -99,11 +104,14 @@ export default class CenaJogo extends Phaser.Scene {
         const imagem = this.add.image(x * TILE, base, `muro-${vizinhos}`).setOrigin(0, 1).setDepth(base);
         const contorno = this.add.image(x * TILE, base, `contorno-${vizinhos + (muro(0, 1) ? 8 : 0)}`)
           .setOrigin(0, 1).setDepth(base + 0.1).setAlpha(0);
+        [imagem, contorno].forEach(desenharSoNaVista);
         // Os pedaços lado a lado formam um trecho, que acende o contorno inteiro até as portas.
-        if (!muro(-1, 0)) this.trechos.push({ contornos: [], aberto: false });
+        if (!muro(-1, 0)) this.trechos.push({ contornos: [], blocos: [], aberto: false });
         const trecho = this.trechos.at(-1);
         trecho.contornos.push(contorno);
-        this.altos.push({ x: centro, meia: 12, topo: base - ALTURA_MURO, base, imagens: [imagem], trecho });
+        const bloco = { x: centro, meia: 12, topo: base - ALTURA_MURO, base, imagens: [imagem], trecho };
+        trecho.blocos.push(bloco);
+        this.altos.push(bloco);
       }
     }));
     this.ambiente = criarAmbiente(this, this.mapa, arvores);
@@ -121,9 +129,11 @@ export default class CenaJogo extends Phaser.Scene {
   criarPersonagem(tipo, { x, y }) {
     const sombra = this.add.ellipse(x, y, 11, 5, 0x14101c, 0.35).setDepth(0);
     // A posição do mapa é a dos pés; o desenho fica acima dela.
-    const personagem = this.physics.add.sprite(x, y - 4, `${tipo}-frente-0`);
+    const personagem = this.physics.add.sprite(x, y - 4, `${tipo}-frente-parado`);
     personagem.body.setSize(CORPO.largura, CORPO.altura, false).setOffset(CORPO.x, CORPO.y);
-    return Object.assign(personagem, { tipo, sombra, lado: 'frente', piscarAte: 0, desvio: criarDesvio() });
+    return Object.assign(personagem, {
+      tipo, sombra, lado: 'frente', piscarAte: 0, desvio: criarDesvio(), passos: criarPassos(), ultimo: { x, y: y - 4 },
+    });
   }
 
   configurarCamera() {
@@ -145,7 +155,7 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   update(_tempo, delta) {
-    this.passo = Math.min(delta, 50);
+    this.passo = Math.min(delta, 100); // abaixo de 10 imagens por segundo, o jogo desacelera
     this.agora += this.passo;
     if (this.fase === 'jogando') {
       this.moverHeroi();
@@ -234,7 +244,6 @@ export default class CenaJogo extends Phaser.Scene {
     goblin.sombra.destroy();
     goblin.arma.destroy();
     goblin.disableBody(false, false);
-    goblin.anims.stop();
     this.tweens.add({
       targets: goblin, alpha: 0, angle: 90, duration: 350, onComplete: () => goblin.destroy(),
     });
@@ -330,12 +339,11 @@ export default class CenaJogo extends Phaser.Scene {
       else personagem.lado = y < 0 ? 'costas' : 'frente';
       personagem.setFlipX(personagem.lado === 'lado' && x < 0);
     }
-    if (!andando) {
-      personagem.anims.stop();
-      personagem.setTexture(`${personagem.tipo}-${personagem.lado}-0`);
-      return;
-    }
-    personagem.play(`${personagem.tipo}-${personagem.lado}-andar`, true);
+    const { x, y, ultimo } = personagem;
+    const distancia = Math.hypot(x - ultimo.x, y - ultimo.y);
+    personagem.ultimo = { x, y };
+    const quadro = avancarPassos(personagem.passos, distancia, andando, this.passo);
+    personagem.setTexture(`${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
   }
 
   // Tudo que depende da posição atual: sombras, ordem de desenho, espada e avisos.
@@ -418,17 +426,42 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   revelarEscondidos() {
-    const personagens = [this.heroi, ...this.goblins];
-    const aproximar = (imagem, alvo) => {
-      const alpha = Phaser.Math.Linear(imagem.alpha, alvo, 0.2);
-      imagem.setAlpha(Math.abs(alpha - alvo) < 0.01 ? alvo : alpha);
-    };
+    const heroi = pes(this.heroi);
+    const perseguido = this.goblins.some(({ lutador }) => lutador.estado !== 'parado');
+    const andando = this.heroi.body.velocity.lengthSq() > 0;
+    if (andando || perseguido || this.agora < this.proximoAtaque) {
+      this.acaoAte = this.agora + VISAO.permanencia;
+    }
+    const quantos = this.agora < this.acaoAte ? VISAO.blocosEmAcao : VISAO.blocosParado;
+
+    const reveladores = [this.heroi, ...this.goblins.filter((goblin) => {
+      const { x, y } = pes(goblin);
+      return goblinRevela(goblin.lutador.estado, Math.hypot(x - heroi.x, y - heroi.y));
+    })];
+    const transparentes = new Set();
     for (const trecho of this.trechos) trecho.aberto = false;
     for (const alto of this.altos) {
-      const esconde = personagens.some(({ x, y }) => Math.abs(x - alto.x) < alto.meia
-        && y + 8 > alto.topo && y + 4 < alto.base - 3);
-      if (esconde && alto.trecho) alto.trecho.aberto = true;
-      for (const imagem of alto.imagens) aproximar(imagem, esconde ? 0.25 : 1);
+      for (const { x, y } of reveladores) {
+        const esconde = Math.abs(x - alto.x) < alto.meia && y + 8 > alto.topo && y + 4 < alto.base - 3;
+        if (!esconde) continue;
+        const { trecho } = alto;
+        if (!trecho) {
+          transparentes.add(alto);
+          continue;
+        }
+        trecho.aberto = true;
+        const centros = trecho.blocos.map((bloco) => bloco.x);
+        for (const i of blocosMaisProximos(centros, x, quantos)) transparentes.add(trecho.blocos[i]);
+      }
+    }
+
+    const parte = 1 - Math.exp(-this.passo / 75); // mesma rapidez em qualquer taxa de imagens
+    const aproximar = (imagem, alvo) => {
+      const alpha = Phaser.Math.Linear(imagem.alpha, alvo, parte);
+      imagem.setAlpha(Math.abs(alpha - alvo) < 0.01 ? alvo : alpha);
+    };
+    for (const alto of this.altos) {
+      for (const imagem of alto.imagens) aproximar(imagem, transparentes.has(alto) ? 0.25 : 1);
     }
     for (const { contornos, aberto } of this.trechos) {
       for (const contorno of contornos) aproximar(contorno, aberto ? 1 : 0);

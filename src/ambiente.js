@@ -1,5 +1,6 @@
 // Vida do cenário: água em movimento, peixe, vento nas árvores e no capim, folhas voando.
 import { TILE } from './regras/mapa.js';
+import { desenharSoNaVista } from './vista.js';
 
 const QUADROS_AGUA = 8;
 const CORES_FUNDO = [[78, 146, 184], [58, 120, 168], [45, 100, 149]]; // do raso ao fundo
@@ -150,7 +151,7 @@ function plantarCapim(cena, mapa) {
     if (letra !== '.' || numero > 20) return;
     const px = x * TILE + 3 + (numero % 10);
     const py = y * TILE + 8 + (numero % 7);
-    capins.push(cena.add.sprite(px, py, 'capim', 0).setOrigin(0.5, 1).setDepth(py));
+    capins.push(desenharSoNaVista(cena.add.sprite(px, py, 'capim', 0).setOrigin(0.5, 1).setDepth(py)));
   }));
   return capins;
 }

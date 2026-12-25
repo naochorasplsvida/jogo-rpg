@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './estilo.css';
 import CenaJogo from './cenas/CenaJogo.js';
 import { criarEntrada } from './entrada.js';
+import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
 
 const entrada = criarEntrada({
@@ -31,7 +32,9 @@ const jogo = new Phaser.Game({
   audio: { noAudio: true },
   input: { keyboard: false, mouse: false, touch: false }, // a entrada fica em entrada.js
   scale: { mode: Phaser.Scale.RESIZE },
-  physics: { default: 'arcade' },
+  // Um passo de física por imagem: com passo fixo de 60 por segundo, telas de 90 ou 120 Hz
+  // moveriam o herói em algumas imagens e em outras não.
+  physics: { default: 'arcade', arcade: { fixedStep: false } },
   scene: [CenaJogo],
   callbacks: {
     preBoot: ({ registry }) => {
@@ -46,6 +49,8 @@ const jogo = new Phaser.Game({
     },
   },
 });
+
+medirFps(jogo, interfaceDoJogo.mostrarFps);
 
 // Só existe no build de teste (vite build --mode teste).
 if (import.meta.env.MODE === 'teste') window.jogo = jogo;

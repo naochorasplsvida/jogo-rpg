@@ -204,6 +204,96 @@ test('o herói contorna um tronco ao andar contra ele', async ({ page }) => {
   expect(erros).toEqual([]);
 });
 
+// Coloca o herói e, se pedido, um goblin atrás da parede de baixo das ruínas, à direita da porta.
+const paredes = (page, { heroi, goblin, estado = 'parado' }) => page.evaluate(([h, g, e]) => {
+  const cena = window.jogo.scene.getScene('jogo');
+  cena.heroi.lutador.protegidoAte = Infinity;
+  cena.heroi.body.reset(h.x, h.y);
+  cena.goblins.forEach((outro, i) => {
+    if (i === 0 && g) {
+      outro.body.reset(g.x, g.y);
+      outro.lutador.estado = e;
+    } else {
+      outro.body.reset(560 + i * 8, 400); // longe de tudo
+      outro.lutador.estado = 'parado';
+    }
+  });
+}, [heroi, goblin, estado]);
+const blocosAbertos = (page) => page.evaluate(() => {
+  const cena = window.jogo.scene.getScene('jogo');
+  const trecho = cena.trechos.find((t) => t.blocos.length === 5);
+  return {
+    abertos: trecho.blocos.filter((b) => b.imagens[0].alpha < 0.3).length,
+    contorno: trecho.contornos[0].alpha > 0.9,
+  };
+});
+
+test('parede: 2 blocos abertos com o herói parado, 4 andando', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  await paredes(page, { heroi: { x: 208, y: 174 } });
+  await expect.poll(() => blocosAbertos(page)).toEqual({ abertos: 2, contorno: true });
+  await page.keyboard.down('KeyD'); // anda atrás da parede até encostar no canto
+  await expect.poll(() => blocosAbertos(page), { intervals: [30] }).toEqual({ abertos: 4, contorno: true });
+  await page.keyboard.up('KeyD');
+  await expect.poll(() => blocosAbertos(page)).toEqual({ abertos: 2, contorno: true });
+  expect(erros).toEqual([]);
+});
+
+test('goblin só abre a parede se estiver perseguindo ou perto', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  const atras = { x: 208, y: 174 };
+  const longe = { x: 208, y: 330 };
+  await paredes(page, { heroi: longe, goblin: atras });
+  await page.waitForTimeout(700);
+  expect(await blocosAbertos(page)).toEqual({ abertos: 0, contorno: false });
+
+  await paredes(page, { heroi: longe, goblin: atras, estado: 'perseguindo' });
+  await expect.poll(() => blocosAbertos(page), { intervals: [30] }).toEqual({ abertos: 4, contorno: true });
+
+  // Perto, mas do outro lado da parede, sem que ele veja o herói.
+  await paredes(page, { heroi: longe, goblin: atras });
+  await expect.poll(() => blocosAbertos(page)).toEqual({ abertos: 0, contorno: false });
+  await paredes(page, { heroi: { x: 208, y: 200 }, goblin: atras });
+  await expect.poll(() => blocosAbertos(page)).toEqual({ abertos: 2, contorno: true });
+  expect(erros).toEqual([]);
+});
+
+test('anda igual em telas de 30, 60, 90 e 120 Hz', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  // Para o relógio do navegador e avança o jogo à mão, um segundo em cada taxa.
+  const resultados = await page.evaluate(() => {
+    const { jogo } = window;
+    const cena = jogo.scene.getScene('jogo');
+    jogo.loop.stop();
+    let tempo = performance.now();
+    return [30, 60, 90, 120].map((hz) => {
+      cena.goblins.forEach((g) => { g.body.reset(560, 60); g.lutador.estado = 'parado'; });
+      cena.heroi.body.reset(200, 336);
+      cena.entrada.direcao = () => ({ x: 0, y: 0 });
+      jogo.step(tempo += 1000 / hz, 1000 / hz);
+      cena.entrada.direcao = () => ({ x: 1, y: 0 });
+      const inicio = cena.heroi.x;
+      let parados = 0;
+      let trocas = 0;
+      for (let i = 0; i < hz; i++) {
+        const { x, texture } = cena.heroi;
+        jogo.step(tempo += 1000 / hz, 1000 / hz);
+        if (i > 1 && cena.heroi.x === x) parados++;
+        if (cena.heroi.texture !== texture) trocas++;
+      }
+      return { hz, andou: cena.heroi.x - inicio, parados, trocas };
+    });
+  });
+  for (const { hz, andou, parados, trocas } of resultados) {
+    expect(Math.abs(andou - 82), `${hz} Hz`).toBeLessThan(82 / hz + 0.1); // no máximo uma imagem de diferença
+    expect(parados, `${hz} Hz`).toBe(0); // move em todas as imagens
+    if (hz >= 60) expect(Math.abs(trocas - 32), `${hz} Hz`).toBeLessThanOrEqual(2); // 82 px / 20 px x 8 poses
+  }
+});
+
 test('mostra a tela de carregamento e avisa se o jogo não baixar', async ({ page }) => {
   let liberar;
   const espera = new Promise((resolve) => { liberar = resolve; });
@@ -251,5 +341,38 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
   console.log('vida ao terminar:', (await lerEstado(page)).vida);
   await expect(page.getByRole('heading', { name: 'Vitória' })).toBeVisible();
   await page.screenshot({ path: 'test-results/pc-vitoria.png' });
+  expect(erros).toEqual([]);
+});
+
+test('só desenha o cenário que aparece, sem deixar falhas na tela', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  const lugares = await page.evaluate(async () => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const { worldView } = cena.cameras.main;
+    cena.atualizarGoblins = () => {};
+    const imagem = () => new Promise((pronto) => { window.jogo.events.once('postrender', pronto); });
+    const cenario = cena.children.list.filter((o) => /^(copa|tronco|capim|muro|contorno)/.test(o.texture?.key));
+    const resultado = [];
+    for (const [x, y] of [[0.05, 0.05], [0.5, 0.5], [0.95, 0.1], [0.1, 0.95], [0.95, 0.95]]) {
+      cena.heroi.body.reset(cena.physics.world.bounds.width * x, cena.physics.world.bounds.height * y);
+      cena.cameras.main.centerOn(cena.heroi.x, cena.heroi.y);
+      await imagem();
+      await imagem();
+      const desenhados = new Set(cenario.filter((o) => o.willRender(cena.cameras.main)));
+      const faltando = cenario.filter((o) => {
+        const b = o.getBounds();
+        const aparece = b.right > worldView.x && b.x < worldView.right && b.bottom > worldView.y && b.y < worldView.bottom;
+        return aparece && o.alpha > 0 && !desenhados.has(o);
+      }).length;
+      resultado.push({ faltando, parte: desenhados.size / cenario.length });
+    }
+    return resultado;
+  });
+  for (const { faltando, parte } of lugares) {
+    expect(faltando).toBe(0);
+    expect(parte).toBeGreaterThan(0);
+    expect(parte).toBeLessThan(0.8);
+  }
   expect(erros).toEqual([]);
 });

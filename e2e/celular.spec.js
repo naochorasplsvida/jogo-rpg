@@ -75,3 +75,42 @@ test('a mata cobre a tela até a borda em um celular alto', async ({ page }) => 
   expect(zoom).toBe(3);
   expect(sobra).toBeGreaterThanOrEqual(0);
 });
+
+test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).tap();
+  await expect(page.locator('#fps')).toHaveText(/^[1-9]\d* FPS$/);
+  await page.evaluate(() => { document.getElementById('fps').textContent = '144 FPS'; });
+  for (const tamanho of [page.viewportSize(), { width: 567, height: 1120 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(tamanho);
+    const fps = await page.locator('#fps').boundingBox();
+    expect(fps.x >= 0 && fps.x + fps.width <= tamanho.width).toBe(true);
+    for (const seletor of ['#vida', '#goblins', '#alavanca', '#atacar']) {
+      const c = await page.locator(seletor).boundingBox();
+      const cobre = fps.x < c.x + c.width && c.x < fps.x + fps.width
+        && fps.y < c.y + c.height && c.y < fps.y + fps.height;
+      expect(cobre, `${seletor} em ${tamanho.width}`).toBe(false);
+    }
+  }
+});
+
+test('o pino da alavanca acompanha o dedo e volta ao centro', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).tap();
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const desvio = () => page.evaluate(() => {
+    const meio = (el) => { const c = el.getBoundingClientRect(); return { x: c.x + c.width / 2, y: c.y + c.height / 2 }; };
+    const base = document.getElementById('alavanca');
+    const [a, b] = [meio(base), meio(base.querySelector('i'))];
+    return { x: Math.round(b.x - a.x), y: Math.round(b.y - a.y) };
+  });
+  await tocar('touchStart', { x: 100, y: 250 });
+  await tocar('touchMove', { x: 120, y: 220 });
+  await expect.poll(desvio).toEqual({ x: 20, y: -30 });
+  await tocar('touchMove', { x: 300, y: 250 }); // além do limite, o pino para na borda
+  await expect.poll(desvio).toEqual({ x: 48, y: 0 });
+  await tocar('touchEnd');
+  await expect.poll(desvio).toEqual({ x: 0, y: 0 });
+  expect(erros).toEqual([]);
+});

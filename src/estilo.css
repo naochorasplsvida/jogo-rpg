@@ -38,13 +38,27 @@ html, body {
 #vida-texto { position: absolute; inset: 0; text-align: center; font-size: 15px; }
 #goblins { padding: 0 10px; font-size: 15px; white-space: nowrap; }
 
+#fps {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  padding: 0 6px;
+  background: rgb(26 20 35 / .6);
+  color: #fff;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#fps:empty { display: none; }
+/* Em telas estreitas não cabe ao lado do contador: desce uma linha. */
+@media (max-width: 400px) { #fps { top: calc(max(12px, env(safe-area-inset-top)) + 36px); } }
+
 #zona-mover, #alavanca, #atacar, .so-toque { display: none; }
 .toque .so-teclado { display: none; }
 .toque .so-toque { display: block; }
 .toque #zona-mover { display: block; position: fixed; inset: 0 50% 0 0; touch-action: none; }
 .toque #alavanca {
-  --dx: 0px;
-  --dy: 0px;
   display: block;
   position: fixed;
   left: calc(var(--borda) + 68px);
@@ -63,7 +77,7 @@ html, body {
   inset: 30px;
   border-radius: 50%;
   background: rgb(255 255 255 / .75);
-  transform: translate(var(--dx), var(--dy));
+  will-change: transform; /* mover o pino não repinta o resto */
 }
 .toque #atacar {
   display: block;
@@ -78,6 +92,7 @@ html, body {
   color: #fff;
   font: inherit;
   touch-action: none;
+  will-change: transform;
 }
 #atacar.ativo { background: #7d1828; }
 

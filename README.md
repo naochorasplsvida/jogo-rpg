@@ -30,9 +30,13 @@ Abra o endereço "Local" que aparecer. Para jogar no celular, conecte-o ao mesmo
 
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade e tempos.
+- `src/regras/visao.js`: quem deixa paredes e árvores transparentes, e quantos blocos.
+- `src/regras/passos.js`: ritmo da animação de andar.
 - `src/regras/movimento.js`: como se contorna um tronco.
 - `src/ambiente.js`: água, peixe e vento.
 - `src/arte.js`: desenhos provisórios, feitos em código.
+- `src/fps.js`: medição do FPS mostrado na tela.
+- `src/vista.js`: deixa de desenhar o cenário que está fora da tela.
 - `src/entrada.js`: teclado, mouse e toque.
 - `src/interface.js`, `src/estilo.css` e `index.html`: barra de vida, painéis e textos.
 - `src/cenas/CenaJogo.js`: junta tudo com a [Phaser](https://phaser.io) 4.
