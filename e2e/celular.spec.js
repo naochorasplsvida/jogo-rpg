@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, lerDirecional, lerEstado, maisPerto, rumo } from './ajuda.js';
+import { abrir, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, rumo } from './ajuda.js';
 
 test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   const erros = await abrir(page);
@@ -102,6 +102,7 @@ test('o pino da alavanca acompanha o dedo e volta ao centro', async ({ page }) =
   const cdp = await page.context().newCDPSession(page);
   const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   const desvio = async () => (await lerDirecional(page)).pino;
+  await expect.poll(() => lerDirecional(page)).not.toBeNull();
   const { centro: descanso } = await lerDirecional(page);
   await tocar('touchStart', { x: 100, y: 250 });
   await tocar('touchMove', { x: 120, y: 220 });
@@ -111,7 +112,7 @@ test('o pino da alavanca acompanha o dedo e volta ao centro', async ({ page }) =
   await expect.poll(desvio).toEqual({ x: 48, y: 0 });
   await tocar('touchEnd');
   await expect.poll(desvio).toEqual({ x: 0, y: 0 });
-  expect((await lerDirecional(page)).centro).toEqual(descanso);
+  await expect.poll(async () => (await lerDirecional(page)).centro).toEqual(descanso);
   expect(erros).toEqual([]);
 });
 
@@ -240,5 +241,149 @@ test('mover o direcional e tocar com outro dedo não mexe na página nem cria pr
   await tocar('touchStart', { x: 100, y: 250, id: 1 });
   await tocar('touchMove', { x: 130, y: 220, id: 1 });
   await page.screenshot({ path: `test-results/${info.project.name}-dois-dedos.png` });
+  expect(erros).toEqual([]);
+});
+
+test('um toque em Atacar um pouco antes da hora fica guardado', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await conferirToqueAntecipado(page, () => page.locator('#atacar').tap());
+  expect(erros).toEqual([]);
+});
+
+test('a alavanca não se perde quando o celular corta o toque', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  // Eventos feitos à mão, porque o toque simulado não permite cortar um dedo só. A captura exige um dedo real.
+  await page.evaluate(() => {
+    const zona = document.getElementById('zona-mover');
+    zona.setPointerCapture = () => {};
+    window.dedo = (tipo, id, x, y) => zona.dispatchEvent(new PointerEvent(tipo, {
+      pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true,
+    }));
+    window.ler = () => {
+      const { centro, pino } = window.jogo.registry.get('entrada').alavanca();
+      return { ...window.jogo.registry.get('entrada').direcao(), centro: centro && [centro.x, centro.y], pino: [pino.x, pino.y] };
+    };
+  });
+  const r = await page.evaluate(async () => {
+    const { dedo, ler } = window;
+    const esperar = (ms) => new Promise((pronto) => { setTimeout(pronto, ms); });
+    const passos = {};
+    dedo('pointerdown', 1, 100, 200);
+    dedo('pointermove', 1, 148, 200);
+    dedo('pointercancel', 1, 148, 200);
+    passos.cortado = ler();
+    dedo('pointerdown', 2, 150, 200);
+    passos.voltou = ler();
+    window.dispatchEvent(new Event('blur'));
+    passos.semFoco = ler();
+    dedo('pointermove', 2, 152, 200);
+    passos.moveuDepois = ler();
+    dedo('pointerup', 2, 152, 200);
+    passos.solto = ler();
+    dedo('pointerdown', 3, 60, 300);
+    passos.longe = ler();
+    dedo('pointerup', 3, 60, 300);
+    await esperar(300);
+    passos.passouOPrazo = ler();
+    dedo('pointerdown', 4, 40, 320); // parado, como a palma da mão
+    dedo('pointerdown', 5, 120, 200);
+    dedo('pointermove', 5, 120, 248);
+    passos.segundo = ler();
+    dedo('pointerdown', 6, 50, 250);
+    passos.terceiro = ler();
+    dedo('pointerup', 5, 120, 248);
+    window.jogo.registry.get('entrada').ligar(); // recomeçar ou voltar da pausa
+    passos.recomecou = ler();
+    dedo('pointerdown', 7, 122, 248);
+    passos.depoisDeRecomecar = ler();
+    return passos;
+  });
+  const parado = { x: 0, y: 0, pino: [0, 0] };
+  expect(r.cortado).toEqual({ ...parado, centro: [100, 200] }); // para na hora, sem pular para o descanso
+  expect(r.voltou).toEqual({ x: 1, y: 0, centro: [100, 200], pino: [48, 0] });
+  expect(r.semFoco).toEqual({ ...parado, centro: [100, 200] });
+  expect(r.moveuDepois).toEqual({ x: 1, y: 0, centro: [100, 200], pino: [48, 0] });
+  expect(r.solto).toEqual({ ...parado, centro: [100, 200] });
+  expect(r.longe).toEqual({ ...parado, centro: [60, 300] });
+  expect(r.passouOPrazo).toEqual({ ...parado, centro: undefined });
+  expect(r.segundo).toEqual({ x: 0, y: 1, centro: [120, 200], pino: [0, 48] });
+  expect(r.terceiro).toEqual(r.segundo); // quem já está andando não perde o comando
+  expect(r.recomecou).toEqual({ ...parado, centro: undefined });
+  expect(r.depoisDeRecomecar).toEqual({ ...parado, centro: [122, 248] });
+  expect(erros).toEqual([]);
+});
+
+test('deitado, o botão Atacar cresce e as configurações encolhem 7%', async ({ page }) => {
+  await abrir(page);
+  await page.setViewportSize({ width: 1197, height: 485 }); // o celular da pessoa deitado, no Chrome
+  await page.getByRole('button', { name: 'Configurações' }).tap();
+  const caixa = page.locator('#configuracoes .caixa');
+  expect((await caixa.boundingBox()).width).toBeCloseTo(400 * 0.93, 0);
+  expect((await caixa.boundingBox()).height).toBeLessThan(485 - 32);
+  await page.getByRole('button', { name: 'Voltar' }).tap();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  expect((await page.locator('#atacar').boundingBox()).width).toBeCloseTo(112, 0);
+  await page.setViewportSize({ width: 567, height: 1120 });
+  expect((await page.locator('#atacar').boundingBox()).width).toBeCloseTo(96, 0);
+});
+
+test('os controles mudam de tamanho com prévia, ficam salvos e podem ser restaurados', async ({ page }, info) => {
+  await page.setViewportSize(info.project.name === 'celular' ? { width: 567, height: 1120 } : { width: 1197, height: 485 });
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Configurações' }).tap();
+  await page.getByRole('tab', { name: 'Controles' }).tap();
+  await expect(page.getByText('Arraste o dedo no lado esquerdo da tela')).toBeVisible();
+  await expect(page.getByText('Clique esquerdo').last()).toBeHidden();
+  await page.getByRole('button', { name: /Mudar o tamanho/ }).tap();
+  const largura = async () => (await page.locator('#atacar').boundingBox()).width;
+  await expect(page.locator('#atacar')).toBeVisible();
+  await expect.poll(() => lerDirecional(page)).not.toBeNull();
+  const antes = { atacar: await largura(), direcional: (await lerDirecional(page)).width };
+
+  // Arrasta as duas barras até o fim, com o dedo.
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  for (const nome of ['Direcional', 'Botão Atacar']) {
+    const c = await page.getByRole('slider', { name: nome }).boundingBox();
+    const y = Math.round(c.y + c.height / 2);
+    await tocar('touchStart', { x: Math.round(c.x + c.width * 0.35), y });
+    await tocar('touchMove', { x: Math.round(c.x + c.width * 0.7), y });
+    await tocar('touchMove', { x: Math.round(c.x + c.width - 2), y });
+    await tocar('touchEnd');
+  }
+  await expect.poll(async () => (await lerDirecional(page)).width).toBeCloseTo(antes.direcional * 1.4, -1);
+  expect(await largura()).toBeCloseTo(antes.atacar * 1.4, 0);
+  await page.screenshot({ path: `test-results/${info.project.name}-tamanhos.png` });
+
+  // Mesmo no maior tamanho, os controles cabem e não cobrem a pausa nem um ao outro.
+  await page.getByRole('button', { name: 'Pronto' }).tap();
+  await page.getByRole('button', { name: 'Voltar' }).tap();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  const tela = page.viewportSize();
+  const [direcional, atacar, pausar] = [
+    await lerDirecional(page), await page.locator('#atacar').boundingBox(), await page.locator('#pausar').boundingBox(),
+  ];
+  for (const c of [direcional, atacar]) {
+    expect(c.x >= 0 && c.x + c.width <= tela.width && c.y + c.height <= tela.height).toBe(true);
+  }
+  expect(direcional.x + direcional.width).toBeLessThan(atacar.x);
+  expect(pausar.y + pausar.height).toBeLessThan(atacar.y);
+
+  // O dedo percorre a mesma proporção do desenho.
+  await tocar('touchStart', { x: 120, y: 250 });
+  await tocar('touchMove', { x: 220, y: 250 });
+  await expect.poll(async () => (await lerDirecional(page)).pino.x).toBe(67);
+  await tocar('touchEnd');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Configurações' }).tap();
+  await page.getByRole('tab', { name: 'Controles' }).tap();
+  await page.getByRole('button', { name: /Mudar o tamanho/ }).tap();
+  expect(await largura()).toBeCloseTo(antes.atacar * 1.4, 0);
+  await page.getByRole('button', { name: 'Restaurar' }).tap();
+  expect(await largura()).toBeCloseTo(antes.atacar, 0);
+  await expect.poll(async () => (await lerDirecional(page)).width).toBe(antes.direcional);
   expect(erros).toEqual([]);
 });

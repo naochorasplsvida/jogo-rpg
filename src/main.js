@@ -8,12 +8,13 @@ import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
 
+const configuracoes = criarConfiguracoes();
 const entrada = criarEntrada({
   zonaMover: document.getElementById('zona-mover'),
   botaoAtacar: document.getElementById('atacar'),
+  opcoes: configuracoes.valores,
 });
 
-const configuracoes = criarConfiguracoes();
 let pausado = false;
 const interfaceDoJogo = criarInterface({
   configuracoes,
@@ -71,6 +72,12 @@ const jogo = new Phaser.Game({
     },
   },
 });
+
+// A Phaser "suaviza" o tempo de cada imagem e, com FPS baixo, conta menos tempo do que passou: o jogo
+// fica em câmera lenta ao abrir, ao voltar para ele e sem foco. Aqui vale o tempo real, até 100 ms por
+// imagem, para uma travada longa não fazer ninguém saltar através de uma parede.
+const MAIOR_PASSO = 100;
+jogo.loop.smoothDelta = (tempo) => Math.min(tempo, MAIOR_PASSO);
 
 medirFps(jogo, interfaceDoJogo.mostrarFps);
 criarDiagnostico(jogo, configuracoes);

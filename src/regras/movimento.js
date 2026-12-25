@@ -1,10 +1,14 @@
 // Troncos são círculos, não quadrados: quem esbarra desliza em volta em vez de travar.
-// O raio já inclui metade do corpo de quem anda. Passa um pouco do canto do quadrado
-// da árvore (11,3), para ninguém entrar em um quadrado que a navegação considera sólido.
-export const RAIO_TRONCO = 11.5;
+// O tronco desenhado tem 5 de raio; a colisão começa um pouco para dentro dele, para passar entre
+// árvores sempre que o vão parecer aberto. Coladas lado a lado, elas continuam fechadas.
+export const TRONCO = 4;
+const CORPO = 5; // metade da largura de quem anda
+export const RAIO_TRONCO = TRONCO + CORPO;
+
+const vaoAberto = (a, b) => a && a !== b && Math.hypot(a.x - b.x, a.y - b.y) > RAIO_TRONCO * 2;
 
 export function criarDesvio() {
-  return { sentido: 0, parado: 0, x: 0, y: 0, dx: 0, dy: 0 };
+  return { sentido: 0, tronco: null, preso: 0, insistir: 0, ultimo: 0, x: 0, y: 0, dx: 0, dy: 0 };
 }
 
 // Ajusta a velocidade para contornar os troncos. `desvio` guarda, entre um quadro e outro,
@@ -13,22 +17,29 @@ export function contornarTroncos(centro, velocidade, troncos, dt, desvio) {
   const rapidez = Math.hypot(velocidade.x, velocidade.y);
   if (!rapidez) {
     desvio.sentido = 0;
+    desvio.preso = 0;
     return { x: 0, y: 0 };
   }
   const dx = velocidade.x / rapidez;
   const dy = velocidade.y / rapidez;
-  if (dx * desvio.dx + dy * desvio.dy < 0.5) desvio.sentido = 0; // mudou de direção
+  if (dx * desvio.dx + dy * desvio.dy < 0.5) { // mudou de direção
+    desvio.sentido = 0;
+    desvio.insistir = 0;
+  }
   desvio.dx = dx;
   desvio.dy = dy;
 
-  // Preso em um canto sem saída: tenta o outro lado.
-  const andou = Math.hypot(centro.x - desvio.x, centro.y - desvio.y);
-  desvio.parado = desvio.sentido && andou < 0.1 * rapidez * dt ? desvio.parado + 1 : Math.min(desvio.parado, 0);
-  desvio.x = centro.x;
-  desvio.y = centro.y;
-  if (desvio.parado > 6) {
-    desvio.sentido *= -1;
-    desvio.parado = -30;
+  // Quase 0,4 s sem sair do lugar, parado ou balançando em um canto: insiste pelo outro lado.
+  desvio.preso += dt;
+  desvio.insistir = Math.max(0, desvio.insistir - dt);
+  if (Math.hypot(centro.x - desvio.x, centro.y - desvio.y) > 4) {
+    desvio.x = centro.x;
+    desvio.y = centro.y;
+    desvio.preso = 0;
+  } else if (desvio.preso > 0.4) {
+    desvio.sentido = -desvio.ultimo || 0;
+    desvio.preso = 0;
+    desvio.insistir = 0.8;
   }
 
   // Roda para cada personagem a cada imagem: só cria objetos para os poucos troncos perto.
@@ -39,7 +50,7 @@ export function contornarTroncos(centro, velocidade, troncos, dt, desvio) {
     const ny = centro.y - t.y;
     if (Math.abs(nx) >= alcance || Math.abs(ny) >= alcance) continue;
     const distancia = Math.hypot(nx, ny) || 0.01;
-    if (distancia < alcance) perto.push({ x: nx, y: ny, distancia });
+    if (distancia < alcance) perto.push({ x: nx, y: ny, distancia, tronco: t });
   }
 
   let { x, y } = velocidade;
@@ -50,16 +61,21 @@ export function contornarTroncos(centro, velocidade, troncos, dt, desvio) {
       const aproximacao = -(x * n.x + y * n.y) / n.distancia;
       const folga = n.distancia - RAIO_TRONCO;
       if (aproximacao > 0.01 && folga < aproximacao * dt && (!contato || folga < contato.folga)) {
-        contato = { x: n.x / n.distancia, y: n.y / n.distancia, folga };
+        contato = { x: n.x / n.distancia, y: n.y / n.distancia, folga, tronco: n.tronco };
       }
     }
     if (!contato) break;
     tocou = true;
-    if (!desvio.sentido) desvio.sentido = contato.x * y - contato.y * x >= 0 ? 1 : -1;
+    // Do outro lado de um vão aberto, a volta é no sentido contrário: segue para onde já ia.
+    if (!desvio.sentido || (!desvio.insistir && vaoAberto(desvio.tronco, contato.tronco))) {
+      desvio.sentido = contato.x * y - contato.y * x >= 0 ? 1 : -1;
+    }
+    desvio.tronco = contato.tronco;
+    desvio.ultimo = desvio.sentido;
     const saida = Math.min(rapidez, Math.max(0, -contato.folga / dt)); // se entrou, empurra para fora
     x = -contato.y * desvio.sentido * rapidez + contato.x * saida;
     y = contato.x * desvio.sentido * rapidez + contato.y * saida;
   }
-  if (!tocou) desvio.sentido = 0;
+  if (!tocou && !desvio.insistir) desvio.sentido = 0;
   return { x, y };
 }

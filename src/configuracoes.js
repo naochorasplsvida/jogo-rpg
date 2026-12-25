@@ -6,7 +6,13 @@ export const PADRAO = {
   mostrarFps: true,
   diagnostico: false, // temporário, ver diagnostico.js
   esconderDirecional: false, // só vale com o diagnóstico ligado
+  tamanhoDirecional: 100, // em %, assim como o do botão Atacar
+  tamanhoAtacar: 100,
 };
+export const TAMANHO = { menor: 80, maior: 140 };
+
+const serve = (nome, valor) => typeof valor === typeof PADRAO[nome]
+  && (typeof valor !== 'number' || (valor >= TAMANHO.menor && valor <= TAMANHO.maior));
 
 // Sem permissão para guardar, ou com dados estragados, o jogo abre no padrão.
 export function criarConfiguracoes(abrirGuarda = () => window.localStorage) {
@@ -15,7 +21,7 @@ export function criarConfiguracoes(abrirGuarda = () => window.localStorage) {
   try {
     const guardado = JSON.parse(abrirGuarda().getItem(CHAVE)) ?? {};
     for (const nome of Object.keys(PADRAO)) {
-      if (typeof guardado[nome] === 'boolean') valores[nome] = guardado[nome];
+      if (serve(nome, guardado[nome])) valores[nome] = guardado[nome];
     }
   } catch { /* segue com o padrão */ }
 

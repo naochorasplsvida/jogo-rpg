@@ -67,7 +67,11 @@ export function lerMapa(desenho = DESENHO) {
     const naBorda = x === 0 || y === 0 || x === largura - 1 || y === altura - 1;
     if (letra === 'T' && !naBorda) troncos.push({ ...centroDoTile(x, y), tile: { x, y } });
   }));
-  return { largura, altura, celulas, heroi, goblins, solido, troncos };
+  const comTronco = new Set(troncos.map(({ tile }) => tile.y * largura + tile.x));
+  // Muro, água e borda ocupam o quadrado todo; uma árvore ocupa só o círculo do tronco.
+  const tronco = (x, y) => x >= 0 && x < largura && comTronco.has(y * largura + x);
+  const fechado = (x, y) => solido(x, y) && !tronco(x, y);
+  return { largura, altura, celulas, heroi, goblins, solido, fechado, troncos };
 }
 
 export function centroDoTile(x, y) {
