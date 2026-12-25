@@ -1,4 +1,5 @@
 // Vida do cenário: água em movimento, peixe, vento nas árvores e no capim, folhas voando.
+import { ARTE } from './arte.js';
 import { TILE } from './regras/mapa.js';
 import { desenharSoNaVista } from './vista.js';
 
@@ -112,7 +113,8 @@ export function criarAmbiente(cena, mapa, arvores) {
   }
   const peixe = lago && criarPeixe(cena, lago);
   const capins = plantarCapim(cena, mapa);
-  const folhas = cena.add.particles(0, 0, 'folha', {
+  const folhas = cena.add.particles(0, 0, ARTE, {
+    frame: 'folha',
     speedX: { min: 38, max: 70 },
     speedY: { min: 4, max: 20 },
     rotate: { start: 0, end: 540 },
@@ -132,7 +134,7 @@ export function criarAmbiente(cena, mapa, arvores) {
         if (perto(arvore)) arvore.copa.x = arvore.x + vento(arvore.x, arvore.y, agora) * 3 - 1;
       }
       for (const capim of capins) {
-        if (perto(capim)) capim.setFrame(Math.min(2, Math.floor(vento(capim.x, capim.y, agora) * 3)));
+        if (perto(capim)) capim.setFrame(`capim-${Math.min(2, Math.floor(vento(capim.x, capim.y, agora) * 3))}`);
       }
       if (agora >= proximaFolha) {
         proximaFolha = agora + 420;
@@ -151,7 +153,7 @@ function plantarCapim(cena, mapa) {
     if (letra !== '.' || numero > 20) return;
     const px = x * TILE + 3 + (numero % 10);
     const py = y * TILE + 8 + (numero % 7);
-    capins.push(desenharSoNaVista(cena.add.sprite(px, py, 'capim', 0).setOrigin(0.5, 1).setDepth(py)));
+    capins.push(desenharSoNaVista(cena.add.sprite(px, py, ARTE, 'capim-0').setOrigin(0.5, 1).setDepth(py)));
   }));
   return capins;
 }
@@ -182,8 +184,9 @@ function criarPeixe(cena, lago) {
   let inicioSalto = -Infinity;
   let estavaNoAr = false;
   const SALTO = 700;
-  const sprite = cena.add.sprite(0, 0, 'peixe', 0).setDepth(-0.8);
-  const respingo = cena.add.particles(0, 0, 'pixel', {
+  const sprite = cena.add.sprite(0, 0, ARTE, 'peixe-0').setDepth(-0.8);
+  const respingo = cena.add.particles(0, 0, ARTE, {
+    frame: 'pixel',
     speed: { min: 12, max: 36 }, angle: { min: 200, max: 340 }, gravityY: 90,
     lifespan: 420, tint: 0xcde4e8, emitting: false,
   }).setDepth(-0.7);
@@ -219,8 +222,8 @@ function criarPeixe(cena, lago) {
         .setRotation(sprite.flipX ? -inclinacao : inclinacao)
         .setDepth(noAr ? -0.72 : -0.8) // no salto passa por cima das ondas
         .setAlpha(noAr ? 1 : 0.5);
-      if (noAr) sprite.setTexture('peixe', Math.floor(agora / 160) % 2);
-      else sprite.setTexture('peixe-fundo', Math.floor(agora / 180) % 4); // azulado e ondulando
+      if (noAr) sprite.setFrame(`peixe-${Math.floor(agora / 160) % 2}`);
+      else sprite.setFrame(`peixe-fundo-${Math.floor(agora / 180) % 4}`); // azulado e ondulando
     },
   };
 }

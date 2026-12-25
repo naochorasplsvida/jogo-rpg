@@ -95,7 +95,12 @@ const CAPIM = [
 ];
 const CORES_CAPIM = { g: '#4f8636', G: '#3f6f2c' };
 
+// Todos os desenhos pequenos ficam em uma só textura. No celular, o Phaser faz um pedido à placa de
+// vídeo a cada troca de textura; com uma só, o cenário e os personagens vão juntos no mesmo pedido.
+export const ARTE = 'arte';
+
 export function criarTexturas(cena) {
+  const desenhos = new Map(); // nome do desenho e sua tela, antes de juntar tudo
   for (const [nome, corpos, trocaPernas] of [
     ['heroi', HEROI, {}],
     ['goblin', GOBLIN, { S: 'g', m: 'G', T: 'G', n: 'q' }],
@@ -105,33 +110,67 @@ export function criarTexturas(cena) {
       const poses = pernas.map((perna) => [
         ...corpo, ...perna.map((linha) => linha.replace(/[SmTn]/g, (c) => trocaPernas[c] ?? c)),
       ]);
-      pintar(cena, `${nome}-${lado}-parado`, poses[0]);
-      PASSADA.forEach((pose, quadro) => pintar(cena, `${nome}-${lado}-${quadro}`, poses[pose]));
+      pintar(desenhos, `${nome}-${lado}-parado`, poses[0]);
+      PASSADA.forEach((pose, quadro) => pintar(desenhos, `${nome}-${lado}-${quadro}`, poses[pose]));
     }
   }
-  pintarArvore(cena);
-  pintarMuros(cena);
-  pintarContornos(cena);
-  pintar(cena, 'espada', ESPADA);
-  pintar(cena, 'adaga', ADAGA);
-  pintar(cena, 'faca', FACA);
-  pintar(cena, 'punho', PUNHO);
-  pintarQuadros(cena, 'peixe', PEIXE, CORES_PEIXE);
-  pintarQuadros(cena, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
-  pintarQuadros(cena, 'capim', CAPIM, CORES_CAPIM);
-  pintar(cena, 'folha', ['.w', 'ww', 'w.']);
-  pintar(cena, 'pixel', ['ww', 'ww']);
+  pintarArvore(desenhos);
+  pintarMuros(desenhos);
+  pintarContornos(desenhos);
+  pintar(desenhos, 'espada', ESPADA);
+  pintar(desenhos, 'adaga', ADAGA);
+  pintar(desenhos, 'faca', FACA);
+  pintar(desenhos, 'punho', PUNHO);
+  pintarQuadros(desenhos, 'peixe', PEIXE, CORES_PEIXE);
+  pintarQuadros(desenhos, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
+  pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
+  pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);
+  pintar(desenhos, 'pixel', ['ww', 'ww']);
+  juntarDesenhos(cena, desenhos);
   cena.textures.createCanvas('solido', TILE, TILE); // em branco: só marca as colisões
 }
 
-function pintar(cena, chave, linhas, cores = CORES) {
-  const textura = cena.textures.createCanvas(chave, linhas[0].length, linhas.length);
+function novaTela(desenhos, nome, largura, altura) {
+  const tela = document.createElement('canvas');
+  tela.width = largura;
+  tela.height = altura;
+  desenhos.set(nome, tela);
+  return tela.getContext('2d');
+}
+
+// Arruma os desenhos em fileiras, dos mais altos aos mais baixos, com um vão entre eles.
+function juntarDesenhos(cena, desenhos) {
+  const LARGURA = 512;
+  const VAO = 2;
+  const lugares = [];
+  let x = VAO;
+  let y = VAO;
+  let fileira = 0;
+  for (const [nome, tela] of [...desenhos].sort(([, a], [, b]) => b.height - a.height)) {
+    if (x + tela.width + VAO > LARGURA) {
+      x = VAO;
+      y += fileira + VAO;
+      fileira = 0;
+    }
+    lugares.push({ nome, tela, x, y });
+    x += tela.width + VAO;
+    fileira = Math.max(fileira, tela.height);
+  }
+  const textura = cena.textures.createCanvas(ARTE, LARGURA, y + fileira + VAO);
+  for (const lugar of lugares) {
+    textura.context.drawImage(lugar.tela, lugar.x, lugar.y);
+    textura.add(lugar.nome, 0, lugar.x, lugar.y, lugar.tela.width, lugar.tela.height);
+  }
+  textura.refresh();
+}
+
+function pintar(desenhos, nome, linhas, cores = CORES) {
+  const ctx = novaTela(desenhos, nome, linhas[0].length, linhas.length);
   linhas.forEach((linha, y) => [...linha].forEach((letra, x) => {
     if (letra === '.') return;
-    textura.context.fillStyle = cores[letra];
-    textura.context.fillRect(x, y, 1, 1);
+    ctx.fillStyle = cores[letra];
+    ctx.fillRect(x, y, 1, 1);
   }));
-  textura.refresh();
 }
 
 // Quatro quadros em que cada linha do peixe escorrega para os lados, como visto através da água.
@@ -142,18 +181,15 @@ function ondularPeixe() {
   }));
 }
 
-// Vários quadros lado a lado na mesma textura, numerados a partir de zero.
-function pintarQuadros(cena, chave, quadros, cores) {
-  const largura = quadros[0][0].length;
-  pintar(cena, chave, quadros[0].map((_, y) => quadros.map((quadro) => quadro[y]).join('')), cores);
-  quadros.forEach((quadro, i) => cena.textures.get(chave).add(i, 0, i * largura, 0, largura, quadro.length));
+// Um desenho por quadro, numerados a partir de zero: capim-0, capim-1...
+function pintarQuadros(desenhos, nome, quadros, cores) {
+  quadros.forEach((quadro, i) => pintar(desenhos, `${nome}-${i}`, quadro, cores));
 }
 
 // Tronco e copa separados, para só a copa balançar com o vento.
-function pintarArvore(cena) {
-  const tronco = cena.textures.createCanvas('tronco', 18, 24);
+function pintarArvore(desenhos) {
   const ponto = (ctx, cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
-  const t = tronco.context;
+  const t = novaTela(desenhos, 'tronco', 18, 24);
   ponto(t, '#1a1423', 4, 0, 10, 23);
   ponto(t, '#5b3324', 5, 0, 8, 24);
   ponto(t, '#7d4b32', 6, 0, 3, 24);
@@ -163,11 +199,9 @@ function pintarArvore(cena) {
   for (const [x, altura] of [[3, 1], [4, 3], [6, 2], [8, 1], [9, 3], [11, 2], [13, 3], [14, 1]]) {
     ponto(t, '#5f8f3a', x, 24 - altura, 1, altura);
   }
-  tronco.refresh();
 
   // Bolas de folhagem sobrepostas: contorno, sombra, corpo, luz e folhas soltas.
-  const copa = cena.textures.createCanvas('copa', 46, 40);
-  const c = copa.context;
+  const c = novaTela(desenhos, 'copa', 46, 40);
   const bolas = [[23, 13, 12], [12, 20, 11], [34, 20, 11], [18, 27, 11], [29, 27, 11], [23, 21, 13]];
   const disco = (cor, x, y, raio) => {
     for (let dy = -raio; dy <= raio; dy++) {
@@ -187,14 +221,12 @@ function pintarArvore(cena) {
     const alto = Math.sin(angulo) < 0;
     ponto(c, alto ? CORES_ARVORE.brilho : CORES_ARVORE.escuro, Math.round(x + Math.cos(angulo) * raio), Math.round(y + Math.sin(angulo) * raio), 2, 1);
   }
-  copa.refresh();
 }
 
 // Um muro por combinação de vizinhos: 1 = há muro à esquerda, 2 = à direita, 4 = atrás.
-function pintarMuros(cena) {
+function pintarMuros(desenhos) {
   for (let vizinhos = 0; vizinhos < 8; vizinhos++) {
-    const textura = cena.textures.createCanvas(`muro-${vizinhos}`, TILE, ALTURA_MURO);
-    const ctx = textura.context;
+    const ctx = novaTela(desenhos, `muro-${vizinhos}`, TILE, ALTURA_MURO);
     const ponto = (cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
     const sorteio = criarSorteio(23 + vizinhos);
     const face = ALTURA_MURO - TILE;
@@ -218,15 +250,13 @@ function pintarMuros(cena) {
     if (!(vizinhos & 2)) ponto('#39332f', TILE - 1, 0, 1, ALTURA_MURO);
     if (!(vizinhos & 4)) ponto('#39332f', 0, 0, TILE, 1);
     ponto('#39332f', 0, ALTURA_MURO - 1, TILE, 1);
-    textura.refresh();
   }
 }
 
 // Contorno forte, mostrado enquanto o muro está transparente. Soma 8 quando há muro na frente.
-function pintarContornos(cena) {
+function pintarContornos(desenhos) {
   for (let vizinhos = 0; vizinhos < 16; vizinhos++) {
-    const textura = cena.textures.createCanvas(`contorno-${vizinhos}`, TILE, ALTURA_MURO);
-    const ctx = textura.context;
+    const ctx = novaTela(desenhos, `contorno-${vizinhos}`, TILE, ALTURA_MURO);
     // Linha clara por dentro e escura por fora: aparece sobre piso, grama ou terra.
     for (const [cor, recuo] of [['#f3e6c8', 1], ['#1a1423', 0]]) {
       ctx.fillStyle = cor;
@@ -235,7 +265,6 @@ function pintarContornos(cena) {
       if (!(vizinhos & 4)) ctx.fillRect(0, recuo, TILE, 1);
       if (!(vizinhos & 8)) ctx.fillRect(0, ALTURA_MURO - 1 - recuo, TILE, 1);
     }
-    textura.refresh();
   }
 }
 
@@ -315,8 +344,10 @@ export function pintarChao(cena, chave, mapa) {
 // Árvores paradas da margem. Embaixo, começam duas fileiras depois do mapa,
 // porque a copa sobe e não pode cobrir a área onde se anda.
 function plantarMargem(cena, ctx, mapa) {
-  const tronco = cena.textures.get('tronco').getSourceImage();
-  const copa = cena.textures.get('copa').getSourceImage();
+  const desenhar = (nome, x, y) => {
+    const { source, cutX, cutY, cutWidth, cutHeight } = cena.textures.getFrame(ARTE, nome);
+    ctx.drawImage(source.image, cutX, cutY, cutWidth, cutHeight, x, y, cutWidth, cutHeight);
+  };
   const fileiras = MARGEM / TILE;
   for (let y = -fileiras; y < mapa.altura + fileiras + 2; y++) {
     for (let x = -fileiras; x < mapa.largura + fileiras; x++) {
@@ -324,8 +355,8 @@ function plantarMargem(cena, ctx, mapa) {
       if (!dosLados && y >= 0 && y < mapa.altura + 2) continue;
       const centro = MARGEM + (x + 0.5) * TILE + (y % 2 ? 4 : -4);
       const base = MARGEM + (y + 1) * TILE;
-      ctx.drawImage(tronco, Math.round(centro - 9), base - 24);
-      ctx.drawImage(copa, Math.round(centro - 23), base - 54);
+      desenhar('tronco', Math.round(centro - 9), base - 24);
+      desenhar('copa', Math.round(centro - 23), base - 54);
     }
   }
 }
