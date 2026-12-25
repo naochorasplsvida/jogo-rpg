@@ -219,7 +219,9 @@ export default class CenaJogo extends Phaser.Scene {
     this.espada.setVisible(true).setRotation(angulo - meio);
     this.tweens.add({
       targets: this.espada,
-      rotation: angulo + meio,
+      // Com o início explícito: a Phaser guarda ângulos de -180° a 180°, e partir do valor guardado
+      // faria a espada dar a volta pelo lado oposto ao mirar para a esquerda.
+      rotation: { from: angulo - meio, to: angulo + meio },
       duration: DURACAO_GOLPE,
       ease: 'Cubic.easeOut',
       onComplete: () => this.espada.setVisible(false),

@@ -376,3 +376,40 @@ test('só desenha o cenário que aparece, sem deixar falhas na tela', async ({ p
   }
   expect(erros).toEqual([]);
 });
+
+test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const desvios = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    cena.atualizarGoblins = () => {};
+    let atacar = false;
+    Object.assign(cena.entrada, { direcao: () => ({ x: 0, y: 0 }), mira: () => null, querAtacar: () => atacar });
+    let tempo = performance.now();
+    const resultado = [];
+    for (const graus of [0, 45, 90, 135, 150, 170, 180, -178, -165, -150, -135, -115, -90, -45]) {
+      const mira = (graus * Math.PI) / 180;
+      cena.direcao = { x: Math.cos(mira), y: Math.sin(mira) };
+      atacar = true;
+      let maior = 0;
+      let quadros = 0;
+      for (let i = 0; i < 40; i++) {
+        jogo.step(tempo += 16, 16);
+        atacar = false;
+        if (!cena.espada.visible) continue;
+        quadros++;
+        const giro = cena.espada.rotation - mira;
+        maior = Math.max(maior, Math.abs(Math.atan2(Math.sin(giro), Math.cos(giro))));
+      }
+      resultado.push({ graus, quadros, desvio: Math.round((maior * 180) / Math.PI) });
+    }
+    return resultado;
+  });
+  for (const { graus, quadros, desvio } of desvios) {
+    expect(quadros, `${graus}°`).toBeGreaterThan(3);
+    expect(desvio, `${graus}°`).toBeLessThan(90);
+  }
+  expect(erros).toEqual([]);
+});
