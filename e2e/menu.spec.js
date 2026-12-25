@@ -1,0 +1,125 @@
+import { test, expect } from '@playwright/test';
+import { abrir, lerEstado } from './ajuda.js';
+
+const tocar = (alvo) => alvo.click();
+const botao = (page, name) => page.getByRole('button', { name, exact: true });
+const opcao = (page, name) => page.getByRole('switch', { name });
+
+const lerCena = (page) => page.evaluate(() => {
+  const cena = window.jogo.scene.getScene('jogo');
+  const nomes = cena.children.list.map((o) => o.frame?.name ?? '');
+  return {
+    capins: nomes.filter((n) => String(n).startsWith('capim')).length,
+    copas: cena.altos.filter((a) => a.imagens.length === 2).map((a) => a.imagens[0].x).join(),
+    opcoes: cena.opcoes,
+  };
+});
+
+test('a tela inicial leva ao jogo e às configurações, e as escolhas ficam guardadas', async ({ page }, info) => {
+  const erros = await abrir(page);
+  await expect(page.locator('#atacar')).toBeHidden();
+  await page.screenshot({ path: `test-results/${info.project.name}-inicio.png` });
+  expect((await lerCena(page)).capins).toBeGreaterThan(0);
+
+  await tocar(botao(page, 'Configurações'));
+  await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
+  await expect(botao(page, 'Jogar')).toBeHidden();
+  await expect(page.getByRole('tab')).toHaveText(['Gráficos']);
+  await expect(opcao(page, 'Mostrar FPS')).toBeChecked();
+  await tocar(opcao(page, 'Gráficos simples'));
+  await tocar(opcao(page, 'Menos animações'));
+  await tocar(opcao(page, 'Mostrar FPS'));
+  await page.screenshot({ path: `test-results/${info.project.name}-configuracoes.png` });
+
+  await page.reload();
+  await tocar(botao(page, 'Configurações'));
+  await expect(opcao(page, 'Gráficos simples')).toBeChecked();
+  await expect(opcao(page, 'Menos animações')).toBeChecked();
+  await expect(opcao(page, 'Mostrar FPS')).not.toBeChecked();
+  await tocar(botao(page, 'Voltar'));
+  await tocar(botao(page, 'Jogar'));
+  await expect.poll(async () => (await lerEstado(page)).fase).toBe('jogando');
+  await expect(page.locator('#fps')).toBeHidden();
+  await expect(page.locator('#goblins')).toBeVisible();
+
+  const antes = await lerCena(page);
+  expect(antes.capins).toBe(0);
+  await page.waitForTimeout(500);
+  expect((await lerCena(page)).copas).toBe(antes.copas);
+  await page.screenshot({ path: `test-results/${info.project.name}-simples.png` });
+  expect(erros).toEqual([]);
+});
+
+test('mudar as opções e jogar em seguida não perde o começo da partida', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.evaluate(() => {
+    document.getElementById('abrir-configuracoes').click();
+    const [simples, animacao] = document.querySelectorAll('#configuracoes input');
+    simples.click();
+    animacao.click();
+    simples.click();
+    document.getElementById('fechar-configuracoes').click();
+    document.getElementById('botao-painel').click();
+  });
+  await expect.poll(async () => (await lerEstado(page)).fase).toBe('jogando');
+  expect((await lerCena(page)).opcoes).toEqual({ graficosSimples: false, poucaAnimacao: true, mostrarFps: true });
+  await expect(page.locator('#fps')).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
+test('as opções simples não escondem o aviso, a arma nem a transparência', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('jogo-rpg:configuracoes', JSON.stringify({ graficosSimples: true, poucaAnimacao: true }));
+  });
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    const goblin = cena.goblins[0];
+    goblin.body.reset(cena.heroi.x + 14, cena.heroi.y);
+    const resultado = { aviso: false, giros: new Set(), parede: 1 };
+    let tempo = performance.now();
+    const desenharAviso = cena.avisos.fillStyle;
+    cena.avisos.fillStyle = function fillStyle(cor, ...resto) {
+      if (cor === 0xffd84d) resultado.aviso = true;
+      return desenharAviso.call(this, cor, ...resto);
+    };
+    for (let i = 0; i < 200; i++) {
+      jogo.step(tempo += 16, 16);
+      if (goblin.arma.visible) resultado.giros.add(goblin.arma.rotation.toFixed(1));
+    }
+    const muro = cena.trechos[0].blocos[1];
+    cena.heroi.body.reset(muro.x, muro.base - 20);
+    for (let i = 0; i < 40; i++) jogo.step(tempo += 16, 16);
+    resultado.parede = Math.min(...cena.trechos.flatMap((t) => t.blocos.map((b) => b.imagens[0].alpha)));
+    return { ...resultado, giros: resultado.giros.size };
+  });
+  expect(visto.aviso).toBe(true);
+  expect(visto.giros).toBeGreaterThan(3);
+  expect(visto.parede).toBeLessThan(0.5);
+  expect(erros).toEqual([]);
+});
+
+test('os menus cabem na tela, têm alvos grandes e funcionam pelo teclado', async ({ page }) => {
+  await abrir(page);
+  for (const tamanho of [{ width: 567, height: 1120 }, { width: 320, height: 568 }, { width: 915, height: 412 }]) {
+    await page.setViewportSize(tamanho);
+    const cabe = async (...alvos) => {
+      for (const alvo of alvos) {
+        const c = await alvo.boundingBox();
+        expect(c.x >= 0 && c.y >= 0 && c.x + c.width <= tamanho.width && c.y + c.height <= tamanho.height,
+          `${tamanho.width}x${tamanho.height}`).toBe(true);
+        expect(c.height).toBeGreaterThanOrEqual(44);
+      }
+    };
+    await cabe(botao(page, 'Jogar'), botao(page, 'Configurações'));
+    await botao(page, 'Configurações').focus();
+    await page.keyboard.press('Enter');
+    await expect(botao(page, 'Voltar')).toBeFocused();
+    await cabe(botao(page, 'Voltar'), page.getByRole('tab'), ...await page.locator('.opcao').all());
+    await page.keyboard.press('Escape');
+    await expect(botao(page, 'Configurações')).toBeFocused();
+  }
+});

@@ -11,8 +11,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:4173',
   },
   projects: [
-    { name: 'pc', testMatch: 'pc.spec.js', use: { viewport: { width: 1280, height: 720 } } },
-    { name: 'celular', testMatch: 'celular.spec.js', use: { ...devices['Pixel 7'] } },
+    { name: 'pc', testMatch: ['pc.spec.js', 'menu.spec.js'], use: { viewport: { width: 1280, height: 720 } } },
+    { name: 'celular', testMatch: ['celular.spec.js', 'menu.spec.js'], use: { ...devices['Pixel 7'] } },
     { name: 'celular-deitado', testMatch: 'celular.spec.js', use: { ...devices['Pixel 7 landscape'] } },
   ],
 });

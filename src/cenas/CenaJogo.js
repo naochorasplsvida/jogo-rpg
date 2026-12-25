@@ -39,16 +39,20 @@ export default class CenaJogo extends Phaser.Scene {
     this.acaoAte = 0;
     this.entrada = this.registry.get('entrada');
     this.interface = this.registry.get('interface');
+    this.opcoes = { ...this.registry.get('configuracoes') };
     this.menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   create() {
     this.mapa = lerMapa();
-    if (!this.textures.exists('chao')) {
-      criarTexturas(this);
-      pintarChao(this, 'chao', this.mapa);
-      criarTexturasDaAgua(this, this.mapa);
+    const { graficosSimples } = this.opcoes;
+    if (this.registry.get('arteSimples') !== graficosSimples) {
+      for (const chave of [ARTE, 'chao', 'solido']) if (this.textures.exists(chave)) this.textures.remove(chave);
+      criarTexturas(this, graficosSimples);
+      pintarChao(this, 'chao', this.mapa, graficosSimples);
+      this.registry.set('arteSimples', graficosSimples);
     }
+    if (!this.textures.exists('agua-0')) criarTexturasDaAgua(this, this.mapa);
     this.criarCenario();
 
     this.heroi = this.criarPersonagem('heroi', this.mapa.heroi);
@@ -115,7 +119,7 @@ export default class CenaJogo extends Phaser.Scene {
         this.altos.push(bloco);
       }
     }));
-    this.ambiente = criarAmbiente(this, this.mapa, arvores);
+    this.ambiente = criarAmbiente(this, this.mapa, arvores, this.opcoes);
 
     // Camada invisível, usada só para as colisões.
     const redondos = new Set(troncos.map(({ tile }) => `${tile.x},${tile.y}`));
@@ -128,7 +132,7 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   criarPersonagem(tipo, { x, y }) {
-    const sombra = this.add.ellipse(x, y, 11, 5, 0x14101c, 0.35).setDepth(0);
+    const sombra = this.add.ellipse(x, y, 11, 5, 0x14101c, 0.35).setDepth(0).setVisible(!this.opcoes.graficosSimples);
     // A posição do mapa é a dos pés; o desenho fica acima dela.
     const personagem = this.physics.add.sprite(x, y - 4, ARTE, `${tipo}-frente-parado`);
     personagem.body.setSize(CORPO.largura, CORPO.altura, false).setOffset(CORPO.x, CORPO.y);
@@ -224,7 +228,7 @@ export default class CenaJogo extends Phaser.Scene {
 
   ferirGoblin(goblin, origem, alvo) {
     this.faiscas.setParticleTint(0x7cb342);
-    this.faiscas.explode(8, goblin.x, goblin.y);
+    this.faiscas.explode(this.opcoes.poucaAnimacao ? 3 : 8, goblin.x, goblin.y);
     if (goblin.lutador.vida <= 0) {
       this.derrotarGoblin(goblin);
       return;
@@ -316,7 +320,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.interface.mostrarVida(lutador.vida, lutador.vidaMaxima);
     this.heroi.piscarAte = this.agora + 120;
     this.faiscas.setParticleTint(0xb3263a);
-    this.faiscas.explode(10, this.heroi.x, this.heroi.y);
+    this.faiscas.explode(this.opcoes.poucaAnimacao ? 3 : 10, this.heroi.x, this.heroi.y);
     if (!this.menosMovimento) this.cameras.main.shake(120, 0.006);
     if (lutador.vida <= 0) this.terminar('derrota');
   }
@@ -343,7 +347,9 @@ export default class CenaJogo extends Phaser.Scene {
     const { x, y, ultimo } = personagem;
     const distancia = Math.hypot(x - ultimo.x, y - ultimo.y);
     personagem.ultimo = { x, y };
-    const quadro = avancarPassos(personagem.passos, distancia, andando, this.passo);
+    let quadro = avancarPassos(personagem.passos, distancia, andando, this.passo);
+    // Metade das poses: um pé, juntos, o outro pé, juntos.
+    if (this.opcoes.poucaAnimacao && quadro !== null) quadro -= quadro % 2;
     personagem.setFrame(`${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
   }
 

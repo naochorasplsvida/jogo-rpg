@@ -99,7 +99,7 @@ const CORES_CAPIM = { g: '#4f8636', G: '#3f6f2c' };
 // vídeo a cada troca de textura; com uma só, o cenário e os personagens vão juntos no mesmo pedido.
 export const ARTE = 'arte';
 
-export function criarTexturas(cena) {
+export function criarTexturas(cena, simples) {
   const desenhos = new Map(); // nome do desenho e sua tela, antes de juntar tudo
   for (const [nome, corpos, trocaPernas] of [
     ['heroi', HEROI, {}],
@@ -114,8 +114,8 @@ export function criarTexturas(cena) {
       PASSADA.forEach((pose, quadro) => pintar(desenhos, `${nome}-${lado}-${quadro}`, poses[pose]));
     }
   }
-  pintarArvore(desenhos);
-  pintarMuros(desenhos);
+  pintarArvore(desenhos, simples);
+  pintarMuros(desenhos, simples);
   pintarContornos(desenhos);
   pintar(desenhos, 'espada', ESPADA);
   pintar(desenhos, 'adaga', ADAGA);
@@ -187,7 +187,7 @@ function pintarQuadros(desenhos, nome, quadros, cores) {
 }
 
 // Tronco e copa separados, para só a copa balançar com o vento.
-function pintarArvore(desenhos) {
+function pintarArvore(desenhos, simples) {
   const ponto = (ctx, cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
   const t = novaTela(desenhos, 'tronco', 18, 24);
   ponto(t, '#1a1423', 4, 0, 10, 23);
@@ -214,7 +214,7 @@ function pintarArvore(desenhos) {
   for (const [x, y, r] of bolas) disco(CORES_ARVORE.medio, x - 1, y - 2, r - 3);
   for (const [x, y, r] of bolas) disco(CORES_ARVORE.claro, x - 2, y - 4, r - 6);
   const sorteio = criarSorteio(5);
-  for (let i = 0; i < 95; i++) {
+  for (let i = 0; i < (simples ? 0 : 95); i++) {
     const [x, y, r] = bolas[Math.floor(sorteio() * bolas.length)];
     const angulo = sorteio() * Math.PI * 2;
     const raio = sorteio() * (r - 3);
@@ -224,14 +224,14 @@ function pintarArvore(desenhos) {
 }
 
 // Um muro por combinação de vizinhos: 1 = há muro à esquerda, 2 = à direita, 4 = atrás.
-function pintarMuros(desenhos) {
+function pintarMuros(desenhos, simples) {
   for (let vizinhos = 0; vizinhos < 8; vizinhos++) {
     const ctx = novaTela(desenhos, `muro-${vizinhos}`, TILE, ALTURA_MURO);
     const ponto = (cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
     const sorteio = criarSorteio(23 + vizinhos);
     const face = ALTURA_MURO - TILE;
     ponto('#a59d8f', 0, 0, TILE, TILE);
-    for (let i = 0; i < 9; i++) ponto(i % 2 ? '#b8b0a1' : '#938b7e', sorteio() * 13 | 0, sorteio() * 15 | 0, 3, 1);
+    for (let i = 0; i < (simples ? 0 : 9); i++) ponto(i % 2 ? '#b8b0a1' : '#938b7e', sorteio() * 13 | 0, sorteio() * 15 | 0, 3, 1);
     ponto('#6f685e', 0, TILE, TILE, face);
     for (let fiada = 0; fiada * 7 < face; fiada++) {
       const y = TILE + 1 + fiada * 7;
@@ -239,13 +239,13 @@ function pintarMuros(desenhos) {
         const inicio = Math.max(0, x);
         const fim = Math.min(TILE, x + 9);
         const altura = Math.min(6, ALTURA_MURO - y);
-        ponto(['#857d71', '#7d756a', '#8d8578'][Math.floor(sorteio() * 3)], inicio, y, fim - inicio, altura);
+        ponto(['#857d71', '#7d756a', '#8d8578'][simples ? 0 : Math.floor(sorteio() * 3)], inicio, y, fim - inicio, altura);
         ponto('#9a9285', inicio, y, fim - inicio, 1);
       }
     }
     ponto('#cfc7b7', 0, TILE - 1, TILE, 1);
     ponto('rgba(26, 20, 35, 0.35)', 0, ALTURA_MURO - 5, TILE, 5);
-    for (let i = 0; i < 7; i++) ponto(i % 2 ? '#5f7d3c' : '#4c6832', sorteio() * 14 | 0, ALTURA_MURO - 1 - (sorteio() * 9 | 0), 2, 2);
+    for (let i = 0; i < (simples ? 0 : 7); i++) ponto(i % 2 ? '#5f7d3c' : '#4c6832', sorteio() * 14 | 0, ALTURA_MURO - 1 - (sorteio() * 9 | 0), 2, 2);
     if (!(vizinhos & 1)) ponto('#39332f', 0, 0, 1, ALTURA_MURO);
     if (!(vizinhos & 2)) ponto('#39332f', TILE - 1, 0, 1, ALTURA_MURO);
     if (!(vizinhos & 4)) ponto('#39332f', 0, 0, TILE, 1);
@@ -271,7 +271,7 @@ function pintarContornos(desenhos) {
 // Pinta o chão inteiro em uma única imagem, com bordas onde o terreno muda.
 // Em volta do mapa há uma margem de mata fechada, para a tela nunca mostrar um vazio.
 export const MARGEM = 4 * TILE;
-export function pintarChao(cena, chave, mapa) {
+export function pintarChao(cena, chave, mapa, simples) {
   const larguraTotal = mapa.largura * TILE + MARGEM * 2;
   const alturaTotal = mapa.altura * TILE + MARGEM * 2;
   const textura = cena.textures.createCanvas(chave, larguraTotal, alturaTotal);
@@ -291,7 +291,7 @@ export function pintarChao(cena, chave, mapa) {
     const y = ty * TILE;
     const vizinho = (dx, dy) => mapa.celulas[ty + dy]?.[tx + dx] ?? letra;
     const salpicar = (cor, vezes, w = 1, h = 1) => {
-      for (let i = 0; i < vezes; i++) {
+      for (let i = 0; i < (simples ? 0 : vezes); i++) {
         ponto(cor, x + Math.floor(sorteio() * (TILE - w)), y + Math.floor(sorteio() * (TILE - h)), w, h);
       }
     };
@@ -325,7 +325,7 @@ export function pintarChao(cena, chave, mapa) {
       ponto('#6ea04a', x, y, TILE, TILE);
       salpicar('#64953f', 5, 2, 1);
       salpicar('#7fb158', 3, 1, 2);
-      if (letra === ',') {
+      if (letra === ',' && !simples) {
         for (const cor of ['#f4e3a1', '#e98b9b', '#f7f3ea']) {
           const fx = x + 2 + Math.floor(sorteio() * 11);
           const fy = y + 2 + Math.floor(sorteio() * 11);
