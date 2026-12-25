@@ -4,6 +4,7 @@ export const HEROI = {
   velocidade: 82,
   dano: 20,
   alcance: 28,
+  mira: 64, // no toque, o herói se vira para o goblin mais perto até esta distância
   abertura: Math.PI * 0.8, // largura do golpe, em radianos
   esperaAtaque: 600, // tempo mínimo entre dois golpes
   toqueAntecipado: 200, // no fim da espera, um toque fica guardado e o golpe sai assim que puder
@@ -45,6 +46,17 @@ export function golpeAcerta(origem, angulo, alvo, { alcance, abertura }) {
   if (distancia < 8) return true; // colado no herói: acerta para qualquer lado
   const diferenca = Math.atan2(dy, dx) - angulo;
   return Math.abs(Math.atan2(Math.sin(diferenca), Math.cos(diferenca))) <= abertura / 2;
+}
+
+// O alvo sem obstáculo no meio para onde o herói se vira no toque, ou undefined. Vale o mais perto;
+// se a espada já alcança algum na direção em que o jogador anda (rumo), a escolha dele vem antes.
+export function escolherAlvo(origem, rumo, alvos, livre) {
+  const distancia = ({ x, y }) => Math.hypot(x - origem.x, y - origem.y);
+  const proximos = alvos
+    .filter((alvo) => distancia(alvo) <= HEROI.mira && livre(alvo))
+    .sort((a, b) => distancia(a) - distancia(b));
+  const naFrente = (rumo.x || rumo.y) && proximos.find((alvo) => golpeAcerta(origem, Math.atan2(rumo.y, rumo.x), alvo, HEROI));
+  return naFrente || proximos[0];
 }
 
 export function criarGoblin() {

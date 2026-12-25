@@ -18,17 +18,15 @@ const entrada = criarEntrada({
 let pausado = false;
 const interfaceDoJogo = criarInterface({
   configuracoes,
-  aoConfirmar(tipo) {
+  aoConfirmar(tipo, recomecar) {
     const cena = jogo.scene.getScene('jogo');
-    if (tipo === 'pausa') {
-      pausado = false;
-      cena.scene.resume();
-      entrada.ligar();
-    } else if (tipo === 'inicio') {
-      cena.comecar();
-    } else {
+    pausado = false;
+    if (recomecar) {
       cena.events.once(Phaser.Scenes.Events.CREATE, () => cena.comecar());
       cena.scene.restart();
+    } else {
+      if (tipo === 'pausa') cena.scene.resume();
+      cena.comecar(); // na vitória, a mesma partida segue sem goblins
     }
   },
   aoPausar() {

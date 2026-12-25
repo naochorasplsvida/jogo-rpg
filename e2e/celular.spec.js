@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, rumo } from './ajuda.js';
+import { abrir, avancar, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, pararRelogio, rumo } from './ajuda.js';
 
 test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   const erros = await abrir(page);
@@ -385,5 +385,31 @@ test('os controles mudam de tamanho com prévia, ficam salvos e podem ser restau
   await page.getByRole('button', { name: 'Restaurar' }).tap();
   expect(await largura()).toBeCloseTo(antes.atacar, 0);
   await expect.poll(async () => (await lerDirecional(page)).width).toBe(antes.direcional);
+  expect(erros).toEqual([]);
+});
+
+test('no toque, o herói se vira para o goblin mais perto antes de golpear', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await pararRelogio(page);
+  // Deixa um goblin parado à esquerda, com o herói olhando para a direita.
+  const golpear = async (distancia) => {
+    await page.evaluate((d) => {
+      const cena = window.jogo.scene.getScene('jogo');
+      cena.goblins.slice(1).forEach((g) => g.body.reset(600, 40));
+      const { x, y } = cena.heroi;
+      cena.goblins[0].body.reset(x - d, y);
+      cena.goblins[0].lutador.vida = 60;
+      cena.direcao = { x: 1, y: 0 };
+    }, distancia);
+    await avancar(page, 1000);
+    await page.locator('#atacar').tap();
+    await avancar(page, 20);
+    const { virado, goblins } = await lerEstado(page);
+    return { virado, vida: goblins[0].vida };
+  };
+  expect(await golpear(24)).toEqual({ virado: 'lado-esquerda', vida: 40 }); // vira e acerta
+  expect(await golpear(50)).toEqual({ virado: 'lado-esquerda', vida: 60 }); // vira, mas a espada não chega
+  expect(await golpear(70)).toEqual({ virado: 'lado', vida: 60 }); // longe demais: não vira
   expect(erros).toEqual([]);
 });

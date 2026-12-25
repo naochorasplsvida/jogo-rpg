@@ -272,3 +272,84 @@ test('a guia Controles mostra os comandos do aparelho em uso', async ({ page }, 
   await expect(comandos).toContainText(info.project.name === 'pc' ? 'Clique esquerdo' : 'Arraste o dedo');
   await expect(page.locator('#abrir-tamanhos')).toBeVisible({ visible: info.project.name !== 'pc' });
 });
+
+test('as guias ficam em uma linha só e se arrastam para mostrar as outras', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 }); // aqui elas não cabem
+  await abrir(page);
+  await tocar(botao(page, 'Configurações'));
+  const caixas = await Promise.all((await page.getByRole('tab').all()).map((guia) => guia.boundingBox()));
+  expect(new Set(caixas.map(({ y }) => y)).size).toBe(1);
+  const faixa = page.getByRole('tablist');
+  const rolagem = () => faixa.evaluate((el) => el.scrollLeft);
+  const { x, y, width, height } = await faixa.boundingBox();
+  expect(caixas[2].x + caixas[2].width).toBeGreaterThan(x + width);
+  const meio = y + height / 2;
+  if (info.project.name === 'pc') {
+    await page.mouse.move(x + width - 20, meio);
+    await page.mouse.down();
+    await page.mouse.move(x + 20, meio, { steps: 5 });
+    await page.mouse.up();
+  } else {
+    const cdp = await page.context().newCDPSession(page);
+    const dedo = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await dedo('touchStart', { x: x + width - 20, y: meio });
+    for (let i = 1; i <= 10; i++) await dedo('touchMove', { x: x + width - 20 - i * 15, y: meio });
+    await dedo('touchEnd');
+  }
+  await expect.poll(rolagem).toBeGreaterThan(20);
+  await expect(page.getByRole('tab', { name: 'Gráficos' })).toHaveAttribute('aria-selected', 'true'); // arrastar não escolhe
+  await tocar(page.getByRole('tab', { name: 'Desenvolvimento' }));
+  await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Desenvolvimento');
+});
+
+test('depois da vitória dá para continuar jogando e recomeçar pela pausa', async ({ page }, info) => {
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    for (const goblin of [...cena.goblins]) cena.derrotarGoblin(goblin);
+  });
+  await expect(page.getByRole('heading', { name: 'Vitória' })).toBeVisible();
+  await expect(botao(page, 'Jogar de novo')).toBeVisible();
+  await expect(botao(page, 'Continuar jogando')).toBeDisabled(); // espera 0,6 s, para não apertar sem querer
+  await expect(botao(page, 'Continuar jogando')).toBeEnabled();
+  await page.screenshot({ path: `test-results/${info.project.name}-vitoria.png` });
+  await tocar(botao(page, 'Continuar jogando'));
+  await expect(page.locator('#painel')).toBeHidden();
+  expect(await lerEstado(page)).toMatchObject({ fase: 'jogando', goblins: [] });
+
+  // O herói continua andando e golpeando.
+  const antes = (await lerEstado(page)).heroi;
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => (await lerEstado(page)).heroi.x).toBeGreaterThan(antes.x + 10);
+  await page.keyboard.up('ArrowRight');
+  if (info.project.name === 'pc') await page.mouse.click(300, 300);
+  else await page.locator('#atacar').tap();
+  await expect.poll(async () => (await lerEstado(page)).esperando).toBe(true);
+
+  await tocar(botao(page, 'Pausar'));
+  await tocar(botao(page, 'Jogar de novo'));
+  await expect.poll(async () => (await lerEstado(page)).goblins.length).toBe(7);
+  expect((await lerEstado(page)).fase).toBe('jogando');
+  await tocar(botao(page, 'Pausar'));
+  await expect(botao(page, 'Continuar')).toBeVisible();
+  await expect(botao(page, 'Jogar de novo')).toBeHidden(); // com goblins vivos, a pausa é a de sempre
+  expect(erros).toEqual([]);
+});
+
+test('ao levar dano, a barra desce e o coração pulsa, menos com "Menos animações"', async ({ page }) => {
+  await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  const ferir = () => page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.heroi.lutador.protegidoAte = 0;
+    cena.ferirHeroi();
+    return document.getElementById('coracao').getAnimations().length;
+  });
+  expect(await ferir()).toBe(1);
+  await expect(page.locator('#vida-texto')).toHaveText('85 / 100');
+  await expect(page.locator('#vida-cheia')).toHaveCSS('transform', 'matrix(0.85, 0, 0, 1, 0, 0)');
+  await page.waitForTimeout(450);
+  await page.evaluate(() => { window.jogo.registry.get('configuracoes').poucaAnimacao = true; });
+  expect(await ferir()).toBe(0);
+});

@@ -8,7 +8,7 @@ import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
 import {
-  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, golpeAcerta, pensarGoblin, sofrerDano,
+  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano,
 } from '../regras/combate.js';
 
 const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
@@ -204,10 +204,10 @@ export default class CenaJogo extends Phaser.Scene {
     this.entrada.ataqueFeito();
     this.proximoAtaque = this.agora + HEROI.esperaAtaque;
     const origem = pes(this.heroi);
-    const mira = this.entrada.mira();
-    if (mira) {
-      const { x, y } = this.cameras.main.getWorldPoint(mira.x, mira.y);
-      this.direcao = { x: x - this.heroi.x, y: y - this.heroi.y };
+    const livre = (alvo) => caminhoLivre(this.mapa, origem, alvo);
+    const direcao = this.direcaoDoGolpe(origem, livre);
+    if (direcao) {
+      this.direcao = direcao;
       this.miraAte = this.agora + DURACAO_GOLPE;
       this.animar(this.heroi, this.heroi.body.velocity.lengthSq() > 0, this.direcao);
     }
@@ -216,9 +216,20 @@ export default class CenaJogo extends Phaser.Scene {
 
     for (const goblin of [...this.goblins]) {
       const alvo = pes(goblin);
-      if (!golpeAcerta(origem, angulo, alvo, HEROI) || !caminhoLivre(this.mapa, origem, alvo)) continue;
+      if (!golpeAcerta(origem, angulo, alvo, HEROI) || !livre(alvo)) continue;
       if (sofrerDano(goblin.lutador, HEROI.dano, this.agora)) this.ferirGoblin(goblin, origem, alvo);
     }
+  }
+
+  // No mouse, o golpe vai para o cursor. No toque, para o goblin mais perto; sem nenhum, null.
+  direcaoDoGolpe(origem, livre) {
+    const mira = this.entrada.mira();
+    if (mira) {
+      const { x, y } = this.cameras.main.getWorldPoint(mira.x, mira.y);
+      return { x: x - this.heroi.x, y: y - this.heroi.y };
+    }
+    const alvo = escolherAlvo(origem, this.entrada.direcao(), this.goblins.map(pes), livre);
+    return alvo ? { x: alvo.x - origem.x, y: alvo.y - origem.y } : null;
   }
 
   girarEspada(angulo) {

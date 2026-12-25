@@ -6,7 +6,7 @@ import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/r
 import { PASSADA, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import {
-  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, golpeAcerta, pensarGoblin, sofrerDano,
+  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano,
 } from '../src/regras/combate.js';
 
 test('mapa: todo goblin alcança o herói e nenhum o vê no começo', () => {
@@ -230,4 +230,22 @@ test('passos: quem empurra uma parede para de mexer as pernas', () => {
   assert.notEqual(avancarPassos(passos, 0, true, 50), null); // uma falha curta não interrompe
   assert.equal(avancarPassos(passos, 0, true, 60), null);
   assert.equal(avancarPassos(passos, 5, false, 16), null);
+});
+
+test('mira do toque: o goblin mais perto até 4 quadrados, nunca atrás de um obstáculo', () => {
+  const origem = { x: 0, y: 0 };
+  const perto = { x: -40, y: 0 };
+  const medio = { x: 0, y: 50 };
+  const longe = { x: 65, y: 0 };
+  const sempre = () => true;
+  const parado = { x: 0, y: 0 };
+  assert.equal(escolherAlvo(origem, parado, [longe, medio, perto], sempre), perto);
+  assert.equal(escolherAlvo(origem, parado, [longe, medio, perto], (a) => a !== perto), medio);
+  assert.equal(escolherAlvo(origem, parado, [longe], sempre), undefined);
+  // Com dois ao alcance da espada, vale o que está para onde o jogador anda.
+  const colado = { x: -12, y: 0 };
+  const naFrente = { x: 25, y: 0 };
+  assert.equal(escolherAlvo(origem, { x: 1, y: 0 }, [colado, naFrente], sempre), naFrente);
+  assert.equal(escolherAlvo(origem, { x: 0, y: 1 }, [perto, medio], sempre), perto); // o da frente está longe da espada
+  assert.equal(HEROI.mira, 4 * 16);
 });
