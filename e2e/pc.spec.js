@@ -93,7 +93,7 @@ test('só o clique esquerdo ataca, na direção do cursor', async ({ page }) => 
   expect(erros).toEqual([]);
 });
 
-test('clicar sem parar não ataca mais que uma vez a cada 0,8 s', async ({ page }) => {
+test('clicar sem parar não ataca mais que uma vez a cada 0,6 s', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await page.evaluate(() => {
@@ -107,7 +107,7 @@ test('clicar sem parar não ataca mais que uma vez a cada 0,8 s', async ({ page 
   const golpes = await page.evaluate(() => window.golpes);
   expect(golpes.length).toBeGreaterThan(2);
   for (let i = 1; i < golpes.length; i++) {
-    expect(golpes[i] - golpes[i - 1]).toBeGreaterThan(800 - 17); // folga de um quadro na medição
+    expect(golpes[i] - golpes[i - 1]).toBeGreaterThan(HEROI.esperaAtaque - 17); // folga de um quadro na medição
   }
   expect(erros).toEqual([]);
 });
