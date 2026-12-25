@@ -24,7 +24,8 @@ test('a tela inicial leva ao jogo e às configurações, e as escolhas ficam gua
   await tocar(botao(page, 'Configurações'));
   await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
   await expect(botao(page, 'Jogar')).toBeHidden();
-  await expect(page.getByRole('tab')).toHaveText(['Gráficos']);
+  await expect(page.getByRole('tab')).toHaveText(['Gráficos', 'Desenvolvimento']);
+  await expect(opcao(page, 'Diagnóstico')).toBeHidden(); // fica na outra guia
   await expect(opcao(page, 'Mostrar FPS')).toBeChecked();
   await tocar(opcao(page, 'Gráficos simples'));
   await tocar(opcao(page, 'Menos animações'));
@@ -119,7 +120,13 @@ test('os menus cabem na tela, têm alvos grandes e funcionam pelo teclado', asyn
     await botao(page, 'Configurações').focus();
     await page.keyboard.press('Enter');
     await expect(botao(page, 'Voltar')).toBeFocused();
-    await cabe(botao(page, 'Voltar'), page.getByRole('tab'), ...await page.locator('.opcao:visible').all());
+    await cabe(botao(page, 'Voltar'), ...await page.getByRole('tab').all(), ...await page.locator('.opcao:visible').all());
+    await page.getByRole('tab', { name: 'Gráficos' }).focus();
+    await page.keyboard.press('ArrowRight'); // as setas trocam de guia
+    await expect(page.getByRole('tab', { name: 'Desenvolvimento' })).toBeFocused();
+    await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Desenvolvimento');
+    await cabe(...await page.getByRole('tab').all(), ...await page.locator('.opcao:visible').all());
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Escape');
     await expect(botao(page, 'Configurações')).toBeFocused();
   }
@@ -196,6 +203,8 @@ test('o diagnóstico mede 10 segundos, congela o resultado e não deixa nada lig
   await expect(page.locator('#diagnostico')).toHaveCount(0);
 
   await tocar(botao(page, 'Configurações'));
+  await tocar(page.getByRole('tab', { name: 'Desenvolvimento' }));
+  await expect(opcao(page, 'Gráficos simples')).toBeHidden();
   await expect(opcao(page, 'Diagnóstico')).not.toBeChecked();
   await expect(opcao(page, 'Esconder direcional')).toBeHidden();
   await tocar(opcao(page, 'Diagnóstico'));

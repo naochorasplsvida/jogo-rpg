@@ -169,7 +169,12 @@ kbd {
 
 #configuracoes h1 { font-size: 32px; }
 .guias { display: flex; margin: 16px 0 4px; border-bottom: 3px solid var(--escuro); }
-.guias button { min-height: 44px; padding: 0 18px; border: 0; background: var(--escuro); color: var(--papel); font: inherit; }
+.guias button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.guias button[aria-selected="true"] { background: var(--escuro); color: var(--papel); }
+/* As guias ocupam o mesmo espaço: trocar de uma para outra não muda o tamanho da caixa. */
+.paineis { display: grid; }
+.paineis > div { grid-area: 1 / 1; }
+.paineis > [hidden] { display: block !important; visibility: hidden; }
 .opcao { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 12px 0; border-bottom: 1px solid rgb(26 20 35 / .25); text-align: left; cursor: pointer; }
 .opcao b, .opcao small { display: block; }
 .opcao small { font-size: 14px; line-height: 1.35; }
@@ -185,7 +190,7 @@ kbd {
   #painel[data-tipo="inicio"] .botoes { grid-template-columns: 1fr 1fr; width: min(440px, 100%); margin: 12px auto; }
   .guias { margin: 6px 0 0; }
   #diagnostico { right: calc(max(20px, env(safe-area-inset-right)) + 108px); } /* ao lado do botão Atacar */
-  #graficos { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  .paineis > div, .paineis > [hidden] { display: grid !important; align-content: start; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   #configuracoes .caixa { width: min(680px, 100%); }
   .opcao { padding: 6px 0; }
   #fechar-configuracoes { margin-top: 10px; }

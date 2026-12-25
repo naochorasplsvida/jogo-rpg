@@ -25,6 +25,7 @@ export const lerEstado = (page) => page.evaluate(() => {
     vida: cena.heroi.lutador.vida,
     heroi: { ...pes(cena.heroi), tela: tela(cena.heroi) },
     golpeando: cena.espada.visible,
+    esperando: cena.agora < cena.proximoAtaque, // ainda não dá para atacar de novo
     virado: `${cena.heroi.lado}${cena.heroi.flipX ? '-esquerda' : ''}`,
     goblins: cena.goblins.map((g) => ({ ...pes(g), tela: tela(g), vida: g.lutador.vida, estado: g.lutador.estado })),
   };

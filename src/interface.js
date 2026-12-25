@@ -30,6 +30,25 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     el('fps').hidden = !configuracoes.valores.mostrarFps;
     el('opcao-direcional').hidden = !configuracoes.valores.diagnostico;
   };
+  const guias = [...ajustes.querySelectorAll('[role="tab"]')];
+  const escolherGuia = (escolhida) => {
+    for (const guia of guias) {
+      const ativa = guia === escolhida;
+      guia.setAttribute('aria-selected', ativa);
+      guia.tabIndex = ativa ? 0 : -1; // no teclado, as setas trocam de guia
+      el(guia.getAttribute('aria-controls')).hidden = !ativa;
+    }
+  };
+  guias.forEach((guia, i) => {
+    guia.addEventListener('click', () => escolherGuia(guia));
+    guia.addEventListener('keydown', ({ key }) => {
+      const passo = { ArrowRight: 1, ArrowLeft: -1 }[key];
+      if (!passo) return;
+      const outra = guias[(i + passo + guias.length) % guias.length];
+      escolherGuia(outra);
+      outra.focus();
+    });
+  });
   const mostrarAjustes = (aberta) => {
     ajustes.hidden = !aberta;
     painel.hidden = aberta;
