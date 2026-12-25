@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { HEROI } from '../src/regras/combate.js';
-import { abrir, lerEstado, maisPerto, rumo } from './ajuda.js';
+import { abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo } from './ajuda.js';
 
 // Segura exatamente as teclas pedidas, soltando as outras.
 function criarTeclado(page) {
@@ -412,5 +412,54 @@ test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) =
     expect(quadros, `${graus}°`).toBeGreaterThan(3);
     expect(desvio, `${graus}°`).toBeLessThan(90);
   }
+  expect(erros).toEqual([]);
+});
+
+test('um clique um pouco antes da hora fica guardado', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await conferirToqueAntecipado(page, () => page.mouse.click(400, 300));
+  expect(erros).toEqual([]);
+});
+
+test('a velocidade é a mesma com FPS baixo, ao voltar ao jogo e sem foco', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const { resultados, salto } = await page.evaluate(() => {
+    const { loop, scene } = window.jogo;
+    const cena = scene.getScene('jogo');
+    loop.stop();
+    cena.atualizarGoblins = () => {};
+    cena.entrada.direcao = () => ({ x: 1, y: 0 });
+    let tempo;
+    const comecar = () => {
+      loop.resetDelta(); // o que a Phaser faz ao abrir ou voltar ao jogo
+      tempo = loop.lastTime;
+      cena.heroi.body.reset(200, 336);
+    };
+    const resultado = [];
+    for (const foco of [true, false]) {
+      for (const fps of [12, 20, 36, 60, 90]) {
+        comecar();
+        loop.inFocus = foco;
+        loop.step(tempo += 1000 / fps);
+        const { x } = cena.heroi;
+        const { agora } = cena;
+        for (let i = 0; i < fps; i++) loop.step(tempo += 1000 / fps);
+        resultado.push({ caso: `${fps} FPS, foco ${foco}`, andou: cena.heroi.x - x, relogio: cena.agora - agora });
+      }
+    }
+    comecar();
+    loop.step(tempo += 16);
+    loop.step(tempo += 16);
+    const antes = cena.heroi.x;
+    loop.step(tempo += 5000); // uma travada de 5 segundos
+    return { resultados: resultado, salto: cena.heroi.x - antes };
+  });
+  for (const { caso, andou, relogio } of resultados) {
+    expect(Math.abs(andou - 82), caso).toBeLessThan(1);
+    expect(Math.abs(relogio - 1000), caso).toBeLessThan(1);
+  }
+  expect(salto).toBeLessThan(9); // meio quadrado
   expect(erros).toEqual([]);
 });

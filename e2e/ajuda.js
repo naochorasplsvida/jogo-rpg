@@ -52,3 +52,40 @@ export function rumo(heroi, alvo) {
     : proximoPasso(mapa, calcularDistancias(mapa, alvo), heroi);
   return { x: destino.x - heroi.x, y: destino.y - heroi.y };
 }
+
+// Para o relógio do navegador e conta os golpes. Depois disso, o jogo só anda com `avancar`.
+export const pararRelogio = (page) => page.evaluate(() => {
+  const { jogo } = window;
+  jogo.loop.stop();
+  const cena = jogo.scene.getScene('jogo');
+  cena.atualizarGoblins = () => {};
+  const atacar = cena.atacar.bind(cena);
+  window.golpes = 0;
+  cena.atacar = () => { window.golpes++; atacar(); };
+  window.tempo = performance.now();
+});
+
+// Avança o jogo em imagens de 10 ms e devolve quantos golpes saíram até agora.
+export const avancar = (page, ms) => page.evaluate((total) => {
+  for (let i = 0; i < total / 10; i++) window.jogo.step(window.tempo += 10, 10);
+  return window.golpes;
+}, ms);
+
+// `tocar` faz um ataque curto: um clique no PC ou um toque no botão Atacar.
+export async function conferirToqueAntecipado(page, tocar) {
+  await pararRelogio(page);
+  await tocar();
+  expect(await avancar(page, 10)).toBe(1);
+  await avancar(page, 290);
+  await tocar(); // faltam 300 ms: cedo demais, não fica guardado
+  expect(await avancar(page, 500)).toBe(1);
+
+  await tocar();
+  expect(await avancar(page, 10)).toBe(2);
+  await avancar(page, 440);
+  await tocar(); // faltam 150 ms: fica guardado
+  await tocar(); // e dois toques guardados valem um golpe só
+  expect(await avancar(page, 140)).toBe(2); // a espera de 0,6 s continua valendo
+  expect(await avancar(page, 20)).toBe(3);
+  expect(await avancar(page, 1000)).toBe(3);
+}

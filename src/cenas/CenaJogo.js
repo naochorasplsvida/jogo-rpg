@@ -170,14 +170,14 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   update(_tempo, delta) {
-    this.passo = Math.min(delta, 100); // abaixo de 10 imagens por segundo, o jogo desacelera
+    this.passo = delta;
     this.agora += this.passo;
     if (this.fase === 'jogando') {
       this.moverHeroi();
       if (this.agora >= this.proximoAtaque) {
         if (this.entrada.querAtacar()) this.atacar();
-      } else {
-        this.entrada.ataqueFeito(); // cliques durante a espera não ficam guardados
+      } else if (this.proximoAtaque - this.agora > HEROI.toqueAntecipado) {
+        this.entrada.ataqueFeito(); // cedo demais: este toque não fica guardado
       }
       this.atualizarGoblins();
     }

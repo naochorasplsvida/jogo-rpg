@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, lerDirecional, lerEstado, maisPerto, rumo } from './ajuda.js';
+import { abrir, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, rumo } from './ajuda.js';
 
 test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   const erros = await abrir(page);
@@ -240,5 +240,12 @@ test('mover o direcional e tocar com outro dedo não mexe na página nem cria pr
   await tocar('touchStart', { x: 100, y: 250, id: 1 });
   await tocar('touchMove', { x: 130, y: 220, id: 1 });
   await page.screenshot({ path: `test-results/${info.project.name}-dois-dedos.png` });
+  expect(erros).toEqual([]);
+});
+
+test('um toque em Atacar um pouco antes da hora fica guardado', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await conferirToqueAntecipado(page, () => page.locator('#atacar').tap());
   expect(erros).toEqual([]);
 });

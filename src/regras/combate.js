@@ -6,6 +6,7 @@ export const HEROI = {
   alcance: 28,
   abertura: Math.PI * 0.8, // largura do golpe, em radianos
   esperaAtaque: 600, // tempo mínimo entre dois golpes
+  toqueAntecipado: 200, // no fim da espera, um toque fica guardado e o golpe sai assim que puder
   invulneravel: 700, // tempo sem levar outro dano depois de ser atingido
 };
 
