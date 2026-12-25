@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, lerEstado, maisPerto, rumo } from './ajuda.js';
+import { abrir, lerDirecional, lerEstado, maisPerto, rumo } from './ajuda.js';
 
 test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   const erros = await abrir(page);
@@ -9,8 +9,8 @@ test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
 
   // Controles inteiros dentro da tela e sem cobrir o herói, que fica no centro.
   const { width, height } = page.viewportSize();
-  for (const seletor of ['#atacar', '#alavanca', '#placar']) {
-    const c = await page.locator(seletor).boundingBox();
+  for (const seletor of ['#atacar', 'direcional', '#placar']) {
+    const c = seletor === 'direcional' ? await lerDirecional(page) : await page.locator(seletor).boundingBox();
     expect(c.x >= 0 && c.y >= 0 && c.x + c.width <= width && c.y + c.height <= height, seletor).toBe(true);
     const cobre = c.x < width / 2 && c.x + c.width > width / 2 && c.y < height / 2 && c.y + c.height > height / 2;
     expect(cobre, seletor).toBe(false);
@@ -61,6 +61,7 @@ test('girar a tela mantém o jogo e os controles visíveis', async ({ page }) =>
   await expect.poll(() => page.locator('canvas').boundingBox())
     .toEqual({ x: 0, y: 0, width: height, height: width });
   await expect(page.locator('#atacar')).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await lerDirecional(page)).centro).toEqual({ x: 80, y: width - 84 }); // continua no canto
   expect((await lerEstado(page)).fase).toBe('jogando');
   expect(erros).toEqual([]);
 });
@@ -85,8 +86,9 @@ test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
     await page.setViewportSize(tamanho);
     const fps = await page.locator('#fps').boundingBox();
     expect(fps.x >= 0 && fps.x + fps.width <= tamanho.width).toBe(true);
-    for (const seletor of ['#vida', '#goblins', '#alavanca', '#atacar', '#pausar']) {
-      const c = await page.locator(seletor).boundingBox();
+    await expect.poll(async () => (await lerDirecional(page)).centro.y).toBe(tamanho.height - 84);
+    for (const seletor of ['#vida', '#goblins', 'direcional', '#atacar', '#pausar']) {
+      const c = seletor === 'direcional' ? await lerDirecional(page) : await page.locator(seletor).boundingBox();
       const cobre = fps.x < c.x + c.width && c.x < fps.x + fps.width
         && fps.y < c.y + c.height && c.y < fps.y + fps.height;
       expect(cobre, `${seletor} em ${tamanho.width}`).toBe(false);
@@ -99,19 +101,17 @@ test('o pino da alavanca acompanha o dedo e volta ao centro', async ({ page }) =
   await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   const cdp = await page.context().newCDPSession(page);
   const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  const desvio = () => page.evaluate(() => {
-    const meio = (el) => { const c = el.getBoundingClientRect(); return { x: c.x + c.width / 2, y: c.y + c.height / 2 }; };
-    const base = document.getElementById('alavanca');
-    const [a, b] = [meio(base), meio(base.querySelector('i'))];
-    return { x: Math.round(b.x - a.x), y: Math.round(b.y - a.y) };
-  });
+  const desvio = async () => (await lerDirecional(page)).pino;
+  const { centro: descanso } = await lerDirecional(page);
   await tocar('touchStart', { x: 100, y: 250 });
   await tocar('touchMove', { x: 120, y: 220 });
   await expect.poll(desvio).toEqual({ x: 20, y: -30 });
+  expect((await lerDirecional(page)).centro).toEqual({ x: 100, y: 250 }); // nasce onde o dedo encosta
   await tocar('touchMove', { x: 300, y: 250 }); // além do limite, o pino para na borda
   await expect.poll(desvio).toEqual({ x: 48, y: 0 });
   await tocar('touchEnd');
   await expect.poll(desvio).toEqual({ x: 0, y: 0 });
+  expect((await lerDirecional(page)).centro).toEqual(descanso);
   expect(erros).toEqual([]);
 });
 
@@ -172,7 +172,7 @@ test('com o direcional escondido, o herói continua andando e o painel não atra
   });
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
-  await expect(page.locator('#alavanca')).toBeHidden();
+  expect(await lerDirecional(page)).toBeNull();
   const caixa = async (seletor) => page.locator(seletor).boundingBox();
   const painel = await caixa('#diagnostico');
   for (const seletor of ['#vida', '#goblins', '#fps', '#pausar', '#atacar']) {
@@ -193,5 +193,52 @@ test('com o direcional escondido, o herói continua andando e o painel não atra
   await expect.poll(async () => Number(await page.locator('#diagnostico [data-nome="toques"] td').last().textContent())).toBeGreaterThan(2);
   await tocar('touchEnd');
   await page.screenshot({ path: `test-results/${info.project.name}-sem-direcional.png` });
+  expect(erros).toEqual([]);
+});
+
+test('mover o direcional e tocar com outro dedo não mexe na página nem cria programa de vídeo', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    window.programas = 0;
+    for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      const original = prototype.createProgram;
+      prototype.createProgram = function criar() { window.programas++; return original.call(this); };
+    }
+  });
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await expect.poll(() => lerDirecional(page)).not.toBeNull();
+  await page.waitForTimeout(300); // o primeiro desenho do direcional já aconteceu
+  await page.evaluate(() => {
+    window.jogo.scene.getScene('jogo').atualizarGoblins = () => {}; // levar dano mexe na barra de vida
+    window.mudancas = [];
+    new MutationObserver((lista) => {
+      for (const { target, attributeName } of lista) window.mudancas.push(`${target.id || target.tagName}: ${attributeName}`);
+    }).observe(document, { subtree: true, attributes: true });
+    window.toques = 0;
+    window.addEventListener('pointerdown', () => { window.toques++; });
+  });
+  const antes = await page.evaluate(() => window.programas);
+  expect(antes).toBeGreaterThan(0);
+
+  const { width, height } = page.viewportSize();
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const vazio = { x: Math.round(width * 0.6), y: Math.round(height * 0.4), id: 2 };
+  for (let vez = 0; vez < 4; vez++) {
+    const dedo = (i) => ({ x: Math.round(100 + Math.cos(i) * 45), y: Math.round(250 + Math.sin(i) * 45), id: 1 });
+    await tocar('touchStart', { x: 100, y: 250, id: 1 });
+    await tocar('touchMove', dedo(0));
+    await tocar('touchStart', dedo(0), vazio);
+    for (let i = 1; i < 10; i++) await tocar('touchMove', dedo(i), vazio);
+    expect((await lerDirecional(page)).centro).toEqual({ x: 100, y: 250 });
+    await tocar('touchEnd');
+  }
+  expect(await page.evaluate(() => window.toques)).toBe(8);
+  expect(await page.evaluate(() => window.mudancas)).toEqual([]);
+  expect(await page.evaluate(() => window.programas)).toBe(antes);
+  // A captura vem por último: o próprio Playwright mexe na página para tirá-la.
+  await tocar('touchStart', { x: 100, y: 250, id: 1 });
+  await tocar('touchMove', { x: 130, y: 220, id: 1 });
+  await page.screenshot({ path: `test-results/${info.project.name}-dois-dedos.png` });
   expect(erros).toEqual([]);
 });

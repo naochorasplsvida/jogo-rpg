@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, lerEstado } from './ajuda.js';
+import { abrir, lerDirecional, lerEstado } from './ajuda.js';
 
 const tocar = (alvo) => alvo.click();
 const botao = (page, name) => page.getByRole('button', { name, exact: true });
@@ -242,10 +242,10 @@ test('o diagnóstico mede 10 segundos, congela o resultado e não deixa nada lig
   await tocar(botao(page, 'Configurações'));
   await tocar(opcao(page, 'Esconder direcional'));
   await expect(page.locator('#diagnostico')).toContainText('direcional escondido');
-  await expect(page.locator('body')).toHaveClass(/sem-direcional/);
+  expect(await lerDirecional(page)).toBeNull();
   await tocar(opcao(page, 'Diagnóstico'));
   await expect(page.locator('#diagnostico')).toHaveCount(0);
-  await expect(page.locator('body')).not.toHaveClass(/sem-direcional/); // sem o painel, o direcional volta
+  if (info.project.name === 'celular') await expect.poll(() => lerDirecional(page)).not.toBeNull(); // sem o painel, ele volta
   expect(await contar()).toEqual(desligado);
   expect(erros).toEqual([]);
 });

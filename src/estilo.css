@@ -87,32 +87,12 @@ html, body {
 #diagnostico[data-estado="pronto"] p { color: #a9dc6e; }
 #diagnostico button { width: 100%; min-height: 44px; border: 2px solid #fff; background: #4a3f5c; color: #fff; font: inherit; font-size: 16px; pointer-events: auto; touch-action: none; }
 
-#zona-mover, #alavanca, #atacar, .so-toque { display: none; }
+#zona-mover, #atacar, .so-toque { display: none; }
 .toque .so-teclado { display: none; }
 .toque .so-toque { display: block; }
+/* As margens dizem onde o direcional descansa (CenaDirecional.js). */
+#zona-mover { padding: 0 0 max(28px, env(safe-area-inset-bottom)) var(--borda); }
 .toque #zona-mover { display: block; position: fixed; inset: 0 50% 0 0; touch-action: none; }
-.toque #alavanca {
-  display: block;
-  position: fixed;
-  left: calc(var(--borda) + 68px);
-  bottom: max(28px, env(safe-area-inset-bottom));
-  width: 112px;
-  height: 112px;
-  transform: translateX(-50%);
-  border: 3px solid rgb(255 255 255 / .55);
-  border-radius: 50%;
-  background: rgb(26 20 35 / .3);
-  pointer-events: none;
-}
-.toque.sem-direcional #alavanca { display: none; }
-.toque #alavanca.ativa { transform: translate(-50%, -50%); }
-#alavanca i {
-  position: absolute;
-  inset: 30px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / .75);
-  will-change: transform; /* mover o pino não repinta o resto */
-}
 .toque #atacar {
   display: block;
   position: fixed;
@@ -146,7 +126,7 @@ html, body {
 #painel[data-tipo="inicio"] .botoes { margin: 28px auto; }
 #painel[data-tipo="inicio"] .ajuda { opacity: .85; }
 #painel:not([data-tipo="inicio"], [data-tipo="pausa"]) #abrir-configuracoes { display: none; }
-.tela-inicial #placar, .tela-inicial #fps, .tela-inicial #alavanca, .tela-inicial #atacar, .tela-inicial #pausar, .tela-inicial #diagnostico, .tela-inicial #diagnostico button { visibility: hidden; }
+.tela-inicial #placar, .tela-inicial #fps, .tela-inicial #atacar, .tela-inicial #pausar, .tela-inicial #diagnostico, .tela-inicial #diagnostico button { visibility: hidden; }
 .caixa {
   width: min(400px, 100%);
   padding: 24px;

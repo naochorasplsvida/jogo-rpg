@@ -60,11 +60,22 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   });
 
   // Mostra os controles de toque em telas de toque ou assim que alguém encostar o dedo.
-  const usarToque = () => document.body.classList.add('toque');
+  // Basta uma vez: mexer na página a cada toque pesa em celulares simples.
+  let toque = false;
+  const usarToque = () => {
+    toque = true;
+    document.body.classList.add('toque');
+  };
+  const aoTocar = (evento) => {
+    if (evento.pointerType !== 'touch') return;
+    window.removeEventListener('pointerdown', aoTocar);
+    usarToque();
+  };
   if (window.matchMedia('(pointer: coarse)').matches) usarToque();
-  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') usarToque(); });
+  else window.addEventListener('pointerdown', aoTocar);
 
   return {
+    usaToque: () => toque,
     mostrarVida(vida, maxima) {
       const barra = el('vida');
       barra.setAttribute('aria-valuenow', vida);

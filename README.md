@@ -36,6 +36,7 @@ Abra o endereço "Local" que aparecer. Para jogar no celular, conecte-o ao mesmo
 - `src/regras/movimento.js`: como se contorna um tronco.
 - `src/ambiente.js`: água, peixe e vento.
 - `src/arte.js`: desenhos provisórios, feitos em código e reunidos em uma só textura, para o celular desenhar mais rápido.
+- `src/cenas/CenaDirecional.js`: desenho do direcional do celular.
 - `src/fps.js`: medição do FPS mostrado na tela.
 - `src/diagnostico.js`: painel temporário para medir quedas de FPS, desligado por padrão em Configurações.
 - `src/vista.js`: deixa de desenhar o cenário que está fora da tela.

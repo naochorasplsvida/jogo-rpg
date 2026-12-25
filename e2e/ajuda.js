@@ -30,6 +30,14 @@ export const lerEstado = (page) => page.evaluate(() => {
   };
 });
 
+// Onde o direcional está desenhado na tela; null quando escondido.
+export const lerDirecional = (page) => page.evaluate(() => {
+  const { base, pino } = window.jogo.scene.getScene('direcional');
+  if (!base.visible) return null;
+  const { x, y, width, height } = base.getBounds();
+  return { x, y, width, height, centro: { x: base.x, y: base.y }, pino: { x: pino.x - base.x, y: pino.y - base.y } };
+});
+
 export function maisPerto({ heroi, goblins }) {
   const distancia = (g) => Math.hypot(g.x - heroi.x, g.y - heroi.y);
   const alvo = goblins.toSorted((a, b) => distancia(a) - distancia(b))[0];

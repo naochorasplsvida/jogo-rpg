@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './estilo.css';
 import CenaJogo from './cenas/CenaJogo.js';
+import CenaDirecional from './cenas/CenaDirecional.js';
 import { criarConfiguracoes } from './configuracoes.js';
 import { criarDiagnostico } from './diagnostico.js';
 import { criarEntrada } from './entrada.js';
@@ -9,7 +10,6 @@ import { criarInterface } from './interface.js';
 
 const entrada = criarEntrada({
   zonaMover: document.getElementById('zona-mover'),
-  alavanca: document.getElementById('alavanca'),
   botaoAtacar: document.getElementById('atacar'),
 });
 
@@ -56,7 +56,7 @@ const jogo = new Phaser.Game({
   // Um passo de física por imagem: com passo fixo de 60 por segundo, telas de 90 ou 120 Hz
   // moveriam o herói em algumas imagens e em outras não.
   physics: { default: 'arcade', arcade: { fixedStep: false } },
-  scene: [CenaJogo],
+  scene: [CenaJogo, CenaDirecional], // o direcional começa junto com o jogo e fica por cima
   callbacks: {
     preBoot: ({ registry }) => {
       registry.set('entrada', entrada);

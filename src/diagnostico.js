@@ -112,8 +112,7 @@ export function criarDiagnostico(jogo, configuracoes) {
   };
 
   const aplicar = () => {
-    const { diagnostico, esconderDirecional } = configuracoes.valores;
-    document.body.classList.toggle('sem-direcional', diagnostico && esconderDirecional);
+    const { diagnostico } = configuracoes.valores;
     if (diagnostico && !painel) ligar();
     else if (!diagnostico && painel) desligar();
     else if (painel) zerar(); // trocar o direcional começa outra medida
