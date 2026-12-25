@@ -31,10 +31,16 @@ export function contornarTroncos(centro, velocidade, troncos, dt, desvio) {
     desvio.parado = -30;
   }
 
-  const perto = troncos
-    .map((t) => ({ x: centro.x - t.x, y: centro.y - t.y }))
-    .map((n) => ({ ...n, distancia: Math.hypot(n.x, n.y) || 0.01 }))
-    .filter((n) => n.distancia < RAIO_TRONCO + rapidez * dt + 1);
+  // Roda para cada personagem a cada imagem: só cria objetos para os poucos troncos perto.
+  const alcance = RAIO_TRONCO + rapidez * dt + 1;
+  const perto = [];
+  for (const t of troncos) {
+    const nx = centro.x - t.x;
+    const ny = centro.y - t.y;
+    if (Math.abs(nx) >= alcance || Math.abs(ny) >= alcance) continue;
+    const distancia = Math.hypot(nx, ny) || 0.01;
+    if (distancia < alcance) perto.push({ x: nx, y: ny, distancia });
+  }
 
   let { x, y } = velocidade;
   let tocou = false;

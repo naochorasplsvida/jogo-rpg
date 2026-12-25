@@ -114,3 +114,32 @@ test('o pino da alavanca acompanha o dedo e volta ao centro', async ({ page }) =
   await expect.poll(desvio).toEqual({ x: 0, y: 0 });
   expect(erros).toEqual([]);
 });
+
+test('desenha tudo em poucos pedidos à placa de vídeo, mesmo com vários goblins', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.pedidos = 0;
+    for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      for (const nome of ['drawArrays', 'drawElements']) {
+        const original = prototype[nome];
+        prototype[nome] = function desenhar(...args) {
+          window.pedidos++;
+          return original.apply(this, args);
+        };
+      }
+    }
+  });
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).tap();
+  const pedidos = await page.evaluate(async () => {
+    const { heroi, goblins } = window.jogo.scene.getScene('jogo');
+    goblins.forEach((g, i) => g.body.reset(heroi.x + 20 + i * 6, heroi.y - 10));
+    const imagem = () => new Promise((pronto) => { window.jogo.events.once('postrender', pronto); });
+    for (let i = 0; i < 10; i++) await imagem();
+    window.pedidos = 0;
+    for (let i = 0; i < 20; i++) await imagem();
+    return window.pedidos / 20;
+  });
+  expect(pedidos).toBeGreaterThan(0);
+  expect(pedidos).toBeLessThan(15); // eram cerca de 70 com uma textura por desenho
+  expect(erros).toEqual([]);
+});

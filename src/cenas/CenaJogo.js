@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MARGEM, criarTexturas, pintarChao } from '../arte.js';
+import { ARTE, MARGEM, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
@@ -53,14 +53,14 @@ export default class CenaJogo extends Phaser.Scene {
 
     this.heroi = this.criarPersonagem('heroi', this.mapa.heroi);
     this.heroi.lutador = criarLutador(HEROI.vida);
-    this.espada = this.add.image(0, 0, 'espada').setOrigin(0, 0.5).setVisible(false);
+    this.espada = this.add.image(0, 0, ARTE, 'espada').setOrigin(0, 0.5).setVisible(false);
 
     this.goblins = this.mapa.goblins.map((posicao, i) => {
       const goblin = this.criarPersonagem('goblin', posicao);
       goblin.lutador = criarGoblin();
       goblin.empurrao = { x: 0, y: 0, ate: 0 };
       goblin.nomeArma = GOBLIN.armas[i % GOBLIN.armas.length];
-      goblin.arma = this.add.image(0, 0, goblin.nomeArma);
+      goblin.arma = this.add.image(0, 0, ARTE, goblin.nomeArma);
       goblin.arma.setOrigin(goblin.nomeArma === 'punho' ? 0.5 : 0.17, 0.5); // segura pelo cabo
       goblin.golpeAte = 0;
       return goblin;
@@ -69,7 +69,8 @@ export default class CenaJogo extends Phaser.Scene {
     this.physics.add.collider(this.goblins, this.goblins);
 
     this.avisos = this.add.graphics().setDepth(10000);
-    this.faiscas = this.add.particles(0, 0, 'pixel', {
+    this.faiscas = this.add.particles(0, 0, ARTE, {
+      frame: 'pixel',
       speed: { min: 25, max: 80 }, lifespan: 380, scale: { start: 1, end: 0 }, emitting: false,
     }).setDepth(9999);
 
@@ -93,16 +94,16 @@ export default class CenaJogo extends Phaser.Scene {
       const centro = (x + 0.5) * TILE;
       const base = (y + 1) * TILE;
       if (letra === 'T') {
-        const tronco = this.add.image(centro, base, 'tronco').setOrigin(0.5, 1).setDepth(base - 3);
-        const copa = this.add.image(centro, base - 14, 'copa').setOrigin(0.5, 1).setDepth(base - 2.9);
+        const tronco = this.add.image(centro, base, ARTE, 'tronco').setOrigin(0.5, 1).setDepth(base - 3);
+        const copa = this.add.image(centro, base - 14, ARTE, 'copa').setOrigin(0.5, 1).setDepth(base - 2.9);
         [tronco, copa].forEach(desenharSoNaVista);
         arvores.push({ x: centro, y: base, copa });
         this.altos.push({ x: centro, meia: 17, topo: base - 52, base, imagens: [copa, tronco] });
       } else if (letra === '#') {
         const muro = (dx, dy) => celulas[y + dy]?.[x + dx] === '#';
         const vizinhos = (muro(-1, 0) ? 1 : 0) + (muro(1, 0) ? 2 : 0) + (muro(0, -1) ? 4 : 0);
-        const imagem = this.add.image(x * TILE, base, `muro-${vizinhos}`).setOrigin(0, 1).setDepth(base);
-        const contorno = this.add.image(x * TILE, base, `contorno-${vizinhos + (muro(0, 1) ? 8 : 0)}`)
+        const imagem = this.add.image(x * TILE, base, ARTE, `muro-${vizinhos}`).setOrigin(0, 1).setDepth(base);
+        const contorno = this.add.image(x * TILE, base, ARTE, `contorno-${vizinhos + (muro(0, 1) ? 8 : 0)}`)
           .setOrigin(0, 1).setDepth(base + 0.1).setAlpha(0);
         [imagem, contorno].forEach(desenharSoNaVista);
         // Os pedaços lado a lado formam um trecho, que acende o contorno inteiro até as portas.
@@ -129,7 +130,7 @@ export default class CenaJogo extends Phaser.Scene {
   criarPersonagem(tipo, { x, y }) {
     const sombra = this.add.ellipse(x, y, 11, 5, 0x14101c, 0.35).setDepth(0);
     // A posição do mapa é a dos pés; o desenho fica acima dela.
-    const personagem = this.physics.add.sprite(x, y - 4, `${tipo}-frente-parado`);
+    const personagem = this.physics.add.sprite(x, y - 4, ARTE, `${tipo}-frente-parado`);
     personagem.body.setSize(CORPO.largura, CORPO.altura, false).setOffset(CORPO.x, CORPO.y);
     return Object.assign(personagem, {
       tipo, sombra, lado: 'frente', piscarAte: 0, desvio: criarDesvio(), passos: criarPassos(), ultimo: { x, y: y - 4 },
@@ -343,7 +344,7 @@ export default class CenaJogo extends Phaser.Scene {
     const distancia = Math.hypot(x - ultimo.x, y - ultimo.y);
     personagem.ultimo = { x, y };
     const quadro = avancarPassos(personagem.passos, distancia, andando, this.passo);
-    personagem.setTexture(`${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
+    personagem.setFrame(`${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
   }
 
   // Tudo que depende da posição atual: sombras, ordem de desenho, espada e avisos.

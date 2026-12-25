@@ -121,7 +121,7 @@ test('o cenário se mexe e alguns goblins têm adaga ou faca', async ({ page }) 
       agua: agua.texture.key,
       peixe: [peixe.x, peixe.y],
       copas: cena.altos.filter((a) => a.imagens.length === 2).map((a) => a.imagens[0].x).join(),
-      armas: cena.goblins.map((g) => g.arma.texture.key),
+      armas: cena.goblins.map((g) => g.arma.frame.name),
     };
   });
   const antes = await ler();
@@ -279,10 +279,10 @@ test('anda igual em telas de 30, 60, 90 e 120 Hz', async ({ page }) => {
       let parados = 0;
       let trocas = 0;
       for (let i = 0; i < hz; i++) {
-        const { x, texture } = cena.heroi;
+        const { x, frame } = cena.heroi;
         jogo.step(tempo += 1000 / hz, 1000 / hz);
         if (i > 1 && cena.heroi.x === x) parados++;
-        if (cena.heroi.texture !== texture) trocas++;
+        if (cena.heroi.frame !== frame) trocas++;
       }
       return { hz, andou: cena.heroi.x - inicio, parados, trocas };
     });
@@ -352,7 +352,7 @@ test('só desenha o cenário que aparece, sem deixar falhas na tela', async ({ p
     const { worldView } = cena.cameras.main;
     cena.atualizarGoblins = () => {};
     const imagem = () => new Promise((pronto) => { window.jogo.events.once('postrender', pronto); });
-    const cenario = cena.children.list.filter((o) => /^(copa|tronco|capim|muro|contorno)/.test(o.texture?.key));
+    const cenario = cena.children.list.filter((o) => /^(copa|tronco|capim|muro|contorno)/.test(o.frame?.name));
     const resultado = [];
     for (const [x, y] of [[0.05, 0.05], [0.5, 0.5], [0.95, 0.1], [0.1, 0.95], [0.95, 0.95]]) {
       cena.heroi.body.reset(cena.physics.world.bounds.width * x, cena.physics.world.bounds.height * y);
