@@ -3,6 +3,7 @@
 import { ALTURA_MURO, TILE } from './regras/mapa.js';
 
 const CORES = {
+  T: '#66717f', n: '#43241a', q: '#375c1f',
   k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
   f: '#eab98f', m: '#6b3a2a', M: '#a8693f', g: '#7cb342', G: '#4b7d2b', w: '#ffffff',
 };
@@ -50,19 +51,25 @@ const GOBLIN = {
   ],
 };
 
-// Três quadros de pernas: parado, passo e outro passo.
+// Poses das pernas. T e n são a perna de trás, mais escura. A primeira pose é a de parado.
 const PERNAS = {
   frente: [
     ['....kSSkkSSk....', '....kmmkkmmk....', '.....kk..kk.....'],
+    ['....kSSkkSSk....', '....kmmkkmmk....', '.........kk.....'],
     ['....kSSkkSSk....', '.....kkkkmmk....', '.........kk.....'],
+    ['....kSSkkSSk....', '....kmmkkmmk....', '.....kk.........'],
     ['....kSSkkSSk....', '....kmmkkkk.....', '.....kk.........'],
   ],
   lado: [
     ['.....kSSSSk.....', '.....kmmmmk.....', '......kkkk......'],
-    ['....kSSkkSSk....', '...kmmk..kmmk...', '....kk....kk....'],
-    ['.....kSSSSk.....', '.....kmmmmk.....', '......kkkk......'],
+    ['.....kTkSSk.....', '....knnkkmmk....', '.....kk..kk.....'],
+    ['....kTTkkSSk....', '..knnk....kmmk..', '..kkk......kkk..'],
+    ['.....kSkTTk.....', '....kmmkknnk....', '.....kk..kk.....'],
+    ['....kSSkkTTk....', '..kmmk....knnk..', '..kkk......kkk..'],
   ],
 };
+// Ordem das poses em uma passada completa: um pé, juntos, o outro pé, juntos.
+const PASSADA = [2, 1, 0, 3, 4, 3, 0, 1];
 
 const CORES_ARVORE = { contorno: '#1b2a1c', escuro: '#285a2d', medio: '#38733a', claro: '#4f8a3a', brilho: '#6ba548' };
 
@@ -91,20 +98,15 @@ const CORES_CAPIM = { g: '#4f8636', G: '#3f6f2c' };
 export function criarTexturas(cena) {
   for (const [nome, corpos, trocaPernas] of [
     ['heroi', HEROI, {}],
-    ['goblin', GOBLIN, { S: 'g', m: 'G' }],
+    ['goblin', GOBLIN, { S: 'g', m: 'G', T: 'G', n: 'q' }],
   ]) {
     for (const [lado, corpo] of Object.entries(corpos)) {
       const pernas = PERNAS[lado === 'lado' ? 'lado' : 'frente'];
-      pernas.forEach((perna, quadro) => {
-        const trocadas = perna.map((linha) => linha.replace(/[Sm]/g, (c) => trocaPernas[c] ?? c));
-        pintar(cena, `${nome}-${lado}-${quadro}`, [...corpo, ...trocadas]);
-      });
-      cena.anims.create({
-        key: `${nome}-${lado}-andar`,
-        frames: [1, 0, 2, 0].map((quadro) => ({ key: `${nome}-${lado}-${quadro}` })),
-        frameRate: 9,
-        repeat: -1,
-      });
+      const poses = pernas.map((perna) => [
+        ...corpo, ...perna.map((linha) => linha.replace(/[SmTn]/g, (c) => trocaPernas[c] ?? c)),
+      ]);
+      pintar(cena, `${nome}-${lado}-parado`, poses[0]);
+      PASSADA.forEach((pose, quadro) => pintar(cena, `${nome}-${lado}-${quadro}`, poses[pose]));
     }
   }
   pintarArvore(cena);
@@ -152,13 +154,15 @@ function pintarArvore(cena) {
   const tronco = cena.textures.createCanvas('tronco', 18, 24);
   const ponto = (ctx, cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
   const t = tronco.context;
-  ponto(t, '#1a1423', 4, 0, 10, 22);
-  ponto(t, '#1a1423', 1, 20, 16, 4);
-  ponto(t, '#5b3324', 5, 0, 8, 22);
-  ponto(t, '#5b3324', 2, 21, 14, 2);
-  ponto(t, '#7d4b32', 6, 0, 3, 21);
-  ponto(t, '#9c6442', 7, 4, 1, 13);
-  ponto(t, '#43241a', 11, 3, 1, 16);
+  ponto(t, '#1a1423', 4, 0, 10, 23);
+  ponto(t, '#5b3324', 5, 0, 8, 24);
+  ponto(t, '#7d4b32', 6, 0, 3, 24);
+  ponto(t, '#9c6442', 7, 4, 1, 15);
+  ponto(t, '#43241a', 11, 3, 1, 21);
+  // Sem base: o tronco entra direto no chão, com o capim na frente.
+  for (const [x, altura] of [[3, 1], [4, 3], [6, 2], [8, 1], [9, 3], [11, 2], [13, 3], [14, 1]]) {
+    ponto(t, '#5f8f3a', x, 24 - altura, 1, altura);
+  }
   tronco.refresh();
 
   // Bolas de folhagem sobrepostas: contorno, sombra, corpo, luz e folhas soltas.

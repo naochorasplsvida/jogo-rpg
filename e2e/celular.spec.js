@@ -75,3 +75,21 @@ test('a mata cobre a tela até a borda em um celular alto', async ({ page }) => 
   expect(zoom).toBe(3);
   expect(sobra).toBeGreaterThanOrEqual(0);
 });
+
+test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).tap();
+  await expect(page.locator('#fps')).toHaveText(/^[1-9]\d* FPS$/);
+  await page.evaluate(() => { document.getElementById('fps').textContent = '144 FPS'; });
+  for (const tamanho of [page.viewportSize(), { width: 567, height: 1120 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(tamanho);
+    const fps = await page.locator('#fps').boundingBox();
+    expect(fps.x >= 0 && fps.x + fps.width <= tamanho.width).toBe(true);
+    for (const seletor of ['#vida', '#goblins', '#alavanca', '#atacar']) {
+      const c = await page.locator(seletor).boundingBox();
+      const cobre = fps.x < c.x + c.width && c.x < fps.x + fps.width
+        && fps.y < c.y + c.height && c.y < fps.y + fps.height;
+      expect(cobre, `${seletor} em ${tamanho.width}`).toBe(false);
+    }
+  }
+});

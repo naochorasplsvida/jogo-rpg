@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { ALTURA_MURO, ARVORE, TILE, lerMapa } from '../src/regras/mapa.js';
 import { RAIO_TRONCO, contornarTroncos, criarDesvio } from '../src/regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
+import { PASSADA, avancarPassos, criarPassos } from '../src/regras/passos.js';
+import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import {
   GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, golpeAcerta, pensarGoblin, sofrerDano,
 } from '../src/regras/combate.js';
@@ -134,4 +136,41 @@ test('goblin: levar um golpe interrompe o ataque; longe demais, ele desiste', ()
   assert.equal(goblin.estado, 'perseguindo');
   pensarGoblin(goblin, { distancia: GOBLIN.desiste + 1, ve: true }, 1000);
   assert.equal(goblin.estado, 'parado');
+});
+
+test('transparência: goblin parado e longe não revela; perseguindo ou perto, sim', () => {
+  assert.equal(goblinRevela('parado', VISAO.distancia + 1), false);
+  assert.equal(goblinRevela('parado', VISAO.distancia), true);
+  for (const estado of ['perseguindo', 'preparando', 'descansando', 'atordoado']) {
+    assert.equal(goblinRevela(estado, 500), true);
+  }
+});
+
+test('transparência: abre os blocos mais próximos, sem passar do fim da parede', () => {
+  const centros = [8, 24, 40, 56, 72];
+  assert.deepEqual(blocosMaisProximos(centros, 38, 2).sort(), [1, 2]);
+  assert.deepEqual(blocosMaisProximos(centros, 38, 4).sort(), [0, 1, 2, 3]);
+  assert.deepEqual(blocosMaisProximos(centros, 5, 4).sort(), [0, 1, 2, 3]);
+  assert.deepEqual(blocosMaisProximos([8], 8, 4), [0]);
+});
+
+test('passos: a mesma distância dá a mesma pose, em qualquer taxa de imagens', () => {
+  const andar = (velocidade, hz, segundos) => {
+    const passos = criarPassos();
+    let quadro;
+    for (let i = 0; i < hz * segundos; i++) quadro = avancarPassos(passos, velocidade / hz, true, 1000 / hz);
+    return quadro;
+  };
+  for (const hz of [30, 60, 90, 120]) {
+    assert.equal(andar(41, hz, 1), andar(41, 144, 1));
+    assert.equal(andar(82, hz, 1), andar(41, hz, 2)); // rapidez diferente, mesma distância
+  }
+});
+
+test('passos: quem empurra uma parede para de mexer as pernas', () => {
+  const passos = criarPassos();
+  assert.notEqual(avancarPassos(passos, PASSADA / 4, true, 16), null);
+  assert.notEqual(avancarPassos(passos, 0, true, 50), null); // uma falha curta não interrompe
+  assert.equal(avancarPassos(passos, 0, true, 60), null);
+  assert.equal(avancarPassos(passos, 5, false, 16), null);
 });
