@@ -85,7 +85,7 @@ test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
     await page.setViewportSize(tamanho);
     const fps = await page.locator('#fps').boundingBox();
     expect(fps.x >= 0 && fps.x + fps.width <= tamanho.width).toBe(true);
-    for (const seletor of ['#vida', '#goblins', '#alavanca', '#atacar']) {
+    for (const seletor of ['#vida', '#goblins', '#alavanca', '#atacar', '#pausar']) {
       const c = await page.locator(seletor).boundingBox();
       const cobre = fps.x < c.x + c.width && c.x < fps.x + fps.width
         && fps.y < c.y + c.height && c.y < fps.y + fps.height;
@@ -141,5 +141,27 @@ test('desenha tudo em poucos pedidos à placa de vídeo, mesmo com vários gobli
   });
   expect(pedidos).toBeGreaterThan(0);
   expect(pedidos).toBeLessThan(15); // eram cerca de 70 com uma textura por desenho
+  expect(erros).toEqual([]);
+});
+
+test('dá para pausar com o outro dedo na alavanca, e o herói não sai andando depois', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const caixa = await page.locator('#pausar').boundingBox();
+  const dedo = { x: 140, y: 250, id: 1 };
+  await tocar('touchStart', { ...dedo, x: 100 });
+  await tocar('touchMove', dedo);
+  await tocar('touchStart', dedo, { x: Math.round(caixa.x + 24), y: Math.round(caixa.y + 24), id: 2 });
+  await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
+  await tocar('touchEnd');
+  await page.getByRole('button', { name: 'Continuar' }).tap();
+  await page.waitForTimeout(200);
+  const antes = await lerEstado(page);
+  await page.waitForTimeout(300);
+  const depois = await lerEstado(page);
+  expect(depois.fase).toBe('jogando');
+  expect([depois.heroi.x, depois.heroi.y]).toEqual([antes.heroi.x, antes.heroi.y]);
   expect(erros).toEqual([]);
 });

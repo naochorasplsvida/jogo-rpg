@@ -39,19 +39,13 @@ export default class CenaJogo extends Phaser.Scene {
     this.acaoAte = 0;
     this.entrada = this.registry.get('entrada');
     this.interface = this.registry.get('interface');
-    this.opcoes = { ...this.registry.get('configuracoes') };
+    this.opcoes = this.registry.get('configuracoes'); // muda junto com a tela de configurações
     this.menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   create() {
     this.mapa = lerMapa();
-    const { graficosSimples } = this.opcoes;
-    if (this.registry.get('arteSimples') !== graficosSimples) {
-      for (const chave of [ARTE, 'chao', 'solido']) if (this.textures.exists(chave)) this.textures.remove(chave);
-      criarTexturas(this, graficosSimples);
-      pintarChao(this, 'chao', this.mapa, graficosSimples);
-      this.registry.set('arteSimples', graficosSimples);
-    }
+    this.pintarArte();
     if (!this.textures.exists('agua-0')) criarTexturasDaAgua(this, this.mapa);
     this.criarCenario();
 
@@ -81,6 +75,21 @@ export default class CenaJogo extends Phaser.Scene {
     this.configurarCamera();
     this.interface.mostrarVida(HEROI.vida, HEROI.vida);
     this.interface.mostrarGoblins(this.goblins.length);
+  }
+
+  pintarArte() {
+    const { graficosSimples } = this.opcoes;
+    if (this.registry.get('arteSimples') === graficosSimples) return;
+    criarTexturas(this, graficosSimples);
+    pintarChao(this, 'chao', this.mapa, graficosSimples);
+    this.registry.set('arteSimples', graficosSimples);
+  }
+
+  // Vale na hora, sem recomeçar: a arte é repintada nas mesmas texturas, e a partida não muda.
+  aplicarOpcoes() {
+    this.pintarArte();
+    this.ambiente.aplicarOpcoes();
+    for (const { sombra } of [this.heroi, ...this.goblins]) sombra.setVisible(!this.opcoes.graficosSimples);
   }
 
   comecar() {
@@ -350,8 +359,8 @@ export default class CenaJogo extends Phaser.Scene {
     const distancia = Math.hypot(x - ultimo.x, y - ultimo.y);
     personagem.ultimo = { x, y };
     let quadro = avancarPassos(personagem.passos, distancia, andando, this.passo);
-    // Metade das poses: um pé, juntos, o outro pé, juntos.
-    if (this.opcoes.poucaAnimacao && quadro !== null) quadro -= quadro % 2;
+    // Só duas poses: um pé na frente, depois o outro.
+    if (this.opcoes.poucaAnimacao && quadro !== null) quadro = quadro < 4 ? 0 : 4;
     personagem.setFrame(`${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
   }
 

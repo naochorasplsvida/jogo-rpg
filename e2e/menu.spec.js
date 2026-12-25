@@ -123,3 +123,59 @@ test('os menus cabem na tela, têm alvos grandes e funcionam pelo teclado', asyn
     await expect(botao(page, 'Configurações')).toBeFocused();
   }
 });
+
+test('a pausa para a partida, abre as configurações e continua de onde estava', async ({ page }, info) => {
+  const erros = await abrir(page);
+  await expect(page.locator('#pausar')).toBeHidden();
+  await tocar(botao(page, 'Jogar'));
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.heroi.lutador.vida = 70;
+    cena.goblins[0].lutador.vida = 20;
+    cena.goblins[0].body.reset(cena.heroi.x + 60, cena.heroi.y);
+  });
+  await page.waitForTimeout(200);
+  await tocar(botao(page, 'Pausar'));
+  await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
+  await page.waitForTimeout(100);
+  const antes = await lerEstado(page);
+  expect(antes.golpeando).toBe(false); // apertar o botão não ataca
+  await page.screenshot({ path: `test-results/${info.project.name}-pausa.png` });
+
+  await tocar(botao(page, 'Configurações'));
+  await tocar(opcao(page, 'Gráficos simples'));
+  await tocar(opcao(page, 'Menos animações'));
+  await expect.poll(async () => (await lerCena(page)).capins).toBe(0);
+  await tocar(opcao(page, 'Gráficos simples'));
+  await expect.poll(async () => (await lerCena(page)).capins).toBeGreaterThan(0);
+  await tocar(botao(page, 'Voltar'));
+  await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await lerEstado(page)).toEqual(antes); // nada andou, bateu nem recomeçou
+
+  await tocar(botao(page, 'Continuar'));
+  await expect(page.locator('#painel')).toBeHidden();
+  await expect.poll(async () => (await lerEstado(page)).goblins[0].x).not.toBe(antes.goblins[0].x);
+  expect((await lerEstado(page)).goblins).toHaveLength(7);
+  expect((await lerEstado(page)).goblins[0].vida).toBe(20);
+  const agua = () => page.evaluate(() => window.jogo.scene.getScene('jogo').children.list
+    .find((o) => o.texture?.key.startsWith('agua-')).texture.key);
+  const parada = await agua();
+  await page.waitForTimeout(500);
+  expect(await agua()).toBe(parada);
+  expect(erros).toEqual([]);
+});
+
+test('Esc pausa, volta das configurações e continua', async ({ page }) => {
+  await abrir(page);
+  await page.keyboard.press('Escape');
+  await expect(botao(page, 'Jogar')).toBeVisible(); // na tela inicial, Esc não faz nada
+  await tocar(botao(page, 'Jogar'));
+  await page.keyboard.press('Escape');
+  await expect(botao(page, 'Continuar')).toBeFocused();
+  await tocar(botao(page, 'Configurações'));
+  await page.keyboard.press('Escape');
+  await expect(botao(page, 'Continuar')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#painel')).toBeHidden();
+});

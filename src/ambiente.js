@@ -104,16 +104,16 @@ export function criarTexturasDaAgua(cena, mapa) {
   }
 }
 
-export function criarAmbiente(cena, mapa, arvores, { graficosSimples, poucaAnimacao }) {
+export function criarAmbiente(cena, mapa, arvores, opcoes) {
   const lago = medirLago(mapa);
+  const aguas = [];
   if (lago) {
     for (const [chave, camada] of [['agua', -0.9], ['ondas', -0.75]]) {
-      cena.add.sprite(lago.esquerda, lago.topo, `${chave}-0`).setOrigin(0).setDepth(camada)
-        .play({ key: chave, frameRate: poucaAnimacao ? 2 : 6 });
+      aguas.push(cena.add.sprite(lago.esquerda, lago.topo, `${chave}-0`).setOrigin(0).setDepth(camada).play(chave));
     }
   }
   const peixe = lago && criarPeixe(cena, lago);
-  const capins = graficosSimples ? [] : plantarCapim(cena, mapa);
+  let capins = [];
   const folhas = cena.add.particles(0, 0, ARTE, {
     frame: 'folha',
     speedX: { min: 38, max: 70 },
@@ -126,11 +126,24 @@ export function criarAmbiente(cena, mapa, arvores, { graficosSimples, poucaAnima
   }).setDepth(9000);
   let proximaFolha = 0;
 
+  const aplicarOpcoes = () => {
+    if (opcoes.graficosSimples) {
+      for (const capim of capins) capim.destroy();
+      capins = [];
+    } else if (!capins.length) {
+      capins = plantarCapim(cena, mapa);
+    }
+    for (const agua of aguas) agua.anims[opcoes.poucaAnimacao ? 'pause' : 'resume']();
+    if (opcoes.poucaAnimacao) for (const { x, copa } of arvores) copa.x = x;
+  };
+  aplicarOpcoes();
+
   return {
+    aplicarOpcoes,
     peixe: peixe?.sprite,
     atualizar(agora, delta) {
-      peixe?.nadar(agora, delta);
-      if (poucaAnimacao) return; // sem vento: árvores e capim parados, nenhuma folha voando
+      peixe?.nadar(agora, delta, opcoes.poucaAnimacao);
+      if (opcoes.poucaAnimacao) return; // sem vento: árvores e capim parados, nenhuma folha voando
       const vista = cena.cameras.main.worldView;
       const perto = ({ x, y }) => x > vista.x - 30 && x < vista.right + 30 && y > vista.y - 10 && y < vista.bottom + 60;
       for (const arvore of arvores) {
@@ -195,7 +208,7 @@ function criarPeixe(cena, lago) {
 
   return {
     sprite,
-    nadar(agora, delta) {
+    nadar(agora, delta, calmo) {
       const dx = destino.x - posicao.x;
       const dy = destino.y - posicao.y;
       const falta = Math.hypot(dx, dy);
@@ -209,7 +222,7 @@ function criarPeixe(cena, lago) {
       }
       const x = esquerda + posicao.x;
       const y = topo + posicao.y;
-      if (agora >= proximoSalto) {
+      if (!calmo && agora >= proximoSalto) {
         proximoSalto = agora + 5000 + Math.random() * 4000;
         inicioSalto = agora;
         respingo.explode(7, x, y);
@@ -225,7 +238,7 @@ function criarPeixe(cena, lago) {
         .setDepth(noAr ? -0.72 : -0.8) // no salto passa por cima das ondas
         .setAlpha(noAr ? 1 : 0.5);
       if (noAr) sprite.setFrame(`peixe-${Math.floor(agora / 160) % 2}`);
-      else sprite.setFrame(`peixe-fundo-${Math.floor(agora / 180) % 4}`); // azulado e ondulando
+      else sprite.setFrame(`peixe-fundo-${calmo ? 0 : Math.floor(agora / 180) % 4}`); // azulado e ondulando
     },
   };
 }

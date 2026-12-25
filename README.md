@@ -10,6 +10,7 @@ Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um
 |---|---|---|
 | Andar | WASD ou setas | Arraste o dedo no lado esquerdo da tela |
 | Atacar | Clique esquerdo do mouse (pode segurar) | Botão Atacar (pode segurar) |
+| Pausar e abrir as configurações | Esc ou botão no canto | Botão no canto direito |
 
 No PC, o golpe sai na direção do cursor. No celular, sai na direção em que o herói andou por último.
 

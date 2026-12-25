@@ -127,7 +127,7 @@ export function criarTexturas(cena, simples) {
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);
   pintar(desenhos, 'pixel', ['ww', 'ww']);
   juntarDesenhos(cena, desenhos);
-  cena.textures.createCanvas('solido', TILE, TILE); // em branco: só marca as colisões
+  telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
 }
 
 function novaTela(desenhos, nome, largura, altura) {
@@ -136,6 +136,14 @@ function novaTela(desenhos, nome, largura, altura) {
   tela.height = altura;
   desenhos.set(nome, tela);
   return tela.getContext('2d');
+}
+
+// Ao trocar a qualidade, repinta a textura que já existe: quem a usa na cena não precisa ser refeito.
+function telaLimpa(cena, chave, largura, altura) {
+  if (!cena.textures.exists(chave)) return cena.textures.createCanvas(chave, largura, altura);
+  const textura = cena.textures.get(chave);
+  textura.context.clearRect(0, 0, largura, altura);
+  return textura;
 }
 
 // Arruma os desenhos em fileiras, dos mais altos aos mais baixos, com um vão entre eles.
@@ -156,10 +164,10 @@ function juntarDesenhos(cena, desenhos) {
     x += tela.width + VAO;
     fileira = Math.max(fileira, tela.height);
   }
-  const textura = cena.textures.createCanvas(ARTE, LARGURA, y + fileira + VAO);
+  const textura = telaLimpa(cena, ARTE, LARGURA, y + fileira + VAO);
   for (const lugar of lugares) {
     textura.context.drawImage(lugar.tela, lugar.x, lugar.y);
-    textura.add(lugar.nome, 0, lugar.x, lugar.y, lugar.tela.width, lugar.tela.height);
+    if (!textura.has(lugar.nome)) textura.add(lugar.nome, 0, lugar.x, lugar.y, lugar.tela.width, lugar.tela.height);
   }
   textura.refresh();
 }
@@ -274,7 +282,7 @@ export const MARGEM = 4 * TILE;
 export function pintarChao(cena, chave, mapa, simples) {
   const larguraTotal = mapa.largura * TILE + MARGEM * 2;
   const alturaTotal = mapa.altura * TILE + MARGEM * 2;
-  const textura = cena.textures.createCanvas(chave, larguraTotal, alturaTotal);
+  const textura = telaLimpa(cena, chave, larguraTotal, alturaTotal);
   const ctx = textura.context;
   ctx.fillStyle = '#28492a';
   ctx.fillRect(0, 0, larguraTotal, alturaTotal);
