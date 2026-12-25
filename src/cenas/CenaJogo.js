@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { criarTexturas, pintarChao } from '../arte.js';
+import { ALTURA_MURO, MARGEM, criarTexturas, pintarChao } from '../arte.js';
+import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
 import { TILE, lerMapa } from '../regras/mapa.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
 import {
@@ -34,6 +35,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (!this.textures.exists('chao')) {
       criarTexturas(this);
       pintarChao(this, 'chao', this.mapa);
+      criarTexturasDaAgua(this, this.mapa);
     }
     this.criarCenario();
 
@@ -41,10 +43,13 @@ export default class CenaJogo extends Phaser.Scene {
     this.heroi.lutador = criarLutador(HEROI.vida);
     this.espada = this.add.image(0, 0, 'espada').setOrigin(0, 0.5).setVisible(false);
 
-    this.goblins = this.mapa.goblins.map((posicao) => {
+    this.goblins = this.mapa.goblins.map((posicao, i) => {
       const goblin = this.criarPersonagem('goblin', posicao);
       goblin.lutador = criarGoblin();
       goblin.empurrao = { x: 0, y: 0, ate: 0 };
+      const arma = GOBLIN.armas[i % GOBLIN.armas.length];
+      goblin.arma = arma && this.add.image(0, 0, arma).setOrigin(0, 0.5);
+      goblin.golpeAte = 0;
       return goblin;
     });
     this.physics.add.collider([this.heroi, ...this.goblins], this.obstaculos);
@@ -67,17 +72,30 @@ export default class CenaJogo extends Phaser.Scene {
 
   criarCenario() {
     const { largura, altura, celulas, solido } = this.mapa;
-    this.add.image(0, 0, 'chao').setOrigin(0).setDepth(-1);
+    this.add.image(-MARGEM, -MARGEM, 'chao').setOrigin(0).setDepth(-1);
+    this.altos = []; // árvores e muros: ficam transparentes quando alguém passa por trás
+    const arvores = [];
     celulas.forEach((linha, y) => linha.forEach((letra, x) => {
-      if (letra !== 'T') return;
+      const centro = (x + 0.5) * TILE;
       const base = (y + 1) * TILE;
-      this.add.image((x + 0.5) * TILE, base, 'arvore').setOrigin(0.5, 1).setDepth(base - 3);
+      if (letra === 'T') {
+        const tronco = this.add.image(centro, base, 'tronco').setOrigin(0.5, 1).setDepth(base - 3);
+        const copa = this.add.image(centro, base - 14, 'copa').setOrigin(0.5, 1).setDepth(base - 2.9);
+        arvores.push({ x: centro, y: base, copa });
+        this.altos.push({ x: centro, meia: 17, topo: base - 52, base, imagens: [copa, tronco] });
+      } else if (letra === '#') {
+        const muro = (dx, dy) => celulas[y + dy]?.[x + dx] === '#';
+        const vizinhos = (muro(-1, 0) ? 1 : 0) + (muro(1, 0) ? 2 : 0) + (muro(0, -1) ? 4 : 0);
+        const imagem = this.add.image(x * TILE, base, `muro-${vizinhos}`).setOrigin(0, 1).setDepth(base);
+        this.altos.push({ x: centro, meia: 12, topo: base - ALTURA_MURO, base, imagens: [imagem] });
+      }
     }));
+    this.ambiente = criarAmbiente(this, this.mapa, arvores);
 
     // Camada invisível, usada só para as colisões.
     const dados = celulas.map((linha, y) => linha.map((_, x) => (solido(x, y) ? 0 : -1)));
     const mapaColisao = this.make.tilemap({ data: dados, tileWidth: TILE, tileHeight: TILE });
-    this.obstaculos = mapaColisao.createLayer(0, mapaColisao.addTilesetImage('chao'));
+    this.obstaculos = mapaColisao.createLayer(0, mapaColisao.addTilesetImage('solido'));
     this.obstaculos.setCollision(0).setVisible(false);
     this.physics.world.setBounds(0, 0, largura * TILE, altura * TILE);
   }
@@ -94,10 +112,12 @@ export default class CenaJogo extends Phaser.Scene {
     const camera = this.cameras.main;
     const ajustar = () => {
       const menorLado = Math.min(this.scale.width, this.scale.height);
-      camera.setZoom(Math.max(2, Math.floor(menorLado / (QUADRADOS_VISIVEIS * TILE))));
+      camera.setZoom(Math.max(2, Math.round(menorLado / (QUADRADOS_VISIVEIS * TILE))));
     };
     ajustar();
-    camera.setBounds(0, 0, this.mapa.largura * TILE, this.mapa.altura * TILE);
+    camera.setBounds(
+      -MARGEM, -MARGEM, this.mapa.largura * TILE + MARGEM * 2, this.mapa.altura * TILE + MARGEM * 2,
+    );
     camera.startFollow(this.heroi, true, 0.15, 0.15);
     // A escala vive mais que a cena: sem remover, um ouvinte se somaria a cada reinício.
     this.scale.on(Phaser.Scale.Events.RESIZE, ajustar);
@@ -110,9 +130,14 @@ export default class CenaJogo extends Phaser.Scene {
     this.agora += Math.min(delta, 50);
     if (this.fase === 'jogando') {
       this.moverHeroi();
-      if (this.entrada.querAtacar() && this.agora >= this.proximoAtaque) this.atacar();
+      if (this.agora >= this.proximoAtaque) {
+        if (this.entrada.querAtacar()) this.atacar();
+      } else {
+        this.entrada.ataqueFeito(); // cliques durante a espera não ficam guardados
+      }
       this.atualizarGoblins();
     }
+    this.ambiente.atualizar(this.agora, Math.min(delta, 50));
     this.desenhar();
   }
 
@@ -180,6 +205,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.goblins.splice(this.goblins.indexOf(goblin), 1);
     this.interface.mostrarGoblins(this.goblins.length);
     goblin.sombra.destroy();
+    goblin.arma?.destroy();
     goblin.disableBody(false, false);
     goblin.anims.stop();
     this.tweens.add({
@@ -202,8 +228,10 @@ export default class CenaJogo extends Phaser.Scene {
         distancia: Math.hypot(alvo.x - origem.x, alvo.y - origem.y),
         ve: caminhoLivre(this.mapa, origem, alvo),
       };
-      if (pensarGoblin(goblin.lutador, visao, this.agora) && visao.ve && visao.distancia <= GOBLIN.alcance) {
-        this.ferirHeroi();
+      if (goblin.lutador.estado !== 'parado') goblin.mira = Math.atan2(alvo.y - origem.y, alvo.x - origem.x);
+      if (pensarGoblin(goblin.lutador, visao, this.agora)) {
+        goblin.golpeAte = this.agora + DURACAO_GOLPE;
+        if (visao.ve && visao.distancia <= GOBLIN.alcance) this.ferirHeroi();
         if (this.fase !== 'jogando') return;
       }
       this.moverGoblin(goblin, origem, alvo);
@@ -290,7 +318,17 @@ export default class CenaJogo extends Phaser.Scene {
       this.heroi.y + 2 + Math.sin(this.espada.rotation) * 7,
     ).setDepth(this.heroi.depth + (Math.sin(this.espada.rotation) < 0 ? -0.5 : 0.5));
 
+    for (const goblin of this.goblins) this.posicionarArma(goblin);
+    this.revelarEscondidos();
+
     this.avisos.clear();
+    const espera = (this.proximoAtaque - this.agora) / HEROI.esperaAtaque;
+    if (espera > 0 && this.fase === 'jogando') {
+      // Barrinha sob o herói: quando enche, dá para atacar de novo.
+      const { x, y } = pes(this.heroi);
+      this.avisos.fillStyle(0x1a1423).fillRect(Math.round(x) - 7, Math.round(y) + 7, 14, 3);
+      this.avisos.fillStyle(0xf0c14b).fillRect(Math.round(x) - 6, Math.round(y) + 8, 12 * (1 - espera), 1);
+    }
     for (const { x, y, lutador } of this.goblins) {
       const esquerda = Math.round(x) - 7;
       const topo = Math.round(y) - 11;
@@ -304,6 +342,32 @@ export default class CenaJogo extends Phaser.Scene {
         this.avisos.fillStyle(0xffd84d).fillRect(esquerda + 6, topo - 8, 2, 4);
         this.avisos.fillRect(esquerda + 6, topo - 3, 2, 2);
       }
+    }
+  }
+
+  // Recolhe a arma ao preparar o golpe e a estica na hora de acertar.
+  posicionarArma(goblin) {
+    if (!goblin.arma) return;
+    const parado = goblin.lutador.estado === 'parado';
+    const angulo = parado ? (goblin.flipX ? Math.PI - 0.6 : 0.6) : goblin.mira;
+    let distancia = 5;
+    if (goblin.lutador.estado === 'preparando') distancia = 1;
+    if (this.agora < goblin.golpeAte) distancia = 12;
+    goblin.arma
+      .setPosition(goblin.x + Math.cos(angulo) * distancia, goblin.y + 3 + Math.sin(angulo) * distancia)
+      .setRotation(angulo)
+      .setFlipY(Math.cos(angulo) < 0)
+      .setDepth(goblin.depth + (Math.sin(angulo) < -0.3 ? -0.5 : 0.5));
+  }
+
+  revelarEscondidos() {
+    const personagens = [this.heroi, ...this.goblins];
+    for (const alto of this.altos) {
+      const esconde = personagens.some(({ x, y }) => Math.abs(x - alto.x) < alto.meia
+        && y + 8 > alto.topo && y + 4 < alto.base - 3);
+      const { alpha } = alto.imagens[0];
+      const novo = Phaser.Math.Linear(alpha, esconde ? 0.25 : 1, 0.2);
+      if (Math.abs(novo - alpha) > 0.002) for (const imagem of alto.imagens) imagem.setAlpha(novo);
     }
   }
 }

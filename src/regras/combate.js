@@ -5,7 +5,7 @@ export const HEROI = {
   dano: 20,
   alcance: 28,
   abertura: Math.PI * 0.8, // largura do golpe, em radianos
-  esperaAtaque: 380,
+  esperaAtaque: 400, // tempo mínimo entre dois golpes
   invulneravel: 700, // tempo sem levar outro dano depois de ser atingido
 };
 
@@ -20,6 +20,7 @@ export const GOBLIN = {
   preparo: 420, // aviso antes do golpe: é a chance de o jogador recuar
   descanso: 650,
   atordoado: 260,
+  armas: ['adaga', 'faca', null], // distribuídas em sequência; null luta com as mãos
 };
 
 export function criarLutador(vida) {

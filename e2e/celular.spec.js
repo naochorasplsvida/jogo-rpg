@@ -64,3 +64,14 @@ test('girar a tela mantém o jogo e os controles visíveis', async ({ page }) =>
   expect((await lerEstado(page)).fase).toBe('jogando');
   expect(erros).toEqual([]);
 });
+
+test('a mata cobre a tela até a borda em um celular alto', async ({ page }) => {
+  await page.setViewportSize({ width: 567, height: 1120 }); // tamanho visto no app para Android
+  await abrir(page);
+  const { zoom, sobra } = await page.evaluate(() => {
+    const { main } = window.jogo.scene.getScene('jogo').cameras;
+    return { zoom: main.zoom, sobra: main.getBounds().height - main.worldView.height };
+  });
+  expect(zoom).toBe(3);
+  expect(sobra).toBeGreaterThanOrEqual(0);
+});
