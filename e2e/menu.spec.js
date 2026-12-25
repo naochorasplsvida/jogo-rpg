@@ -24,7 +24,7 @@ test('a tela inicial leva ao jogo e às configurações, e as escolhas ficam gua
   await tocar(botao(page, 'Configurações'));
   await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
   await expect(botao(page, 'Jogar')).toBeHidden();
-  await expect(page.getByRole('tab')).toHaveText(['Gráficos', 'Desenvolvimento']);
+  await expect(page.getByRole('tab')).toHaveText(['Gráficos', 'Controles', 'Desenvolvimento']);
   await expect(opcao(page, 'Diagnóstico')).toBeHidden(); // fica na outra guia
   await expect(opcao(page, 'Mostrar FPS')).toBeChecked();
   await tocar(opcao(page, 'Gráficos simples'));
@@ -123,9 +123,13 @@ test('os menus cabem na tela, têm alvos grandes e funcionam pelo teclado', asyn
     await cabe(botao(page, 'Voltar'), ...await page.getByRole('tab').all(), ...await page.locator('.opcao:visible').all());
     await page.getByRole('tab', { name: 'Gráficos' }).focus();
     await page.keyboard.press('ArrowRight'); // as setas trocam de guia
-    await expect(page.getByRole('tab', { name: 'Desenvolvimento' })).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'Controles' })).toBeFocused();
+    await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Controles');
+    await cabe(...await page.getByRole('tab').all(), ...await page.locator('#abrir-tamanhos:visible').all());
+    await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Desenvolvimento');
     await cabe(...await page.getByRole('tab').all(), ...await page.locator('.opcao:visible').all());
+    await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Escape');
     await expect(botao(page, 'Configurações')).toBeFocused();
@@ -257,4 +261,14 @@ test('o diagnóstico mede 10 segundos, congela o resultado e não deixa nada lig
   if (info.project.name === 'celular') await expect.poll(() => lerDirecional(page)).not.toBeNull(); // sem o painel, ele volta
   expect(await contar()).toEqual(desligado);
   expect(erros).toEqual([]);
+});
+
+test('a guia Controles mostra os comandos do aparelho em uso', async ({ page }, info) => {
+  await abrir(page);
+  await tocar(botao(page, 'Configurações'));
+  await tocar(page.getByRole('tab', { name: 'Controles' }));
+  const comandos = page.locator('#controles dl:visible');
+  await expect(comandos).toHaveCount(1);
+  await expect(comandos).toContainText(info.project.name === 'pc' ? 'Clique esquerdo' : 'Arraste o dedo');
+  await expect(page.locator('#abrir-tamanhos')).toBeVisible({ visible: info.project.name !== 'pc' });
 });

@@ -69,6 +69,7 @@
       <h1 id="titulo-configuracoes">Configurações</h1>
       <div class="guias" role="tablist">
         <button id="guia-graficos" type="button" role="tab" aria-selected="true" aria-controls="graficos">Gráficos</button>
+        <button id="guia-controles" type="button" role="tab" aria-selected="false" aria-controls="controles" tabindex="-1">Controles</button>
         <button id="guia-desenvolvimento" type="button" role="tab" aria-selected="false" aria-controls="desenvolvimento" tabindex="-1">Desenvolvimento</button>
       </div>
       <div class="paineis">
@@ -86,6 +87,19 @@
             <input type="checkbox" role="switch" name="mostrarFps" aria-label="Mostrar FPS" aria-describedby="ajuda-fps">
           </label>
         </div>
+        <div id="controles" role="tabpanel" aria-labelledby="guia-controles" hidden>
+          <button id="abrir-tamanhos" class="so-toque" type="button">Mudar o tamanho do direcional e do botão Atacar <span aria-hidden="true">›</span></button>
+          <dl class="so-toque">
+            <div><dt>Andar</dt><dd>Arraste o dedo no lado esquerdo da tela</dd></div>
+            <div><dt>Atacar</dt><dd>Toque em Atacar ou segure para repetir</dd></div>
+            <div><dt>Pausar</dt><dd>Botão no canto direito, no alto</dd></div>
+          </dl>
+          <dl class="so-teclado">
+            <div><dt>Andar</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd></div>
+            <div><dt>Atacar</dt><dd><kbd>Clique esquerdo</kbd> na direção do cursor; segure para repetir</dd></div>
+            <div><dt>Pausar</dt><dd><kbd>Esc</kbd> ou botão no canto</dd></div>
+          </dl>
+        </div>
         <div id="desenvolvimento" role="tabpanel" aria-labelledby="guia-desenvolvimento" hidden>
           <label class="opcao">
             <span><b>Diagnóstico</b><small id="ajuda-diagnostico">Temporário: mede as quedas de FPS durante a partida.</small></span>
@@ -98,6 +112,17 @@
         </div>
       </div>
       <button id="fechar-configuracoes" class="botao" type="button">Voltar</button>
+    </div>
+  </div>
+  <div id="tamanhos" role="dialog" aria-labelledby="titulo-tamanhos" hidden>
+    <div class="caixa">
+      <h1 id="titulo-tamanhos">Tamanho dos controles</h1>
+      <label>Direcional <span class="valor"></span><input type="range" name="tamanhoDirecional" step="5"></label>
+      <label>Botão Atacar <span class="valor"></span><input type="range" name="tamanhoAtacar" step="5"></label>
+      <div class="lado-a-lado">
+        <button id="restaurar-tamanhos" class="botao secundario" type="button">Restaurar</button>
+        <button id="fechar-tamanhos" class="botao" type="button">Pronto</button>
+      </div>
     </div>
   </div>
   <script type="module" src="/src/main.js"></script>

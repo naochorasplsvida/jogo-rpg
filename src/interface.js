@@ -1,4 +1,6 @@
 // Barra de vida, contador e painéis em HTML, por cima do jogo.
+import { PADRAO, TAMANHO } from './configuracoes.js';
+
 const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
 
 const PAINEIS = {
@@ -63,6 +65,36 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   abrir.addEventListener('click', () => mostrarAjustes(true));
   el('fechar-configuracoes').addEventListener('click', () => mostrarAjustes(false));
 
+  // Tela de tamanhos: some com as configurações para os controles de verdade aparecerem no lugar deles.
+  const tamanhos = el('tamanhos');
+  const barras = [...tamanhos.querySelectorAll('input')];
+  const aplicarTamanhos = () => {
+    for (const barra of barras) {
+      const valor = configuracoes.valores[barra.name];
+      barra.value = valor;
+      barra.previousElementSibling.textContent = `${valor}%`;
+    }
+    document.documentElement.style.setProperty('--tamanho-atacar', configuracoes.valores.tamanhoAtacar / 100);
+  };
+  for (const barra of barras) {
+    barra.min = TAMANHO.menor;
+    barra.max = TAMANHO.maior;
+    barra.addEventListener('input', () => configuracoes.mudar(barra.name, Number(barra.value)));
+  }
+  configuracoes.aoMudar((nome) => { if (nome.startsWith('tamanho')) aplicarTamanhos(); });
+  aplicarTamanhos();
+  const mostrarTamanhos = (aberta) => {
+    tamanhos.hidden = !aberta;
+    ajustes.hidden = aberta;
+    document.body.classList.toggle('ajustando', aberta);
+    el(aberta ? 'fechar-tamanhos' : 'abrir-tamanhos').focus();
+  };
+  el('abrir-tamanhos').addEventListener('click', () => mostrarTamanhos(true));
+  el('fechar-tamanhos').addEventListener('click', () => mostrarTamanhos(false));
+  el('restaurar-tamanhos').addEventListener('click', () => {
+    for (const { name } of barras) configuracoes.mudar(name, PADRAO[name]);
+  });
+
   // Reage já ao encostar: com o outro dedo na alavanca, o navegador não gera clique.
   const pausar = el('pausar');
   pausar.addEventListener('pointerdown', (evento) => {
@@ -73,7 +105,8 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   pausar.addEventListener('click', aoPausar);
   window.addEventListener('keydown', (evento) => {
     if (evento.key !== 'Escape' || evento.repeat) return;
-    if (!ajustes.hidden) mostrarAjustes(false);
+    if (!tamanhos.hidden) mostrarTamanhos(false);
+    else if (!ajustes.hidden) mostrarAjustes(false);
     else if (painel.hidden) aoPausar();
     else if (painel.dataset.tipo === 'pausa') botao.click();
   });
@@ -95,6 +128,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
 
   return {
     usaToque: () => toque,
+    ajustandoTamanho: () => !tamanhos.hidden,
     mostrarVida(vida, maxima) {
       const barra = el('vida');
       barra.setAttribute('aria-valuenow', vida);

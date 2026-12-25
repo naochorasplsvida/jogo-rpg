@@ -39,14 +39,14 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 - `src/regras/combate.js`: vida, dano, velocidade e tempos.
 - `src/regras/visao.js`: quem deixa paredes e árvores transparentes, e quantos blocos.
 - `src/regras/passos.js`: ritmo da animação de andar.
-- `src/regras/movimento.js`: como se contorna um tronco.
+- `src/regras/movimento.js`: tamanho do tronco para a colisão e como se contorna um.
 - `src/ambiente.js`: água, peixe e vento.
 - `src/arte.js`: desenhos provisórios, feitos em código e reunidos em uma só textura, para o celular desenhar mais rápido.
 - `src/cenas/CenaDirecional.js`: desenho do direcional do celular.
 - `src/fps.js`: medição do FPS mostrado na tela.
 - `src/diagnostico.js`: painel temporário para medir quedas de FPS, desligado por padrão em Configurações > Desenvolvimento.
 - `src/vista.js`: deixa de desenhar o cenário que está fora da tela.
-- `src/configuracoes.js`: opções da tela de configurações, guardadas no navegador.
+- `src/configuracoes.js`: opções da tela de configurações e tamanho dos controles do celular, guardados no navegador.
 - `src/entrada.js`: teclado, mouse e toque.
 - `src/interface.js`, `src/estilo.css` e `index.html`: barra de vida, painéis e textos.
 - `src/cenas/CenaJogo.js`: junta tudo com a [Phaser](https://phaser.io) 4.

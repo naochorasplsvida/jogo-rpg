@@ -8,12 +8,13 @@ import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
 
+const configuracoes = criarConfiguracoes();
 const entrada = criarEntrada({
   zonaMover: document.getElementById('zona-mover'),
   botaoAtacar: document.getElementById('atacar'),
+  opcoes: configuracoes.valores,
 });
 
-const configuracoes = criarConfiguracoes();
 let pausado = false;
 const interfaceDoJogo = criarInterface({
   configuracoes,

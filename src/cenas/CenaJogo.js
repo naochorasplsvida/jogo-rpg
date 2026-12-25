@@ -81,7 +81,7 @@ export default class CenaJogo extends Phaser.Scene {
   pintarArte() {
     const { graficosSimples } = this.opcoes;
     if (this.registry.get('arteSimples') === graficosSimples) return;
-    criarTexturas(this, graficosSimples);
+    criarTexturas(this, graficosSimples, this.opcoes.tamanhoDirecional);
     pintarChao(this, 'chao', this.mapa, graficosSimples);
     this.registry.set('arteSimples', graficosSimples);
   }
@@ -99,7 +99,7 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   criarCenario() {
-    const { largura, altura, celulas, solido, troncos } = this.mapa;
+    const { largura, altura, celulas, fechado } = this.mapa;
     this.add.image(-MARGEM, -MARGEM, 'chao').setOrigin(0).setDepth(-1);
     this.altos = []; // árvores e muros: ficam transparentes quando alguém passa por trás
     this.trechos = [];
@@ -132,9 +132,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.ambiente = criarAmbiente(this, this.mapa, arvores, this.opcoes);
 
     // Camada invisível, usada só para as colisões.
-    const redondos = new Set(troncos.map(({ tile }) => `${tile.x},${tile.y}`));
-    const dados = celulas.map((linha, y) => linha.map((_, x) => (
-      solido(x, y) && !redondos.has(`${x},${y}`) ? 0 : -1)));
+    const dados = celulas.map((linha, y) => linha.map((_, x) => (fechado(x, y) ? 0 : -1)));
     const mapaColisao = this.make.tilemap({ data: dados, tileWidth: TILE, tileHeight: TILE });
     this.obstaculos = mapaColisao.createLayer(0, mapaColisao.addTilesetImage('solido'));
     this.obstaculos.setCollision(0).setVisible(false);
@@ -312,7 +310,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (goblin.lutador.estado === 'perseguindo') {
       destino = caminhoLivre(this.mapa, origem, alvo, FOLGA)
         ? alvo
-        : proximoPasso(this.mapa, this.distancias, origem);
+        : proximoPasso(this.mapa, this.distancias, origem, alvo);
     }
     const dx = destino ? destino.x - origem.x : 0;
     const dy = destino ? destino.y - origem.y : 0;

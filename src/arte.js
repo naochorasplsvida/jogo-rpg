@@ -99,7 +99,7 @@ const CORES_CAPIM = { g: '#4f8636', G: '#3f6f2c' };
 // vídeo a cada troca de textura; com uma só, o cenário e os personagens vão juntos no mesmo pedido.
 export const ARTE = 'arte';
 
-export function criarTexturas(cena, simples) {
+export function criarTexturas(cena, simples, tamanhoDirecional) {
   const desenhos = new Map(); // nome do desenho e sua tela, antes de juntar tudo
   for (const [nome, corpos, trocaPernas] of [
     ['heroi', HEROI, {}],
@@ -126,7 +126,7 @@ export function criarTexturas(cena, simples) {
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);
   pintar(desenhos, 'pixel', ['ww', 'ww']);
-  pintarDirecional(desenhos);
+  pintarDirecional(novaTela(desenhos, 'direcional', LADO_DIRECIONAL, LADO_DIRECIONAL), novaTela(desenhos, 'direcional-pino', LADO_PINO, LADO_PINO), tamanhoDirecional);
   juntarDesenhos(cena, desenhos);
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
 }
@@ -195,38 +195,74 @@ function pintarQuadros(desenhos, nome, quadros, cores) {
   quadros.forEach((quadro, i) => pintar(desenhos, `${nome}-${i}`, quadro, cores));
 }
 
-// Direcional do celular, em tamanho real: um pixel do desenho é um pixel da tela.
-export const DIRECIONAL = 112;
-const PINO = 46;
-function pintarDirecional(desenhos) {
-  const disco = (ctx, cor, tamanho) => {
+// Direcional do celular, em tamanho real: um pixel do desenho é um pixel da tela. O espaço dele na
+// textura já serve para o maior tamanho; ao mudar o ajuste, só esse pedaço é repintado.
+const LADO_DIRECIONAL = 160;
+const LADO_PINO = 68;
+export const raioDirecional = (tamanho) => Math.round(56 * tamanho / 100);
+
+function pintarDirecional(base, pino, tamanho) {
+  const disco = (ctx, cor, meio, raio) => {
     ctx.fillStyle = cor;
     ctx.beginPath();
-    ctx.arc(tamanho / 2, tamanho / 2, tamanho / 2, 0, Math.PI * 2);
+    ctx.arc(meio, meio, raio, 0, Math.PI * 2);
     ctx.fill();
   };
-  const base = novaTela(desenhos, 'direcional', DIRECIONAL, DIRECIONAL);
-  disco(base, 'rgba(26, 20, 35, 0.3)', DIRECIONAL);
+  const meio = LADO_DIRECIONAL / 2;
+  const raio = raioDirecional(tamanho);
+  disco(base, 'rgba(26, 20, 35, 0.3)', meio, raio);
   base.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   base.lineWidth = 3;
   base.beginPath();
-  base.arc(DIRECIONAL / 2, DIRECIONAL / 2, (DIRECIONAL - 3) / 2, 0, Math.PI * 2);
+  base.arc(meio, meio, raio - 1.5, 0, Math.PI * 2);
   base.stroke();
-  disco(novaTela(desenhos, 'direcional-pino', PINO, PINO), 'rgba(255, 255, 255, 0.75)', PINO);
+  disco(pino, 'rgba(255, 255, 255, 0.75)', LADO_PINO / 2, Math.round(23 * tamanho / 100));
 }
 
+export function repintarDirecional(cena, tamanho) {
+  const desenhos = new Map();
+  const nomes = [['direcional', LADO_DIRECIONAL], ['direcional-pino', LADO_PINO]];
+  pintarDirecional(...nomes.map(([nome, lado]) => novaTela(desenhos, nome, lado, lado)), tamanho);
+  const textura = cena.textures.get(ARTE);
+  for (const [nome, lado] of nomes) {
+    const { cutX, cutY } = textura.get(nome);
+    textura.context.clearRect(cutX, cutY, lado, lado);
+    textura.context.drawImage(desenhos.get(nome), cutX, cutY);
+  }
+  textura.refresh();
+}
+
+const ALTURA_TRONCO = 38;
 // Tronco e copa separados, para só a copa balançar com o vento.
 function pintarArvore(desenhos, simples) {
   const ponto = (ctx, cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
-  const t = novaTela(desenhos, 'tronco', 18, 24);
-  ponto(t, '#1a1423', 4, 0, 10, 23);
-  ponto(t, '#5b3324', 5, 0, 8, 24);
-  ponto(t, '#7d4b32', 6, 0, 3, 24);
-  ponto(t, '#9c6442', 7, 4, 1, 15);
-  ponto(t, '#43241a', 11, 3, 1, 21);
+  const t = novaTela(desenhos, 'tronco', 18, ALTURA_TRONCO);
+  const chao = ALTURA_TRONCO - 24; // onde começa a parte sempre à vista
+  ponto(t, '#1a1423', 4, chao, 10, 23);
+  ponto(t, '#5b3324', 5, chao, 8, 24);
+  ponto(t, '#7d4b32', 6, chao, 3, 24);
+  ponto(t, '#9c6442', 7, chao + 4, 1, 15);
+  ponto(t, '#43241a', 11, chao + 3, 1, 21);
+  // Dentro da copa o tronco afina e some aos poucos. Só se vê quando a árvore fica transparente;
+  // sem isso, ele terminava em um corte reto.
+  for (let y = 0; y < chao; y += 1) {
+    const w = 6 + Math.round((y / chao) * 4);
+    const x = 9 - Math.floor(w / 2);
+    ponto(t, '#1a1423', x, y, w, 1);
+    ponto(t, '#5b3324', x + 1, y, w - 2, 1);
+    ponto(t, '#7d4b32', x + 2, y, Math.ceil(w / 4), 1);
+  }
+  const escondido = chao + 6; // a copa cobre o tronco até aqui
+  t.globalCompositeOperation = 'destination-in';
+  const sumir = t.createLinearGradient(0, 0, 0, escondido);
+  sumir.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  sumir.addColorStop(1, '#000');
+  t.fillStyle = sumir;
+  t.fillRect(0, 0, 18, ALTURA_TRONCO);
+  t.globalCompositeOperation = 'source-over';
   // Sem base: o tronco entra direto no chão, com o capim na frente.
   for (const [x, altura] of [[3, 1], [4, 3], [6, 2], [8, 1], [9, 3], [11, 2], [13, 3], [14, 1]]) {
-    ponto(t, '#5f8f3a', x, 24 - altura, 1, altura);
+    ponto(t, '#5f8f3a', x, ALTURA_TRONCO - altura, 1, altura);
   }
 
   // Bolas de folhagem sobrepostas: contorno, sombra, corpo, luz e folhas soltas.
@@ -384,7 +420,7 @@ function plantarMargem(cena, ctx, mapa) {
       if (!dosLados && y >= 0 && y < mapa.altura + 2) continue;
       const centro = MARGEM + (x + 0.5) * TILE + (y % 2 ? 4 : -4);
       const base = MARGEM + (y + 1) * TILE;
-      desenhar('tronco', Math.round(centro - 9), base - 24);
+      desenhar('tronco', Math.round(centro - 9), base - ALTURA_TRONCO);
       desenhar('copa', Math.round(centro - 23), base - 54);
     }
   }

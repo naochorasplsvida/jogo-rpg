@@ -75,6 +75,63 @@ test('troncos: contorna duas árvores coladas, mesmo mirando no vão', () => {
   }
 });
 
+test('troncos: passa no vão entre árvores na diagonal ou com um quadrado livre, mesmo desalinhado', () => {
+  for (const [dx, dy] of [[16, 16], [16, -16], [32, 0], [0, 32], [32, 16]]) {
+    const par = [{ x: -dx / 2, y: -dy / 2 }, { x: dx / 2, y: dy / 2 }];
+    const distancia = Math.hypot(dx, dy);
+    const frente = { x: -dy / distancia, y: dx / distancia }; // atravessa o vão
+    for (const quadros of [10, 30, 60, 120]) {
+      for (const lado of [-5, -2, 0, 2, 5]) {
+        const inicio = { x: -frente.x * 30 + (dx / distancia) * lado, y: -frente.y * 30 + (dy / distancia) * lado };
+        let ponto = inicio;
+        const desvio = criarDesvio();
+        for (let i = 0; i < quadros * 0.95; i++) {
+          const v = contornarTroncos(ponto, { x: frente.x * 82, y: frente.y * 82 }, par, 1 / quadros, desvio);
+          ponto = { x: ponto.x + v.x / quadros, y: ponto.y + v.y / quadros };
+          // Perto da linha entre os troncos, tem de estar no meio deles, e não dando a volta por fora.
+          if (Math.abs(ponto.x * frente.x + ponto.y * frente.y) < 5) {
+            const deLado = Math.abs(ponto.x * dx + ponto.y * dy) / distancia;
+            assert.ok(deLado < distancia / 2, `deu a volta: vão ${dx},${dy}, lado ${lado}, ${quadros} quadros`);
+          }
+        }
+        assert.ok(ponto.x * frente.x + ponto.y * frente.y > 25, `não passou: vão ${dx},${dy}, lado ${lado}, ${quadros} quadros`);
+      }
+    }
+  }
+});
+
+test('troncos: ninguém se esconde entre árvores; o goblin chega e os golpes valem', () => {
+  const mapa = lerMapa([
+    '###########', '#.........#', '#...T.....#', '#....T....#', '#.........#', '#..T.T....#',
+    '#....H....#', '#.TT......#', '#.........#', '###########',
+  ]);
+  const esconderijos = [];
+  for (let y = 20; y < 140; y += 4) {
+    for (let x = 20; x < 156; x += 4) {
+      const perto = Math.min(...mapa.troncos.map((t) => Math.hypot(t.x - x, t.y - y)));
+      if (perto > RAIO_TRONCO + 0.2 && perto < 14) esconderijos.push({ x, y });
+    }
+  }
+  assert.ok(esconderijos.length > 30);
+  for (const alvo of esconderijos) {
+    const distancias = calcularDistancias(mapa, alvo);
+    for (const inicio of [{ x: 24, y: 24 }, { x: 152, y: 24 }, { x: 24, y: 136 }, { x: 152, y: 136 }]) {
+      let ponto = inicio;
+      const desvio = criarDesvio();
+      const chegou = () => Math.hypot(alvo.x - ponto.x, alvo.y - ponto.y) <= GOBLIN.distanciaAtaque && caminhoLivre(mapa, ponto, alvo);
+      for (let i = 0; i < 600 && !chegou(); i++) {
+        const destino = caminhoLivre(mapa, ponto, alvo, 5) ? alvo : proximoPasso(mapa, distancias, ponto, alvo);
+        assert.ok(destino, `sem caminho em ${ponto.x},${ponto.y}`);
+        const d = Math.hypot(destino.x - ponto.x, destino.y - ponto.y) || 1;
+        const para = { x: ((destino.x - ponto.x) / d) * GOBLIN.velocidade, y: ((destino.y - ponto.y) / d) * GOBLIN.velocidade };
+        const v = contornarTroncos(ponto, para, mapa.troncos, 1 / 60, desvio);
+        ponto = { x: ponto.x + v.x / 60, y: ponto.y + v.y / 60 };
+      }
+      assert.ok(chegou(), `goblin de ${inicio.x},${inicio.y} não alcançou ${alvo.x},${alvo.y}; parou em ${ponto.x.toFixed(1)},${ponto.y.toFixed(1)}`);
+    }
+  }
+});
+
 test('mapa: recusa linhas de tamanhos diferentes e mapa sem herói', () => {
   assert.throws(() => lerMapa(['TTT', 'TH']), /mesmo comprimento/);
   assert.throws(() => lerMapa(['T.T']), /precisa de um H/);
@@ -87,7 +144,7 @@ test('navegação: contorna o muro em vez de atravessar', () => {
   let ponto = { x: 5.5 * 16, y: 1.5 * 16 };
   assert.equal(caminhoLivre(mapa, ponto, alvo), false);
   for (let i = 0; i < 20 && Math.hypot(ponto.x - alvo.x, ponto.y - alvo.y) > 1; i++) {
-    const proximo = proximoPasso(mapa, distancias, ponto);
+    const proximo = proximoPasso(mapa, distancias, ponto, alvo);
     assert.ok(caminhoLivre(mapa, ponto, proximo, 5), 'passou raspando em um canto');
     ponto = proximo;
   }

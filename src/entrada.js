@@ -3,22 +3,28 @@ const TECLAS = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
-const RAIO_ALAVANCA = 48;
+const RAIO_ALAVANCA = 48; // até onde o pino vai, no tamanho normal
 const ZONA_MORTA = 0.18;
+// O celular às vezes corta o toque no meio do movimento. Se o dedo volta logo e perto, a alavanca
+// continua de onde estava, em vez de nascer de novo embaixo dele.
+const RETOMADA = { prazo: 250, distancia: 60 };
 
-export function criarEntrada({ zonaMover, botaoAtacar }) {
+export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
   const teclas = new Set();
   let toque = { x: 0, y: 0 };
   let dedoMover = null;
   let dedoAtacar = null;
   let origem = null; // onde o dedo encostou, que vira o centro da alavanca
   let pino = { x: 0, y: 0 }; // distância do pino até o centro
+  let ultimo = null; // última posição do dedo
+  let solta = null; // a alavanca que acabou de ser solta
   let ataquePendente = false; // guarda toques mais curtos que um quadro
   let ligada = false;
   let mousePressionado = false;
   let mira = null; // ponto da tela clicado; null quando o ataque vem do toque
 
   const soltarAlavanca = () => {
+    if (origem) solta = { centro: origem, dedo: ultimo, quando: performance.now() };
     dedoMover = null;
     toque = { x: 0, y: 0 };
     origem = null;
@@ -62,21 +68,38 @@ export function criarEntrada({ zonaMover, botaoAtacar }) {
 
   // A alavanca nasce onde o dedo encosta, na metade esquerda da tela. Aqui só se guardam as posições:
   // quem desenha é a CenaDirecional, sem mexer em nada da página.
-  zonaMover.addEventListener('pointerdown', (evento) => {
-    if (evento.pointerType !== 'touch' || dedoMover !== null) return;
-    evento.preventDefault();
-    zonaMover.setPointerCapture(evento.pointerId);
-    dedoMover = evento.pointerId;
-    origem = { x: evento.clientX, y: evento.clientY };
-  });
-  zonaMover.addEventListener('pointermove', (evento) => {
-    if (evento.pointerId !== dedoMover) return;
-    const dx = (evento.clientX - origem.x) / RAIO_ALAVANCA;
-    const dy = (evento.clientY - origem.y) / RAIO_ALAVANCA;
+  const escala = () => opcoes.tamanhoDirecional / 100;
+  const recemSolta = () => (solta && performance.now() - solta.quando < RETOMADA.prazo ? solta : null);
+  const moverAlavanca = ({ clientX, clientY }) => {
+    ultimo = { x: clientX, y: clientY };
+    const raio = RAIO_ALAVANCA * escala();
+    const dx = (clientX - origem.x) / raio;
+    const dy = (clientY - origem.y) / raio;
     const forca = Math.hypot(dx, dy);
     const limite = Math.max(1, forca);
     toque = forca < ZONA_MORTA ? { x: 0, y: 0 } : { x: dx / limite, y: dy / limite };
-    pino = { x: Math.round((dx / limite) * RAIO_ALAVANCA), y: Math.round((dy / limite) * RAIO_ALAVANCA) };
+    pino = { x: Math.round((dx / limite) * raio), y: Math.round((dy / limite) * raio) };
+  };
+  const assumirAlavanca = (evento) => {
+    const { pointerId, clientX: x, clientY: y } = evento;
+    dedoMover = pointerId;
+    const anterior = recemSolta();
+    const perto = anterior && Math.hypot(x - anterior.dedo.x, y - anterior.dedo.y) < RETOMADA.distancia * escala();
+    origem = perto ? anterior.centro : { x, y };
+    solta = null;
+    moverAlavanca(evento);
+    zonaMover.setPointerCapture(pointerId);
+  };
+  zonaMover.addEventListener('pointerdown', (evento) => {
+    if (evento.pointerType !== 'touch') return;
+    evento.preventDefault();
+    // Um toque parado, como a palma da mão, não prende a alavanca: o próximo dedo assume.
+    if (dedoMover === null || !(toque.x || toque.y)) assumirAlavanca(evento);
+  });
+  zonaMover.addEventListener('pointermove', (evento) => {
+    if (evento.pointerId === dedoMover) moverAlavanca(evento);
+    // Um dedo que já estava na tela quando a alavanca foi solta volta a comandar.
+    else if (dedoMover === null && ligada && evento.pointerType === 'touch') assumirAlavanca(evento);
   });
   botaoAtacar.addEventListener('pointerdown', (evento) => {
     evento.preventDefault();
@@ -93,8 +116,8 @@ export function criarEntrada({ zonaMover, botaoAtacar }) {
   }
 
   return {
-    ligar() { limpar(); ligada = true; },
-    desligar() { limpar(); ligada = false; },
+    ligar() { limpar(); solta = null; ligada = true; },
+    desligar() { limpar(); solta = null; ligada = false; },
     direcao() {
       if (!ligada) return { x: 0, y: 0 };
       let { x, y } = toque;
@@ -108,7 +131,7 @@ export function criarEntrada({ zonaMover, botaoAtacar }) {
     querAtacar() {
       return ligada && (ataquePendente || dedoAtacar !== null || mousePressionado);
     },
-    alavanca: () => ({ centro: origem, pino }),
+    alavanca: () => ({ centro: origem ?? recemSolta()?.centro, pino }),
     mira: () => mira,
     ataqueFeito() { ataquePendente = false; },
   };
