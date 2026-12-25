@@ -2,6 +2,8 @@
 
 RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primeira versão jogável: um mapa, um herói e goblins que perseguem e atacam.
 
+**Jogar:** https://naochorasplsvida.github.io/jogo-rpg/
+
 ## Como jogar
 
 Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue.
@@ -26,6 +28,10 @@ npm run dev
 Abra o endereço "Local" que aparecer. Para jogar no celular, conecte-o ao mesmo Wi-Fi e abra o endereço "Network".
 
 `npm run build` gera a versão para publicar, na pasta `dist`.
+
+## Publicação
+
+Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica no GitHub Pages (`.github/workflows/publicar.yml`). O andamento aparece na aba Actions.
 
 ## Onde mudar as coisas
 
