@@ -4,7 +4,7 @@ import { abrir, lerEstado, maisPerto, rumo } from './ajuda.js';
 test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   const erros = await abrir(page);
   await page.screenshot({ path: `test-results/${info.project.name}-inicio.png` });
-  await page.getByRole('button', { name: 'Começar' }).tap();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   await expect(page.locator('#painel')).toBeHidden();
 
   // Controles inteiros dentro da tela e sem cobrir o herói, que fica no centro.
@@ -55,7 +55,7 @@ test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
 
 test('girar a tela mantém o jogo e os controles visíveis', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).tap();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
   await expect.poll(() => page.locator('canvas').boundingBox())
@@ -78,7 +78,7 @@ test('a mata cobre a tela até a borda em um celular alto', async ({ page }) => 
 
 test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).tap();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   await expect(page.locator('#fps')).toHaveText(/^[1-9]\d* FPS$/);
   await page.evaluate(() => { document.getElementById('fps').textContent = '144 FPS'; });
   for (const tamanho of [page.viewportSize(), { width: 567, height: 1120 }, { width: 320, height: 568 }]) {
@@ -96,7 +96,7 @@ test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
 
 test('o pino da alavanca acompanha o dedo e volta ao centro', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).tap();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   const cdp = await page.context().newCDPSession(page);
   const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   const desvio = () => page.evaluate(() => {
@@ -129,7 +129,7 @@ test('desenha tudo em poucos pedidos à placa de vídeo, mesmo com vários gobli
     }
   });
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).tap();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   const pedidos = await page.evaluate(async () => {
     const { heroi, goblins } = window.jogo.scene.getScene('jogo');
     goblins.forEach((g, i) => g.body.reset(heroi.x + 20 + i * 6, heroi.y - 10));

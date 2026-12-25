@@ -56,7 +56,34 @@
       <p id="texto-painel"></p>
       <p class="ajuda so-teclado"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas para andar<br><kbd>Clique esquerdo</kbd> para atacar na direção do cursor</p>
       <p class="ajuda so-toque">Arraste o dedo no lado esquerdo para andar.<br>Toque em Atacar para usar a espada.</p>
-      <button id="botao-painel" type="button"></button>
+      <div class="botoes">
+        <button id="botao-painel" class="botao" type="button"></button>
+        <button id="abrir-configuracoes" class="botao secundario" type="button">Configurações</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="configuracoes" role="dialog" aria-labelledby="titulo-configuracoes" hidden>
+    <div class="caixa">
+      <h1 id="titulo-configuracoes">Configurações</h1>
+      <div class="guias" role="tablist">
+        <button id="guia-graficos" type="button" role="tab" aria-selected="true" aria-controls="graficos">Gráficos</button>
+      </div>
+      <div id="graficos" role="tabpanel" aria-labelledby="guia-graficos">
+        <label class="opcao">
+          <span><b>Gráficos simples</b><small id="ajuda-simples">Chão, árvores e paredes mais lisos, sem capim nem sombras.</small></span>
+          <input type="checkbox" role="switch" name="graficosSimples" aria-label="Gráficos simples" aria-describedby="ajuda-simples">
+        </label>
+        <label class="opcao">
+          <span><b>Menos animações</b><small id="ajuda-animacao">Árvores paradas, água mais lenta, sem folhas ao vento.</small></span>
+          <input type="checkbox" role="switch" name="poucaAnimacao" aria-label="Menos animações" aria-describedby="ajuda-animacao">
+        </label>
+        <label class="opcao">
+          <span><b>Mostrar FPS</b><small id="ajuda-fps">Imagens por segundo, no canto da tela.</small></span>
+          <input type="checkbox" role="switch" name="mostrarFps" aria-label="Mostrar FPS" aria-describedby="ajuda-fps">
+        </label>
+      </div>
+      <button id="fechar-configuracoes" class="botao" type="button">Voltar</button>
     </div>
   </div>
   <script type="module" src="/src/main.js"></script>

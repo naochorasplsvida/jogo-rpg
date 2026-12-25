@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './estilo.css';
 import CenaJogo from './cenas/CenaJogo.js';
+import { criarConfiguracoes } from './configuracoes.js';
 import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
@@ -11,17 +12,30 @@ const entrada = criarEntrada({
   botaoAtacar: document.getElementById('atacar'),
 });
 
+const configuracoes = criarConfiguracoes();
 let jaJogou = false;
-const interfaceDoJogo = criarInterface(() => {
+let refazendo = false; // a cena só recomeça na imagem seguinte ao pedido
+
+function refazerCena() {
+  if (refazendo) return;
+  refazendo = true;
   const cena = jogo.scene.getScene('jogo');
-  if (jaJogou) {
-    cena.events.once(Phaser.Scenes.Events.CREATE, () => cena.comecar());
-    cena.scene.restart();
-  } else {
+  cena.events.once(Phaser.Scenes.Events.CREATE, () => { refazendo = false; });
+  cena.scene.restart();
+}
+
+const interfaceDoJogo = criarInterface({
+  configuracoes,
+  aoConfirmar() {
+    const cena = jogo.scene.getScene('jogo');
+    if (jaJogou) refazerCena();
     jaJogou = true;
-    cena.comecar();
-  }
+    if (refazendo) cena.events.once(Phaser.Scenes.Events.CREATE, () => cena.comecar());
+    else cena.comecar();
+  },
 });
+// O cenário atrás do menu já mostra como o jogo vai ficar.
+configuracoes.aoMudar((nome) => { if (nome !== 'mostrarFps') refazerCena(); });
 
 const jogo = new Phaser.Game({
   type: Phaser.AUTO,
@@ -40,6 +54,7 @@ const jogo = new Phaser.Game({
     preBoot: ({ registry }) => {
       registry.set('entrada', entrada);
       registry.set('interface', interfaceDoJogo);
+      registry.set('configuracoes', configuracoes.valores);
     },
     postBoot: ({ scene }) => {
       const cena = scene.getScene('jogo');

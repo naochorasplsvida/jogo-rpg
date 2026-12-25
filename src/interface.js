@@ -2,12 +2,12 @@
 const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
 
 const PAINEIS = {
-  inicio: { titulo: 'Jogo RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Começar' },
+  inicio: { titulo: 'Jogo RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Jogar' },
   derrota: { titulo: 'Você caiu', texto: 'Recue quando aparecer o "!" sobre o goblin: é o aviso do golpe.', botao: 'Tentar de novo' },
   vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados.', botao: 'Jogar de novo' },
 };
 
-export function criarInterface(aoConfirmar) {
+export function criarInterface({ configuracoes, aoConfirmar }) {
   const el = (id) => document.getElementById(id);
   const painel = el('painel');
   const botao = el('botao-painel');
@@ -17,9 +17,29 @@ export function criarInterface(aoConfirmar) {
   botao.addEventListener('keydown', (evento) => { if (evento.repeat) evento.preventDefault(); });
   botao.addEventListener('click', () => {
     painel.hidden = true;
+    document.body.classList.remove('tela-inicial');
     botao.blur();
     aoConfirmar();
   });
+
+  // Tela de configurações: troca de lugar com a inicial, para o foco nunca ir para trás dela.
+  const ajustes = el('configuracoes');
+  const abrir = el('abrir-configuracoes');
+  const aplicarFps = () => { el('fps').hidden = !configuracoes.valores.mostrarFps; };
+  const mostrarAjustes = (aberta) => {
+    ajustes.hidden = !aberta;
+    painel.hidden = aberta;
+    (aberta ? el('fechar-configuracoes') : abrir).focus();
+  };
+  for (const opcao of ajustes.querySelectorAll('input')) {
+    opcao.checked = configuracoes.valores[opcao.name];
+    opcao.addEventListener('change', () => configuracoes.mudar(opcao.name, opcao.checked));
+  }
+  configuracoes.aoMudar(aplicarFps);
+  aplicarFps();
+  abrir.addEventListener('click', () => mostrarAjustes(true));
+  el('fechar-configuracoes').addEventListener('click', () => mostrarAjustes(false));
+  ajustes.addEventListener('keydown', (evento) => { if (evento.key === 'Escape') mostrarAjustes(false); });
 
   // Mostra os controles de toque em telas de toque ou assim que alguém encostar o dedo.
   const usarToque = () => document.body.classList.add('toque');
@@ -48,6 +68,7 @@ export function criarInterface(aoConfirmar) {
       el('texto-painel').textContent = texto;
       botao.textContent = rotulo;
       painel.dataset.tipo = tipo;
+      document.body.classList.toggle('tela-inicial', tipo === 'inicio');
       painel.hidden = false;
       botao.disabled = tipo !== 'inicio';
       clearTimeout(espera);

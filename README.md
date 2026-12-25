@@ -37,6 +37,7 @@ Abra o endereço "Local" que aparecer. Para jogar no celular, conecte-o ao mesmo
 - `src/arte.js`: desenhos provisórios, feitos em código e reunidos em uma só textura, para o celular desenhar mais rápido.
 - `src/fps.js`: medição do FPS mostrado na tela.
 - `src/vista.js`: deixa de desenhar o cenário que está fora da tela.
+- `src/configuracoes.js`: opções da tela de configurações, guardadas no navegador.
 - `src/entrada.js`: teclado, mouse e toque.
 - `src/interface.js`, `src/estilo.css` e `index.html`: barra de vida, painéis e textos.
 - `src/cenas/CenaJogo.js`: junta tudo com a [Phaser](https://phaser.io) 4.

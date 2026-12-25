@@ -64,9 +64,9 @@ test('anda com o teclado e é barrado pelas árvores', async ({ page }) => {
 
 test('só o clique esquerdo ataca, na direção do cursor', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await page.waitForTimeout(300);
-  expect((await lerEstado(page)).golpeando).toBe(false); // o clique em Começar não ataca
+  expect((await lerEstado(page)).golpeando).toBe(false); // o clique em Jogar não ataca
 
   const { heroi } = await lerEstado(page);
   await page.mouse.move(heroi.tela.x - 100, heroi.tela.y);
@@ -94,7 +94,7 @@ test('só o clique esquerdo ataca, na direção do cursor', async ({ page }) => 
 
 test('clicar sem parar não ataca mais que uma vez a cada 0,4 s', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await page.evaluate(() => {
     const cena = window.jogo.scene.getScene('jogo');
     const atacar = cena.atacar.bind(cena);
@@ -138,7 +138,7 @@ test('o cenário se mexe e alguns goblins têm adaga ou faca', async ({ page }) 
 
 test('goblins atacam com movimento, e a arma volta para a mão', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   // Põe o herói ao lado de cada tipo de goblin e grava a arma quadro a quadro.
   for (const tipo of ['adaga', 'faca', 'punho']) {
     const quadros = await page.evaluate(async (nome) => {
@@ -185,7 +185,7 @@ test('goblins atacam com movimento, e a arma volta para a mão', async ({ page }
 
 test('o herói contorna um tronco ao andar contra ele', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   // Árvore isolada em (20,13), longe dos goblins: tenta de baixo, dos lados e na diagonal.
   const centro = { x: 20.5 * 16, y: 13.5 * 16 };
   for (const [teclas, dx, dy] of [[['KeyW'], 0, -1], [['KeyS'], 0, 1], [['KeyA'], -1, 0], [['KeyW', 'KeyA'], -0.7, -0.7]]) {
@@ -230,7 +230,7 @@ const blocosAbertos = (page) => page.evaluate(() => {
 
 test('parede: 2 blocos abertos com o herói parado, 4 andando', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await paredes(page, { heroi: { x: 208, y: 174 } });
   await expect.poll(() => blocosAbertos(page)).toEqual({ abertos: 2, contorno: true });
   await page.keyboard.down('KeyD'); // anda atrás da parede até encostar no canto
@@ -242,7 +242,7 @@ test('parede: 2 blocos abertos com o herói parado, 4 andando', async ({ page })
 
 test('goblin só abre a parede se estiver perseguindo ou perto', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   const atras = { x: 208, y: 174 };
   const longe = { x: 208, y: 330 };
   await paredes(page, { heroi: longe, goblin: atras });
@@ -262,7 +262,7 @@ test('goblin só abre a parede se estiver perseguindo ou perto', async ({ page }
 
 test('anda igual em telas de 30, 60, 90 e 120 Hz', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   // Para o relógio do navegador e avança o jogo à mão, um segundo em cada taxa.
   const resultados = await page.evaluate(() => {
     const { jogo } = window;
@@ -304,13 +304,13 @@ test('mostra a tela de carregamento e avisa se o jogo não baixar', async ({ pag
   await expect(page.getByText('O jogo não carregou')).toBeVisible();
   await page.unroute('**/*.js');
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(page.getByRole('button', { name: 'Começar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Jogar', exact: true })).toBeVisible();
   await expect(page.locator('#carregando')).toHaveCount(0);
 });
 
 test('perde sem reagir, reinicia duas vezes e tudo volta ao começo', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   for (let vez = 0; vez < 2; vez++) {
     await expect(page.locator('#vida-texto')).toHaveText('100 / 100');
     await jogar(page, { atacar: false, ate: (e) => e.fase === 'fim' });
@@ -332,7 +332,7 @@ test('perde sem reagir, reinicia duas vezes e tudo volta ao começo', async ({ p
 test('derrota goblins com a espada até vencer', async ({ page }) => {
   const erros = await abrir(page);
   await page.screenshot({ path: 'test-results/pc-inicio.png' });
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await jogar(page, { atacar: true, ate: (e) => e.goblins.length < 7 || e.fase === 'fim' });
   await expect(page.locator('#goblins')).toHaveText('Goblins: 6');
   await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' || e.goblins.some((g) => g.vida < 60) });
@@ -346,7 +346,7 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
 
 test('só desenha o cenário que aparece, sem deixar falhas na tela', async ({ page }) => {
   const erros = await abrir(page);
-  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   const lugares = await page.evaluate(async () => {
     const cena = window.jogo.scene.getScene('jogo');
     const { worldView } = cena.cameras.main;
@@ -373,6 +373,43 @@ test('só desenha o cenário que aparece, sem deixar falhas na tela', async ({ p
     expect(faltando).toBe(0);
     expect(parte).toBeGreaterThan(0);
     expect(parte).toBeLessThan(0.8);
+  }
+  expect(erros).toEqual([]);
+});
+
+test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const desvios = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    cena.atualizarGoblins = () => {};
+    let atacar = false;
+    Object.assign(cena.entrada, { direcao: () => ({ x: 0, y: 0 }), mira: () => null, querAtacar: () => atacar });
+    let tempo = performance.now();
+    const resultado = [];
+    for (const graus of [0, 45, 90, 135, 150, 170, 180, -178, -165, -150, -135, -115, -90, -45]) {
+      const mira = (graus * Math.PI) / 180;
+      cena.direcao = { x: Math.cos(mira), y: Math.sin(mira) };
+      atacar = true;
+      let maior = 0;
+      let quadros = 0;
+      for (let i = 0; i < 40; i++) {
+        jogo.step(tempo += 16, 16);
+        atacar = false;
+        if (!cena.espada.visible) continue;
+        quadros++;
+        const giro = cena.espada.rotation - mira;
+        maior = Math.max(maior, Math.abs(Math.atan2(Math.sin(giro), Math.cos(giro))));
+      }
+      resultado.push({ graus, quadros, desvio: Math.round((maior * 180) / Math.PI) });
+    }
+    return resultado;
+  });
+  for (const { graus, quadros, desvio } of desvios) {
+    expect(quadros, `${graus}°`).toBeGreaterThan(3);
+    expect(desvio, `${graus}°`).toBeLessThan(90);
   }
   expect(erros).toEqual([]);
 });

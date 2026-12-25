@@ -104,15 +104,16 @@ export function criarTexturasDaAgua(cena, mapa) {
   }
 }
 
-export function criarAmbiente(cena, mapa, arvores) {
+export function criarAmbiente(cena, mapa, arvores, { graficosSimples, poucaAnimacao }) {
   const lago = medirLago(mapa);
   if (lago) {
     for (const [chave, camada] of [['agua', -0.9], ['ondas', -0.75]]) {
-      cena.add.sprite(lago.esquerda, lago.topo, `${chave}-0`).setOrigin(0).setDepth(camada).play(chave);
+      cena.add.sprite(lago.esquerda, lago.topo, `${chave}-0`).setOrigin(0).setDepth(camada)
+        .play({ key: chave, frameRate: poucaAnimacao ? 2 : 6 });
     }
   }
   const peixe = lago && criarPeixe(cena, lago);
-  const capins = plantarCapim(cena, mapa);
+  const capins = graficosSimples ? [] : plantarCapim(cena, mapa);
   const folhas = cena.add.particles(0, 0, ARTE, {
     frame: 'folha',
     speedX: { min: 38, max: 70 },
@@ -128,6 +129,8 @@ export function criarAmbiente(cena, mapa, arvores) {
   return {
     peixe: peixe?.sprite,
     atualizar(agora, delta) {
+      peixe?.nadar(agora, delta);
+      if (poucaAnimacao) return; // sem vento: árvores e capim parados, nenhuma folha voando
       const vista = cena.cameras.main.worldView;
       const perto = ({ x, y }) => x > vista.x - 30 && x < vista.right + 30 && y > vista.y - 10 && y < vista.bottom + 60;
       for (const arvore of arvores) {
@@ -140,7 +143,6 @@ export function criarAmbiente(cena, mapa, arvores) {
         proximaFolha = agora + 420;
         folhas.emitParticleAt(vista.x + Math.random() * vista.width * 0.8, vista.y + Math.random() * vista.height);
       }
-      peixe?.nadar(agora, delta);
     },
   };
 }
