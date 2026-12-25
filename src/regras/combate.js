@@ -1,0 +1,80 @@
+// Números do combate. Tempos em milissegundos, distâncias em pixels do mapa (1 quadrado = 16).
+export const HEROI = {
+  vida: 100,
+  velocidade: 82,
+  dano: 20,
+  alcance: 28,
+  abertura: Math.PI * 0.8, // largura do golpe, em radianos
+  esperaAtaque: 380,
+  invulneravel: 700, // tempo sem levar outro dano depois de ser atingido
+};
+
+export const GOBLIN = {
+  vida: 60,
+  velocidade: 46,
+  dano: 15,
+  visao: 112,
+  desiste: 190, // distância em que para de perseguir
+  distanciaAtaque: 18,
+  alcance: 25,
+  preparo: 420, // aviso antes do golpe: é a chance de o jogador recuar
+  descanso: 650,
+  atordoado: 260,
+};
+
+export function criarLutador(vida) {
+  return { vida, vidaMaxima: vida, protegidoAte: 0 };
+}
+
+// Aplica o dano e devolve true se ele valeu.
+export function sofrerDano(lutador, dano, agora, invulneravel = 0) {
+  if (lutador.vida <= 0 || agora < lutador.protegidoAte) return false;
+  lutador.vida = Math.max(0, lutador.vida - dano);
+  lutador.protegidoAte = agora + invulneravel;
+  return true;
+}
+
+export function golpeAcerta(origem, angulo, alvo, { alcance, abertura }) {
+  const dx = alvo.x - origem.x;
+  const dy = alvo.y - origem.y;
+  const distancia = Math.hypot(dx, dy);
+  if (distancia > alcance) return false;
+  if (distancia < 8) return true; // colado no herói: acerta para qualquer lado
+  const diferenca = Math.atan2(dy, dx) - angulo;
+  return Math.abs(Math.atan2(Math.sin(diferenca), Math.cos(diferenca))) <= abertura / 2;
+}
+
+export function criarGoblin() {
+  return { ...criarLutador(GOBLIN.vida), estado: 'parado', ate: 0 };
+}
+
+export function atordoar(goblin, agora) {
+  goblin.estado = 'atordoado';
+  goblin.ate = agora + GOBLIN.atordoado;
+}
+
+// Decide o que o goblin faz neste instante. Devolve true no momento em que o golpe sai.
+// visao = { distancia até o herói, ve: se não há obstáculo no meio }
+export function pensarGoblin(goblin, { distancia, ve }, agora) {
+  switch (goblin.estado) {
+    case 'parado':
+      if (ve && distancia <= GOBLIN.visao) goblin.estado = 'perseguindo';
+      return false;
+    case 'perseguindo':
+      if (distancia > GOBLIN.desiste) {
+        goblin.estado = 'parado';
+      } else if (ve && distancia <= GOBLIN.distanciaAtaque) {
+        goblin.estado = 'preparando';
+        goblin.ate = agora + GOBLIN.preparo;
+      }
+      return false;
+    case 'preparando':
+      if (agora < goblin.ate) return false;
+      goblin.estado = 'descansando';
+      goblin.ate = agora + GOBLIN.descanso;
+      return true;
+    default: // descansando ou atordoado
+      if (agora >= goblin.ate) goblin.estado = 'perseguindo';
+      return false;
+  }
+}

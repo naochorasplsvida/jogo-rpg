@@ -1,1 +1,44 @@
 # jogo-rpg
+
+RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primeira versão jogável: um mapa, um herói e goblins que perseguem e atacam.
+
+## Como jogar
+
+Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue.
+
+| | PC | Celular |
+|---|---|---|
+| Andar | WASD ou setas | Arraste o dedo no lado esquerdo da tela |
+| Atacar | Espaço ou J (pode segurar) | Botão Atacar (pode segurar) |
+
+O golpe sai na direção em que o herói andou por último.
+
+## Como abrir no seu computador
+
+Precisa do [Node.js](https://nodejs.org) 22.12 ou mais novo.
+
+```bash
+npm install
+npm run dev
+```
+
+Abra o endereço "Local" que aparecer. Para jogar no celular, conecte-o ao mesmo Wi-Fi e abra o endereço "Network".
+
+`npm run build` gera a versão para publicar, na pasta `dist`.
+
+## Onde mudar as coisas
+
+- `src/regras/mapa.js`: o mapa, desenhado em texto.
+- `src/regras/combate.js`: vida, dano, velocidade e tempos.
+- `src/arte.js`: desenhos provisórios, feitos em código.
+- `src/entrada.js`: teclado e toque.
+- `src/interface.js`, `src/estilo.css` e `index.html`: barra de vida, painéis e textos.
+- `src/cenas/CenaJogo.js`: junta tudo com a [Phaser](https://phaser.io) 4.
+
+## Testes
+
+```bash
+npm test                          # regras, sem navegador
+npx playwright install chromium   # só na primeira vez
+npm run test:e2e                  # joga de verdade, em tela de PC e de celular
+```
