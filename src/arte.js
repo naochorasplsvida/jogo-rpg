@@ -126,6 +126,7 @@ export function criarTexturas(cena, simples) {
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);
   pintar(desenhos, 'pixel', ['ww', 'ww']);
+  pintarDirecional(desenhos);
   juntarDesenhos(cena, desenhos);
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
 }
@@ -192,6 +193,26 @@ function ondularPeixe() {
 // Um desenho por quadro, numerados a partir de zero: capim-0, capim-1...
 function pintarQuadros(desenhos, nome, quadros, cores) {
   quadros.forEach((quadro, i) => pintar(desenhos, `${nome}-${i}`, quadro, cores));
+}
+
+// Direcional do celular, em tamanho real: um pixel do desenho é um pixel da tela.
+export const DIRECIONAL = 112;
+const PINO = 46;
+function pintarDirecional(desenhos) {
+  const disco = (ctx, cor, tamanho) => {
+    ctx.fillStyle = cor;
+    ctx.beginPath();
+    ctx.arc(tamanho / 2, tamanho / 2, tamanho / 2, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const base = novaTela(desenhos, 'direcional', DIRECIONAL, DIRECIONAL);
+  disco(base, 'rgba(26, 20, 35, 0.3)', DIRECIONAL);
+  base.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  base.lineWidth = 3;
+  base.beginPath();
+  base.arc(DIRECIONAL / 2, DIRECIONAL / 2, (DIRECIONAL - 3) / 2, 0, Math.PI * 2);
+  base.stroke();
+  disco(novaTela(desenhos, 'direcional-pino', PINO, PINO), 'rgba(255, 255, 255, 0.75)', PINO);
 }
 
 // Tronco e copa separados, para só a copa balançar com o vento.

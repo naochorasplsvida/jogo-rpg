@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { HEROI } from '../src/regras/combate.js';
 import { abrir, lerEstado, maisPerto, rumo } from './ajuda.js';
 
 // Segura exatamente as teclas pedidas, soltando as outras.
@@ -34,8 +35,8 @@ async function jogar(page, { atacar, ate }) {
     if (ate(estado)) break;
     const { alvo, distancia } = maisPerto(estado);
     const { x, y } = rumo(estado.heroi, alvo);
-    // Como um jogador atento: recua ao ver o "!" e, fora isso, vai para cima atacando.
-    const recuar = atacar && alvo.estado === 'preparando';
+    // Como um jogador atento: recua ao ver o "!" ou enquanto não pode atacar, e volta para golpear.
+    const recuar = atacar && (alvo.estado === 'preparando' || (estado.esperando && distancia < 40));
     const teclas = distancia > 10 || atacar ? teclasPara(recuar ? { x: -x, y: -y } : { x, y }) : [];
     await segurar(...teclas);
     if (atacar) await page.mouse.move(alvo.tela.x, alvo.tela.y);
@@ -92,7 +93,7 @@ test('só o clique esquerdo ataca, na direção do cursor', async ({ page }) => 
   expect(erros).toEqual([]);
 });
 
-test('clicar sem parar não ataca mais que uma vez a cada 0,4 s', async ({ page }) => {
+test('clicar sem parar não ataca mais que uma vez a cada 0,6 s', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await page.evaluate(() => {
@@ -104,9 +105,9 @@ test('clicar sem parar não ataca mais que uma vez a cada 0,4 s', async ({ page 
   const fim = Date.now() + 3000;
   while (Date.now() < fim) await page.mouse.click(400, 300, { delay: 15 });
   const golpes = await page.evaluate(() => window.golpes);
-  expect(golpes.length).toBeGreaterThan(3);
+  expect(golpes.length).toBeGreaterThan(2);
   for (let i = 1; i < golpes.length; i++) {
-    expect(golpes[i] - golpes[i - 1]).toBeGreaterThan(400 - 17); // folga de um quadro na medição
+    expect(golpes[i] - golpes[i - 1]).toBeGreaterThan(HEROI.esperaAtaque - 17); // folga de um quadro na medição
   }
   expect(erros).toEqual([]);
 });
@@ -380,7 +381,7 @@ test('só desenha o cenário que aparece, sem deixar falhas na tela', async ({ p
 test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
-  const desvios = await page.evaluate(() => {
+  const desvios = await page.evaluate((espera) => {
     const { jogo } = window;
     jogo.loop.stop();
     const cena = jogo.scene.getScene('jogo');
@@ -395,7 +396,7 @@ test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) =
       atacar = true;
       let maior = 0;
       let quadros = 0;
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i * 16 <= espera; i++) {
         jogo.step(tempo += 16, 16);
         atacar = false;
         if (!cena.espada.visible) continue;
@@ -406,7 +407,7 @@ test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) =
       resultado.push({ graus, quadros, desvio: Math.round((maior * 180) / Math.PI) });
     }
     return resultado;
-  });
+  }, HEROI.esperaAtaque);
   for (const { graus, quadros, desvio } of desvios) {
     expect(quadros, `${graus}°`).toBeGreaterThan(3);
     expect(desvio, `${graus}°`).toBeLessThan(90);

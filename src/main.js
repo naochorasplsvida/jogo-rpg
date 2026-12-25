@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
 import './estilo.css';
 import CenaJogo from './cenas/CenaJogo.js';
+import CenaDirecional from './cenas/CenaDirecional.js';
 import { criarConfiguracoes } from './configuracoes.js';
+import { criarDiagnostico } from './diagnostico.js';
 import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
 
 const entrada = criarEntrada({
   zonaMover: document.getElementById('zona-mover'),
-  alavanca: document.getElementById('alavanca'),
   botaoAtacar: document.getElementById('atacar'),
 });
 
@@ -39,7 +40,9 @@ const interfaceDoJogo = criarInterface({
   },
 });
 // O cenário atrás do menu já mostra como o jogo vai ficar. A partida em andamento continua a mesma.
-configuracoes.aoMudar((nome) => { if (nome !== 'mostrarFps') jogo.scene.getScene('jogo').aplicarOpcoes(); });
+configuracoes.aoMudar((nome) => {
+  if (nome === 'graficosSimples' || nome === 'poucaAnimacao') jogo.scene.getScene('jogo').aplicarOpcoes();
+});
 
 const jogo = new Phaser.Game({
   type: Phaser.AUTO,
@@ -53,7 +56,7 @@ const jogo = new Phaser.Game({
   // Um passo de física por imagem: com passo fixo de 60 por segundo, telas de 90 ou 120 Hz
   // moveriam o herói em algumas imagens e em outras não.
   physics: { default: 'arcade', arcade: { fixedStep: false } },
-  scene: [CenaJogo],
+  scene: [CenaJogo, CenaDirecional], // o direcional começa junto com o jogo e fica por cima
   callbacks: {
     preBoot: ({ registry }) => {
       registry.set('entrada', entrada);
@@ -70,6 +73,7 @@ const jogo = new Phaser.Game({
 });
 
 medirFps(jogo, interfaceDoJogo.mostrarFps);
+criarDiagnostico(jogo, configuracoes);
 
 // Só existe no build de teste (vite build --mode teste).
 if (import.meta.env.MODE === 'teste') window.jogo = jogo;

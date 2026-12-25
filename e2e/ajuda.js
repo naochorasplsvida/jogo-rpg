@@ -25,9 +25,18 @@ export const lerEstado = (page) => page.evaluate(() => {
     vida: cena.heroi.lutador.vida,
     heroi: { ...pes(cena.heroi), tela: tela(cena.heroi) },
     golpeando: cena.espada.visible,
+    esperando: cena.agora < cena.proximoAtaque, // ainda não dá para atacar de novo
     virado: `${cena.heroi.lado}${cena.heroi.flipX ? '-esquerda' : ''}`,
     goblins: cena.goblins.map((g) => ({ ...pes(g), tela: tela(g), vida: g.lutador.vida, estado: g.lutador.estado })),
   };
+});
+
+// Onde o direcional está desenhado na tela; null quando escondido.
+export const lerDirecional = (page) => page.evaluate(() => {
+  const { base, pino } = window.jogo.scene.getScene('direcional');
+  if (!base.visible) return null;
+  const { x, y, width, height } = base.getBounds();
+  return { x, y, width, height, centro: { x: base.x, y: base.y }, pino: { x: pino.x - base.x, y: pino.y - base.y } };
 });
 
 export function maisPerto({ heroi, goblins }) {

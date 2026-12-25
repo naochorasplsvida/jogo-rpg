@@ -65,33 +65,34 @@ html, body {
 }
 #pausar i { display: block; width: 16px; height: 20px; margin: auto; border: solid #fff; border-width: 0 5px; }
 /* Em telas estreitas não cabem ao lado do contador: descem uma linha. */
-@media (max-width: 400px) { #fps, #pausar { top: calc(max(12px, env(safe-area-inset-top)) + 36px); } }
+@media (max-width: 400px) { #fps, #pausar { top: calc(max(12px, env(safe-area-inset-top)) + 36px); } #diagnostico { margin-top: 36px; } }
 
-#zona-mover, #alavanca, #atacar, .so-toque { display: none; }
-.toque .so-teclado { display: none; }
-.toque .so-toque { display: block; }
-.toque #zona-mover { display: block; position: fixed; inset: 0 50% 0 0; touch-action: none; }
-.toque #alavanca {
-  display: block;
+#diagnostico {
   position: fixed;
-  left: calc(var(--borda) + 68px);
-  bottom: max(28px, env(safe-area-inset-bottom));
-  width: 112px;
-  height: 112px;
-  transform: translateX(-50%);
-  border: 3px solid rgb(255 255 255 / .55);
-  border-radius: 50%;
-  background: rgb(26 20 35 / .3);
+  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  right: max(12px, env(safe-area-inset-right));
+  width: 236px;
+  padding: 6px 8px;
+  background: rgb(26 20 35 / .85);
+  color: #fff;
+  font: 13px/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
-.toque #alavanca.ativa { transform: translate(-50%, -50%); }
-#alavanca i {
-  position: absolute;
-  inset: 30px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / .75);
-  will-change: transform; /* mover o pino não repinta o resto */
-}
+#diagnostico table { width: 100%; border-collapse: collapse; }
+#diagnostico th { font-weight: normal; text-align: left; }
+#diagnostico td, #diagnostico thead th { text-align: right; }
+#diagnostico td:last-child { color: #f0c14b; font-weight: bold; }
+#diagnostico p { margin: 4px 0; }
+#diagnostico[data-estado="pronto"] p { color: #a9dc6e; }
+#diagnostico button { width: 100%; min-height: 44px; border: 2px solid #fff; background: #4a3f5c; color: #fff; font: inherit; font-size: 16px; pointer-events: auto; touch-action: none; }
+
+#zona-mover, #atacar, .so-toque { display: none; }
+.toque .so-teclado { display: none; }
+.toque .so-toque { display: block; }
+/* As margens dizem onde o direcional descansa (CenaDirecional.js). */
+#zona-mover { padding: 0 0 max(28px, env(safe-area-inset-bottom)) var(--borda); }
+.toque #zona-mover { display: block; position: fixed; inset: 0 50% 0 0; touch-action: none; }
 .toque #atacar {
   display: block;
   position: fixed;
@@ -113,7 +114,7 @@ html, body {
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-items: safe center; /* se não couber, rola a partir do topo */
   padding: 16px;
   overflow-y: auto;
   background: rgb(26 20 35 / .55);
@@ -125,7 +126,7 @@ html, body {
 #painel[data-tipo="inicio"] .botoes { margin: 28px auto; }
 #painel[data-tipo="inicio"] .ajuda { opacity: .85; }
 #painel:not([data-tipo="inicio"], [data-tipo="pausa"]) #abrir-configuracoes { display: none; }
-.tela-inicial #placar, .tela-inicial #fps, .tela-inicial #alavanca, .tela-inicial #atacar, .tela-inicial #pausar { visibility: hidden; }
+.tela-inicial #placar, .tela-inicial #fps, .tela-inicial #atacar, .tela-inicial #pausar, .tela-inicial #diagnostico, .tela-inicial #diagnostico button { visibility: hidden; }
 .caixa {
   width: min(400px, 100%);
   padding: 24px;
@@ -168,7 +169,12 @@ kbd {
 
 #configuracoes h1 { font-size: 32px; }
 .guias { display: flex; margin: 16px 0 4px; border-bottom: 3px solid var(--escuro); }
-.guias button { min-height: 44px; padding: 0 18px; border: 0; background: var(--escuro); color: var(--papel); font: inherit; }
+.guias button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.guias button[aria-selected="true"] { background: var(--escuro); color: var(--papel); }
+/* As guias ocupam o mesmo espaço: trocar de uma para outra não muda o tamanho da caixa. */
+.paineis { display: grid; }
+.paineis > div { grid-area: 1 / 1; }
+.paineis > [hidden] { display: block !important; visibility: hidden; }
 .opcao { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 12px 0; border-bottom: 1px solid rgb(26 20 35 / .25); text-align: left; cursor: pointer; }
 .opcao b, .opcao small { display: block; }
 .opcao small { font-size: 14px; line-height: 1.35; }
@@ -183,6 +189,9 @@ kbd {
   h1, #painel[data-tipo="inicio"] h1, #configuracoes h1 { font-size: 30px; }
   #painel[data-tipo="inicio"] .botoes { grid-template-columns: 1fr 1fr; width: min(440px, 100%); margin: 12px auto; }
   .guias { margin: 6px 0 0; }
+  #diagnostico { right: calc(max(20px, env(safe-area-inset-right)) + 108px); } /* ao lado do botão Atacar */
+  .paineis > div, .paineis > [hidden] { display: grid !important; align-content: start; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  #configuracoes .caixa { width: min(680px, 100%); }
   .opcao { padding: 6px 0; }
   #fechar-configuracoes { margin-top: 10px; }
 }

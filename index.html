@@ -47,7 +47,6 @@
   <div id="fps" aria-hidden="true"></div>
 
   <div id="zona-mover"></div>
-  <div id="alavanca" aria-hidden="true"><i></i></div>
   <button id="atacar" type="button" tabindex="-1">Atacar</button>
 
   <button id="pausar" type="button" tabindex="-1" aria-label="Pausar"><i></i></button>
@@ -70,20 +69,33 @@
       <h1 id="titulo-configuracoes">Configurações</h1>
       <div class="guias" role="tablist">
         <button id="guia-graficos" type="button" role="tab" aria-selected="true" aria-controls="graficos">Gráficos</button>
+        <button id="guia-desenvolvimento" type="button" role="tab" aria-selected="false" aria-controls="desenvolvimento" tabindex="-1">Desenvolvimento</button>
       </div>
-      <div id="graficos" role="tabpanel" aria-labelledby="guia-graficos">
-        <label class="opcao">
-          <span><b>Gráficos simples</b><small id="ajuda-simples">Chão, árvores e paredes mais lisos, sem capim nem sombras.</small></span>
-          <input type="checkbox" role="switch" name="graficosSimples" aria-label="Gráficos simples" aria-describedby="ajuda-simples">
-        </label>
-        <label class="opcao">
-          <span><b>Menos animações</b><small id="ajuda-animacao">Árvores e água paradas, sem folhas ao vento, passos mais simples.</small></span>
-          <input type="checkbox" role="switch" name="poucaAnimacao" aria-label="Menos animações" aria-describedby="ajuda-animacao">
-        </label>
-        <label class="opcao">
-          <span><b>Mostrar FPS</b><small id="ajuda-fps">Imagens por segundo, no canto da tela.</small></span>
-          <input type="checkbox" role="switch" name="mostrarFps" aria-label="Mostrar FPS" aria-describedby="ajuda-fps">
-        </label>
+      <div class="paineis">
+        <div id="graficos" role="tabpanel" aria-labelledby="guia-graficos">
+          <label class="opcao">
+            <span><b>Gráficos simples</b><small id="ajuda-simples">Chão, árvores e paredes mais lisos, sem capim nem sombras.</small></span>
+            <input type="checkbox" role="switch" name="graficosSimples" aria-label="Gráficos simples" aria-describedby="ajuda-simples">
+          </label>
+          <label class="opcao">
+            <span><b>Menos animações</b><small id="ajuda-animacao">Árvores e água paradas, sem folhas ao vento, passos mais simples.</small></span>
+            <input type="checkbox" role="switch" name="poucaAnimacao" aria-label="Menos animações" aria-describedby="ajuda-animacao">
+          </label>
+          <label class="opcao">
+            <span><b>Mostrar FPS</b><small id="ajuda-fps">Imagens por segundo, no canto da tela.</small></span>
+            <input type="checkbox" role="switch" name="mostrarFps" aria-label="Mostrar FPS" aria-describedby="ajuda-fps">
+          </label>
+        </div>
+        <div id="desenvolvimento" role="tabpanel" aria-labelledby="guia-desenvolvimento" hidden>
+          <label class="opcao">
+            <span><b>Diagnóstico</b><small id="ajuda-diagnostico">Temporário: mede as quedas de FPS durante a partida.</small></span>
+            <input type="checkbox" role="switch" name="diagnostico" aria-label="Diagnóstico" aria-describedby="ajuda-diagnostico">
+          </label>
+          <label class="opcao" id="opcao-direcional">
+            <span><b>Esconder direcional</b><small id="ajuda-direcional">Some só o desenho. O controle continua funcionando.</small></span>
+            <input type="checkbox" role="switch" name="esconderDirecional" aria-label="Esconder direcional" aria-describedby="ajuda-direcional">
+          </label>
+        </div>
       </div>
       <button id="fechar-configuracoes" class="botao" type="button">Voltar</button>
     </div>

@@ -26,7 +26,29 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   // Tela de configurações: troca de lugar com o menu que a abriu, para o foco nunca ir para trás dela.
   const ajustes = el('configuracoes');
   const abrir = el('abrir-configuracoes');
-  const aplicarFps = () => { el('fps').hidden = !configuracoes.valores.mostrarFps; };
+  const aplicarVisiveis = () => {
+    el('fps').hidden = !configuracoes.valores.mostrarFps;
+    el('opcao-direcional').hidden = !configuracoes.valores.diagnostico;
+  };
+  const guias = [...ajustes.querySelectorAll('[role="tab"]')];
+  const escolherGuia = (escolhida) => {
+    for (const guia of guias) {
+      const ativa = guia === escolhida;
+      guia.setAttribute('aria-selected', ativa);
+      guia.tabIndex = ativa ? 0 : -1; // no teclado, as setas trocam de guia
+      el(guia.getAttribute('aria-controls')).hidden = !ativa;
+    }
+  };
+  guias.forEach((guia, i) => {
+    guia.addEventListener('click', () => escolherGuia(guia));
+    guia.addEventListener('keydown', ({ key }) => {
+      const passo = { ArrowRight: 1, ArrowLeft: -1 }[key];
+      if (!passo) return;
+      const outra = guias[(i + passo + guias.length) % guias.length];
+      escolherGuia(outra);
+      outra.focus();
+    });
+  });
   const mostrarAjustes = (aberta) => {
     ajustes.hidden = !aberta;
     painel.hidden = aberta;
@@ -36,8 +58,8 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     opcao.checked = configuracoes.valores[opcao.name];
     opcao.addEventListener('change', () => configuracoes.mudar(opcao.name, opcao.checked));
   }
-  configuracoes.aoMudar(aplicarFps);
-  aplicarFps();
+  configuracoes.aoMudar(aplicarVisiveis);
+  aplicarVisiveis();
   abrir.addEventListener('click', () => mostrarAjustes(true));
   el('fechar-configuracoes').addEventListener('click', () => mostrarAjustes(false));
 
@@ -57,11 +79,22 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   });
 
   // Mostra os controles de toque em telas de toque ou assim que alguém encostar o dedo.
-  const usarToque = () => document.body.classList.add('toque');
+  // Basta uma vez: mexer na página a cada toque pesa em celulares simples.
+  let toque = false;
+  const usarToque = () => {
+    toque = true;
+    document.body.classList.add('toque');
+  };
+  const aoTocar = (evento) => {
+    if (evento.pointerType !== 'touch') return;
+    window.removeEventListener('pointerdown', aoTocar);
+    usarToque();
+  };
   if (window.matchMedia('(pointer: coarse)').matches) usarToque();
-  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') usarToque(); });
+  else window.addEventListener('pointerdown', aoTocar);
 
   return {
+    usaToque: () => toque,
     mostrarVida(vida, maxima) {
       const barra = el('vida');
       barra.setAttribute('aria-valuenow', vida);

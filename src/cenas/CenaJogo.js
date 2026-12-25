@@ -73,6 +73,7 @@ export default class CenaJogo extends Phaser.Scene {
     }).setDepth(9999);
 
     this.configurarCamera();
+    if (!this.scene.isActive('direcional')) this.scene.launch('direcional'); // continua ao recomeçar
     this.interface.mostrarVida(HEROI.vida, HEROI.vida);
     this.interface.mostrarGoblins(this.goblins.length);
   }
