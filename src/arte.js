@@ -126,6 +126,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);
   pintar(desenhos, 'pixel', ['ww', 'ww']);
+  pintarAviso(desenhos, 'muito-longe', MUITO_LONGE);
   pintarDirecional(novaTela(desenhos, 'direcional', LADO_DIRECIONAL, LADO_DIRECIONAL), novaTela(desenhos, 'direcional-pino', LADO_PINO, LADO_PINO), tamanhoDirecional);
   juntarDesenhos(cena, desenhos);
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
@@ -180,6 +181,24 @@ function pintar(desenhos, nome, linhas, cores = CORES) {
     ctx.fillStyle = cores[letra];
     ctx.fillRect(x, y, 1, 1);
   }));
+}
+
+// Texto em pixels, com contorno escuro para se ler sobre qualquer chão.
+const MUITO_LONGE = [
+  'w...w.w.w.w.www.www....w...www.w..w.www.www',
+  'ww.ww.w.w.w..w..w.w....w...w.w.ww.w.w...w..',
+  'w.w.w.w.w.w..w..w.w....w...w.w.w.ww.w.w.ww.',
+  'w...w.w.w.w..w..w.w....w...w.w.w..w.w.w.w..',
+  'w...w.www.w..w..www....www.www.w..w.www.www',
+];
+function pintarAviso(desenhos, nome, linhas) {
+  const ctx = novaTela(desenhos, nome, linhas[0].length + 2, linhas.length + 2);
+  for (const [cor, borda] of [['#1a1423', 1], ['#fff', 0]]) {
+    ctx.fillStyle = cor;
+    linhas.forEach((linha, y) => [...linha].forEach((letra, x) => {
+      if (letra === 'w') ctx.fillRect(x + 1 - borda, y + 1 - borda, 1 + borda * 2, 1 + borda * 2);
+    }));
+  }
 }
 
 // Quatro quadros em que cada linha do peixe escorrega para os lados, como visto através da água.

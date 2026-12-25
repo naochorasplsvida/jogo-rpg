@@ -131,6 +131,7 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
     querAtacar() {
       return ligada && (ataquePendente || dedoAtacar !== null || mousePressionado);
     },
+    toqueNovo: () => ataquePendente, // falso quando o botão só continua segurado
     alavanca: () => ({ centro: origem ?? recemSolta()?.centro, pino }),
     mira: () => mira,
     ataqueFeito() { ataquePendente = false; },

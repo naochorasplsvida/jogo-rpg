@@ -1,3 +1,5 @@
+import { TILE } from './mapa.js';
+
 // Troncos são círculos, não quadrados: quem esbarra desliza em volta em vez de travar.
 // O tronco desenhado tem 5 de raio; a colisão começa um pouco para dentro dele, para passar entre
 // árvores sempre que o vão parecer aberto. Coladas lado a lado, elas continuam fechadas.
@@ -78,4 +80,23 @@ export function contornarTroncos(centro, velocidade, troncos, dt, desvio) {
   }
   if (!tocou && !desvio.insistir) desvio.sentido = 0;
   return { x, y };
+}
+
+// Um personagem empurrado por outro pode ir parar dentro de muro, água ou borda, de onde a colisão
+// comum não o tira mais. Devolve a posição permitida mais próxima da pedida: desliza em um dos
+// eixos ou volta para `livre`, a última posição boa. Posições são do canto de cima do corpo.
+export function semInvadir({ x, y }, livre, { width, height }, fechado) {
+  const BORDA = 0.01; // encostar não é invadir
+  const cabe = (px, py) => {
+    for (let ty = Math.floor((py + BORDA) / TILE); ty <= Math.floor((py + height - BORDA) / TILE); ty++) {
+      for (let tx = Math.floor((px + BORDA) / TILE); tx <= Math.floor((px + width - BORDA) / TILE); tx++) {
+        if (fechado(tx, ty)) return false;
+      }
+    }
+    return true;
+  };
+  if (cabe(x, y)) return { x, y };
+  if (cabe(x, livre.y)) return { x, y: livre.y };
+  if (cabe(livre.x, y)) return { x: livre.x, y };
+  return livre;
 }

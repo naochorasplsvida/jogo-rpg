@@ -320,7 +320,7 @@ test('deitado, o botão Atacar cresce e as configurações encolhem 7%', async (
   await page.setViewportSize({ width: 1197, height: 485 }); // o celular da pessoa deitado, no Chrome
   await page.getByRole('button', { name: 'Configurações' }).tap();
   const caixa = page.locator('#configuracoes .caixa');
-  expect((await caixa.boundingBox()).width).toBeCloseTo(400 * 0.93, 0);
+  expect((await caixa.boundingBox()).width).toBeCloseTo(480 * 0.93, 0);
   expect((await caixa.boundingBox()).height).toBeLessThan(485 - 32);
   await page.getByRole('button', { name: 'Voltar' }).tap();
   await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
@@ -394,6 +394,7 @@ test('no toque, o herói se vira para o goblin mais perto antes de golpear', asy
   await pararRelogio(page);
   // Deixa um goblin parado à esquerda, com o herói olhando para a direita.
   const golpear = async (distancia) => {
+    await avancar(page, 300); // um toque dado longe vale por 0,2 s
     await page.evaluate((d) => {
       const cena = window.jogo.scene.getScene('jogo');
       cena.goblins.slice(1).forEach((g) => g.body.reset(600, 40));
@@ -405,11 +406,54 @@ test('no toque, o herói se vira para o goblin mais perto antes de golpear', asy
     await avancar(page, 1000);
     await page.locator('#atacar').tap();
     await avancar(page, 20);
-    const { virado, goblins } = await lerEstado(page);
-    return { virado, vida: goblins[0].vida };
+    const { virado, goblins, esperando } = await lerEstado(page);
+    const aviso = await page.evaluate(() => window.jogo.scene.getScene('jogo').longe.visible);
+    return { virado, vida: goblins[0].vida, golpeou: esperando, aviso };
   };
-  expect(await golpear(24)).toEqual({ virado: 'lado-esquerda', vida: 40 }); // vira e acerta
-  expect(await golpear(50)).toEqual({ virado: 'lado-esquerda', vida: 60 }); // vira, mas a espada não chega
-  expect(await golpear(70)).toEqual({ virado: 'lado', vida: 60 }); // longe demais: não vira
+  expect(await golpear(24)).toEqual({ virado: 'lado-esquerda', vida: 40, golpeou: true, aviso: false }); // vira e acerta
+  expect(await golpear(50)).toEqual({ virado: 'lado-esquerda', vida: 60, golpeou: false, aviso: true }); // só vira e avisa
+  expect(await golpear(24)).toMatchObject({ vida: 40, aviso: false }); // chegou perto: o aviso some e o golpe vale
+  expect(await golpear(70)).toEqual({ virado: 'lado', vida: 60, golpeou: true, aviso: false }); // longe demais: golpeia para a frente
   expect(erros).toEqual([]);
+});
+
+test('com Atacar segurado, o "Muito longe" não fica sem parar e o golpe sai quando dá', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await pararRelogio(page);
+  const r = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const passar = (ms) => { for (let i = 0; i < ms / 10; i++) window.jogo.step(window.tempo += 10, 10); };
+    const goblin = (d) => cena.goblins[0].body.reset(cena.heroi.x + d, cena.heroi.y);
+    let segurado = true;
+    let novo = true;
+    Object.assign(cena.entrada, {
+      querAtacar: () => segurado || novo, toqueNovo: () => novo, ataqueFeito: () => { novo = false; }, mira: () => null,
+    });
+    const golpeou = () => cena.agora < cena.proximoAtaque;
+    goblin(50);
+    passar(100);
+    const logo = cena.longe.visible;
+    passar(1000);
+    const depois = cena.longe.visible;
+    passar(1100);
+    const denovo = cena.longe.visible;
+    const semGolpe = !golpeou();
+    goblin(24);
+    passar(20);
+    const segurando = golpeou();
+    // Um toque curto com o goblin quase ao alcance fica guardado por 0,2 s, e não mais que isso.
+    const toque = (ms) => {
+      segurado = false;
+      goblin(50);
+      passar(1000);
+      novo = true;
+      passar(ms);
+      goblin(24);
+      passar(20);
+      return golpeou();
+    };
+    return { logo, depois, denovo, semGolpe, segurando, guardado: toque(150), velho: toque(300) };
+  });
+  expect(r).toEqual({ logo: true, depois: false, denovo: true, semGolpe: true, segurando: true, guardado: true, velho: false });
 });
