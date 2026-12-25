@@ -343,3 +343,36 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
   await page.screenshot({ path: 'test-results/pc-vitoria.png' });
   expect(erros).toEqual([]);
 });
+
+test('só desenha o cenário que aparece, sem deixar falhas na tela', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  const lugares = await page.evaluate(async () => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const { worldView } = cena.cameras.main;
+    cena.atualizarGoblins = () => {};
+    const imagem = () => new Promise((pronto) => { window.jogo.events.once('postrender', pronto); });
+    const cenario = cena.children.list.filter((o) => /^(copa|tronco|capim|muro|contorno)/.test(o.texture?.key));
+    const resultado = [];
+    for (const [x, y] of [[0.05, 0.05], [0.5, 0.5], [0.95, 0.1], [0.1, 0.95], [0.95, 0.95]]) {
+      cena.heroi.body.reset(cena.physics.world.bounds.width * x, cena.physics.world.bounds.height * y);
+      cena.cameras.main.centerOn(cena.heroi.x, cena.heroi.y);
+      await imagem();
+      await imagem();
+      const desenhados = new Set(cenario.filter((o) => o.willRender(cena.cameras.main)));
+      const faltando = cenario.filter((o) => {
+        const b = o.getBounds();
+        const aparece = b.right > worldView.x && b.x < worldView.right && b.bottom > worldView.y && b.y < worldView.bottom;
+        return aparece && o.alpha > 0 && !desenhados.has(o);
+      }).length;
+      resultado.push({ faltando, parte: desenhados.size / cenario.length });
+    }
+    return resultado;
+  });
+  for (const { faltando, parte } of lugares) {
+    expect(faltando).toBe(0);
+    expect(parte).toBeGreaterThan(0);
+    expect(parte).toBeLessThan(0.8);
+  }
+  expect(erros).toEqual([]);
+});

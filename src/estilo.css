@@ -59,8 +59,6 @@ html, body {
 .toque .so-toque { display: block; }
 .toque #zona-mover { display: block; position: fixed; inset: 0 50% 0 0; touch-action: none; }
 .toque #alavanca {
-  --dx: 0px;
-  --dy: 0px;
   display: block;
   position: fixed;
   left: calc(var(--borda) + 68px);
@@ -79,7 +77,7 @@ html, body {
   inset: 30px;
   border-radius: 50%;
   background: rgb(255 255 255 / .75);
-  transform: translate(var(--dx), var(--dy));
+  will-change: transform; /* mover o pino não repinta o resto */
 }
 .toque #atacar {
   display: block;
@@ -94,6 +92,7 @@ html, body {
   color: #fff;
   font: inherit;
   touch-action: none;
+  will-change: transform;
 }
 #atacar.ativo { background: #7d1828; }
 

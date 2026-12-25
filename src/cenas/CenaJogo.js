@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { MARGEM, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
+import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { avancarPassos, criarPassos } from '../regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
@@ -94,6 +95,7 @@ export default class CenaJogo extends Phaser.Scene {
       if (letra === 'T') {
         const tronco = this.add.image(centro, base, 'tronco').setOrigin(0.5, 1).setDepth(base - 3);
         const copa = this.add.image(centro, base - 14, 'copa').setOrigin(0.5, 1).setDepth(base - 2.9);
+        [tronco, copa].forEach(desenharSoNaVista);
         arvores.push({ x: centro, y: base, copa });
         this.altos.push({ x: centro, meia: 17, topo: base - 52, base, imagens: [copa, tronco] });
       } else if (letra === '#') {
@@ -102,6 +104,7 @@ export default class CenaJogo extends Phaser.Scene {
         const imagem = this.add.image(x * TILE, base, `muro-${vizinhos}`).setOrigin(0, 1).setDepth(base);
         const contorno = this.add.image(x * TILE, base, `contorno-${vizinhos + (muro(0, 1) ? 8 : 0)}`)
           .setOrigin(0, 1).setDepth(base + 0.1).setAlpha(0);
+        [imagem, contorno].forEach(desenharSoNaVista);
         // Os pedaços lado a lado formam um trecho, que acende o contorno inteiro até as portas.
         if (!muro(-1, 0)) this.trechos.push({ contornos: [], blocos: [], aberto: false });
         const trecho = this.trechos.at(-1);
