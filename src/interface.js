@@ -39,6 +39,7 @@ export function criarInterface(aoConfirmar) {
       el('goblins').textContent = `Goblins: ${restantes}`;
     },
     mostrarPainel(tipo) {
+      el('carregando')?.remove(); // o primeiro painel só aparece com o jogo pronto
       const { titulo, texto, botao: rotulo } = PAINEIS[tipo];
       el('titulo-painel').textContent = titulo;
       el('texto-painel').textContent = texto;

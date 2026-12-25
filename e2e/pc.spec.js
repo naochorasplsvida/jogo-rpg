@@ -92,6 +92,64 @@ test('só o clique esquerdo ataca, na direção do cursor', async ({ page }) => 
   expect(erros).toEqual([]);
 });
 
+test('clicar sem parar não ataca mais que uma vez a cada 0,4 s', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).click();
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const atacar = cena.atacar.bind(cena);
+    window.golpes = [];
+    cena.atacar = () => { window.golpes.push(performance.now()); atacar(); };
+  });
+  const fim = Date.now() + 3000;
+  while (Date.now() < fim) await page.mouse.click(400, 300, { delay: 15 });
+  const golpes = await page.evaluate(() => window.golpes);
+  expect(golpes.length).toBeGreaterThan(3);
+  for (let i = 1; i < golpes.length; i++) {
+    expect(golpes[i] - golpes[i - 1]).toBeGreaterThan(400 - 17); // folga de um quadro na medição
+  }
+  expect(erros).toEqual([]);
+});
+
+test('o cenário se mexe e alguns goblins têm adaga ou faca', async ({ page }) => {
+  const erros = await abrir(page);
+  const ler = () => page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const agua = cena.children.list.find((o) => o.texture?.key.startsWith('agua-'));
+    const { peixe } = cena.ambiente;
+    return {
+      agua: agua.texture.key,
+      peixe: [peixe.x, peixe.y],
+      copas: cena.altos.filter((a) => a.imagens.length === 2).map((a) => a.imagens[0].x).join(),
+      armas: cena.goblins.map((g) => g.arma?.texture.key ?? null),
+    };
+  });
+  const antes = await ler();
+  expect(antes.armas.filter((a) => a === 'adaga').length).toBeGreaterThan(0);
+  expect(antes.armas.filter((a) => a === 'faca').length).toBeGreaterThan(0);
+  expect(antes.armas).toContain(null);
+  await expect.poll(async () => (await ler()).agua).not.toBe(antes.agua);
+  await page.waitForTimeout(500);
+  const depois = await ler();
+  expect(depois.peixe).not.toEqual(antes.peixe);
+  expect(depois.copas).not.toBe(antes.copas);
+  expect(erros).toEqual([]);
+});
+
+test('mostra a tela de carregamento e avisa se o jogo não baixar', async ({ page }) => {
+  let liberar;
+  const espera = new Promise((resolve) => { liberar = resolve; });
+  await page.route('**/*.js', async (rota) => { await espera; await rota.abort(); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByText('Carregando…')).toBeVisible();
+  liberar();
+  await expect(page.getByText('O jogo não carregou')).toBeVisible();
+  await page.unroute('**/*.js');
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(page.getByRole('button', { name: 'Começar' })).toBeVisible();
+  await expect(page.locator('#carregando')).toHaveCount(0);
+});
+
 test('perde sem reagir, reinicia duas vezes e tudo volta ao começo', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Começar' }).click();

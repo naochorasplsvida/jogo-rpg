@@ -64,19 +64,25 @@ const PERNAS = {
   ],
 };
 
-const ARVORE = [
-  '.........kkkkkk.........', '......kkkGGGGGGkkk......', '....kkGGGggggGGGGGkk....',
-  '...kGGGggggggggGGGGGk...', '..kGGgggggGgggggGGGGGk..', '..kGggggggggggGgggGGGk..',
-  '.kGGgggGgggggggggGGGGGk.', '.kGgggggggggGggggGGGGGk.', '.kGggggggGgggggggGGGGGk.',
-  '.kGGgggggggggggGgGGGGGk.', '.kGGgGggggggGgggGGGGGGk.', '.kGGGgggggggggggGGGGGGk.',
-  '..kGGGGggGgggGgGGGGGGk..', '..kGGGGGGggggGGGGGGGGk..', '...kGGGGGGGGGGGGGGGGk...',
-  '....kkGGGGGGGGGGGGkk....', '......kkkGGGGGGkkk......', '.........kmMMmk.........',
-  '.........kmMMmk.........', '.........kmMMmk.........', '........kmmMMmmk........',
-  '........kkkkkkkk........',
-];
-const CORES_ARVORE = { ...CORES, g: '#4f8a3a', G: '#2f6130' };
+const CORES_ARVORE = { contorno: '#1b2a1c', escuro: '#285a2d', medio: '#38733a', claro: '#4f8a3a', brilho: '#6ba548' };
 
 const ESPADA = ['...y..........', 'mmmywwwwwwwww.', 'mmmysssssssss.', '...y..........'];
+const ADAGA = ['..y......', 'mmywwwww.', 'mmyssssss', '..y......']; // reta, com guarda
+const FACA = ['...kkkk..', 'mmkwwwwk.', 'mmksssssk', '..kkkkkk.']; // larga e sem guarda
+
+const PEIXE = [
+  ['....kkkk..', 'o.koooook.', 'ookoooowk.', 'o.koOOook.', '....kkkk..'],
+  ['....kkkk..', '..koooook.', 'ookoooowk.', '..koOOook.', '....kkkk..'],
+];
+const CORES_PEIXE = { k: '#7a3b1e', o: '#f08a3c', O: '#ffc27a', w: '#1a1423' };
+
+// O mesmo tufo em pé, inclinado e bem inclinado pelo vento.
+const CAPIM = [
+  ['.........', '..g...g..', '..g.g.g..', '...ggg...', '...GGG...'],
+  ['.........', '...g...g.', '..g..g.g.', '...ggg...', '...GGG...'],
+  ['.........', '.........', '...gg.ggg', '...ggg...', '...GGG...'],
+];
+const CORES_CAPIM = { g: '#4f8636', G: '#3f6f2c' };
 
 export function criarTexturas(cena) {
   for (const [nome, corpos, trocaPernas] of [
@@ -97,9 +103,16 @@ export function criarTexturas(cena) {
       });
     }
   }
-  pintar(cena, 'arvore', ARVORE, CORES_ARVORE);
+  pintarArvore(cena);
+  pintarMuros(cena);
   pintar(cena, 'espada', ESPADA);
+  pintar(cena, 'adaga', ADAGA);
+  pintar(cena, 'faca', FACA);
+  pintarQuadros(cena, 'peixe', PEIXE, CORES_PEIXE);
+  pintarQuadros(cena, 'capim', CAPIM, CORES_CAPIM);
+  pintar(cena, 'folha', ['.w', 'ww', 'w.']);
   pintar(cena, 'pixel', ['ww', 'ww']);
+  cena.textures.createCanvas('solido', TILE, TILE); // em branco: só marca as colisões
 }
 
 function pintar(cena, chave, linhas, cores = CORES) {
@@ -112,10 +125,97 @@ function pintar(cena, chave, linhas, cores = CORES) {
   textura.refresh();
 }
 
+// Vários quadros lado a lado na mesma textura, numerados a partir de zero.
+function pintarQuadros(cena, chave, quadros, cores) {
+  const largura = quadros[0][0].length;
+  pintar(cena, chave, quadros[0].map((_, y) => quadros.map((quadro) => quadro[y]).join('')), cores);
+  quadros.forEach((quadro, i) => cena.textures.get(chave).add(i, 0, i * largura, 0, largura, quadro.length));
+}
+
+// Tronco e copa separados, para só a copa balançar com o vento.
+function pintarArvore(cena) {
+  const tronco = cena.textures.createCanvas('tronco', 18, 24);
+  const ponto = (ctx, cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
+  const t = tronco.context;
+  ponto(t, '#1a1423', 4, 0, 10, 22);
+  ponto(t, '#1a1423', 1, 20, 16, 4);
+  ponto(t, '#5b3324', 5, 0, 8, 22);
+  ponto(t, '#5b3324', 2, 21, 14, 2);
+  ponto(t, '#7d4b32', 6, 0, 3, 21);
+  ponto(t, '#9c6442', 7, 4, 1, 13);
+  ponto(t, '#43241a', 11, 3, 1, 16);
+  tronco.refresh();
+
+  // Bolas de folhagem sobrepostas: contorno, sombra, corpo, luz e folhas soltas.
+  const copa = cena.textures.createCanvas('copa', 46, 40);
+  const c = copa.context;
+  const bolas = [[23, 13, 12], [12, 20, 11], [34, 20, 11], [18, 27, 11], [29, 27, 11], [23, 21, 13]];
+  const disco = (cor, x, y, raio) => {
+    for (let dy = -raio; dy <= raio; dy++) {
+      const meia = Math.floor(Math.sqrt(raio * raio - dy * dy + raio * 0.8));
+      ponto(c, cor, x - meia, y + dy, meia * 2 + 1, 1);
+    }
+  };
+  for (const [x, y, r] of bolas) disco(CORES_ARVORE.contorno, x, y, r);
+  for (const [x, y, r] of bolas) disco(CORES_ARVORE.escuro, x, y, r - 1);
+  for (const [x, y, r] of bolas) disco(CORES_ARVORE.medio, x - 1, y - 2, r - 3);
+  for (const [x, y, r] of bolas) disco(CORES_ARVORE.claro, x - 2, y - 4, r - 6);
+  const sorteio = criarSorteio(5);
+  for (let i = 0; i < 95; i++) {
+    const [x, y, r] = bolas[Math.floor(sorteio() * bolas.length)];
+    const angulo = sorteio() * Math.PI * 2;
+    const raio = sorteio() * (r - 3);
+    const alto = Math.sin(angulo) < 0;
+    ponto(c, alto ? CORES_ARVORE.brilho : CORES_ARVORE.escuro, Math.round(x + Math.cos(angulo) * raio), Math.round(y + Math.sin(angulo) * raio), 2, 1);
+  }
+  copa.refresh();
+}
+
+// Um muro por combinação de vizinhos: 1 = há muro à esquerda, 2 = à direita, 4 = atrás.
+export const ALTURA_MURO = 44;
+function pintarMuros(cena) {
+  for (let vizinhos = 0; vizinhos < 8; vizinhos++) {
+    const textura = cena.textures.createCanvas(`muro-${vizinhos}`, TILE, ALTURA_MURO);
+    const ctx = textura.context;
+    const ponto = (cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
+    const sorteio = criarSorteio(23 + vizinhos);
+    const face = ALTURA_MURO - TILE;
+    ponto('#a59d8f', 0, 0, TILE, TILE);
+    for (let i = 0; i < 9; i++) ponto(i % 2 ? '#b8b0a1' : '#938b7e', sorteio() * 13 | 0, sorteio() * 15 | 0, 3, 1);
+    ponto('#6f685e', 0, TILE, TILE, face);
+    for (let fiada = 0; fiada * 7 < face; fiada++) {
+      const y = TILE + 1 + fiada * 7;
+      for (let x = fiada % 2 ? -5 : 0; x < TILE; x += 10) {
+        const inicio = Math.max(0, x);
+        const fim = Math.min(TILE, x + 9);
+        const altura = Math.min(6, ALTURA_MURO - y);
+        ponto(['#857d71', '#7d756a', '#8d8578'][Math.floor(sorteio() * 3)], inicio, y, fim - inicio, altura);
+        ponto('#9a9285', inicio, y, fim - inicio, 1);
+      }
+    }
+    ponto('#cfc7b7', 0, TILE - 1, TILE, 1);
+    ponto('rgba(26, 20, 35, 0.35)', 0, ALTURA_MURO - 5, TILE, 5);
+    for (let i = 0; i < 7; i++) ponto(i % 2 ? '#5f7d3c' : '#4c6832', sorteio() * 14 | 0, ALTURA_MURO - 1 - (sorteio() * 9 | 0), 2, 2);
+    if (!(vizinhos & 1)) ponto('#39332f', 0, 0, 1, ALTURA_MURO);
+    if (!(vizinhos & 2)) ponto('#39332f', TILE - 1, 0, 1, ALTURA_MURO);
+    if (!(vizinhos & 4)) ponto('#39332f', 0, 0, TILE, 1);
+    ponto('#39332f', 0, ALTURA_MURO - 1, TILE, 1);
+    textura.refresh();
+  }
+}
+
 // Pinta o chão inteiro em uma única imagem, com bordas onde o terreno muda.
+// Em volta do mapa há uma margem de mata fechada, para a tela nunca mostrar um vazio.
+export const MARGEM = 4 * TILE;
 export function pintarChao(cena, chave, mapa) {
-  const textura = cena.textures.createCanvas(chave, mapa.largura * TILE, mapa.altura * TILE);
+  const larguraTotal = mapa.largura * TILE + MARGEM * 2;
+  const alturaTotal = mapa.altura * TILE + MARGEM * 2;
+  const textura = cena.textures.createCanvas(chave, larguraTotal, alturaTotal);
   const ctx = textura.context;
+  ctx.fillStyle = '#28492a';
+  ctx.fillRect(0, 0, larguraTotal, alturaTotal);
+  ctx.save();
+  ctx.translate(MARGEM, MARGEM);
   const sorteio = criarSorteio(11);
   const ponto = (cor, x, y, w = 1, h = 1) => {
     ctx.fillStyle = cor;
@@ -147,12 +247,6 @@ export function pintarChao(cena, chave, mapa) {
       salpicar('#9c7345', 5, 2, 1);
       salpicar('#cda36d', 4, 2, 1);
       franja('#6ea04a', 3);
-    } else if (letra === '~') {
-      ponto('#3b78a8', x, y, TILE, TILE);
-      salpicar('#5b9bc6', 2, 5, 1);
-      salpicar('#316892', 2, 4, 1);
-      if (vizinho(0, -1) !== '~') ponto('#2a587d', x, y, TILE, 4);
-      franja('#d9c48c', 3);
     } else if (letra === '_') {
       ponto('#8b8478', x, y, TILE, TILE);
       ponto('#746d63', x, y + 7, TILE, 1);
@@ -160,22 +254,9 @@ export function pintarChao(cena, chave, mapa) {
       ponto('#746d63', x + 5, y, 1, 7);
       ponto('#746d63', x + 12, y + 8, 1, 7);
       salpicar('#9b9487', 4, 2, 1);
-      if (vizinho(0, -1) === '#') ponto('#5d574f', x, y, TILE, 3);
+      if (vizinho(0, -1) === '#') ponto('#5d574f', x, y, TILE, 5); // sombra do muro
     } else if (letra === '#') {
-      const temFrente = vizinho(0, 1) !== '#';
-      ponto('#a59d8f', x, y, TILE, TILE);
-      salpicar('#b8b0a1', 6, 2, 1);
-      if (vizinho(0, -1) !== '#') ponto('#c9c1b1', x, y, TILE, 1);
-      if (vizinho(-1, 0) !== '#') ponto('#4a4540', x, y, 1, TILE);
-      if (vizinho(1, 0) !== '#') ponto('#4a4540', x + 15, y, 1, TILE);
-      if (temFrente) {
-        ponto('#6f685e', x, y + 6, TILE, 10);
-        for (const [bx, by] of [[1, 7], [9, 7], [5, 12], [13, 12], [-3, 12]]) {
-          const inicio = Math.max(0, bx);
-          ponto('#857d71', x + inicio, y + by, Math.min(TILE, bx + 7) - inicio, 3);
-        }
-        ponto('#4a4540', x, y + 15, TILE, 1);
-      }
+      ponto('#4a453f', x, y, TILE, TILE);
     } else {
       ponto('#6ea04a', x, y, TILE, TILE);
       salpicar('#64953f', 5, 2, 1);
@@ -191,7 +272,27 @@ export function pintarChao(cena, chave, mapa) {
       }
     }
   }));
+  ctx.restore();
+  plantarMargem(cena, ctx, mapa);
   textura.refresh();
+}
+
+// Árvores paradas da margem. Embaixo, começam duas fileiras depois do mapa,
+// porque a copa sobe e não pode cobrir a área onde se anda.
+function plantarMargem(cena, ctx, mapa) {
+  const tronco = cena.textures.get('tronco').getSourceImage();
+  const copa = cena.textures.get('copa').getSourceImage();
+  const fileiras = MARGEM / TILE;
+  for (let y = -fileiras; y < mapa.altura + fileiras + 2; y++) {
+    for (let x = -fileiras; x < mapa.largura + fileiras; x++) {
+      const dosLados = x < 0 || x >= mapa.largura;
+      if (!dosLados && y >= 0 && y < mapa.altura + 2) continue;
+      const centro = MARGEM + (x + 0.5) * TILE + (y % 2 ? 4 : -4);
+      const base = MARGEM + (y + 1) * TILE;
+      ctx.drawImage(tronco, Math.round(centro - 9), base - 24);
+      ctx.drawImage(copa, Math.round(centro - 23), base - 54);
+    }
+  }
 }
 
 // Sorteio com semente fixa: o cenário sai igual toda vez.

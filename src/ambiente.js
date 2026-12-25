@@ -1,0 +1,203 @@
+// Vida do cenário: água em movimento, peixe, vento nas árvores e no capim, folhas voando.
+import { TILE } from './regras/mapa.js';
+
+const QUADROS_AGUA = 8;
+const CORES_FUNDO = [[78, 146, 184], [58, 120, 168], [45, 100, 149]]; // do raso ao fundo
+const CORES_SOMBRA = CORES_FUNDO.map((cor) => cor.map((c) => c - 9));
+const AREIA = 3; // largura da margem, em pixels
+const VOLTA = Math.PI * 2;
+
+// Força do vento em um ponto, de 0 a 1. As rajadas atravessam o mapa da esquerda para a direita.
+export function vento(x, y, agora) {
+  const rajada = Math.sin(x * 0.012 + y * 0.004 - agora * 0.0011);
+  const tremor = Math.sin(x * 0.09 - agora * 0.0052);
+  return Math.max(0, 0.45 + 0.4 * rajada + 0.15 * tremor);
+}
+
+// Distância, em pixels, até a margem. Zero é terra. Os cantos do lago são arredondados.
+function medirLago(mapa) {
+  const celulas = [];
+  mapa.celulas.forEach((linha, y) => linha.forEach((letra, x) => {
+    if (letra === '~') celulas.push({ x, y });
+  }));
+  if (!celulas.length) return null;
+  const esquerda = Math.min(...celulas.map((c) => c.x));
+  const topo = Math.min(...celulas.map((c) => c.y));
+  const largura = (Math.max(...celulas.map((c) => c.x)) - esquerda + 1) * TILE;
+  const altura = (Math.max(...celulas.map((c) => c.y)) - topo + 1) * TILE;
+  const agua = (x, y) => mapa.celulas[y]?.[x] === '~';
+  const distancia = new Uint8Array(largura * altura);
+
+  for (let py = 0; py < altura; py++) {
+    for (let px = 0; px < largura; px++) {
+      const x = esquerda + Math.floor(px / TILE);
+      const y = topo + Math.floor(py / TILE);
+      if (!agua(x, y)) continue;
+      const dx = (px % TILE) + 0.5 - TILE / 2;
+      const dy = (py % TILE) + 0.5 - TILE / 2;
+      const canto = !agua(x + Math.sign(dx), y) && !agua(x, y + Math.sign(dy));
+      if (canto && Math.hypot(dx, dy) > TILE / 2) continue;
+      distancia[py * largura + px] = 255;
+    }
+  }
+  // Duas varreduras bastam para espalhar a distância a partir da margem.
+  const valor = (x, y) => (x < 0 || y < 0 || x >= largura || y >= altura ? 0 : distancia[y * largura + x]);
+  const varrer = (x, y, vizinhos) => {
+    const i = y * largura + x;
+    for (const [dx, dy] of vizinhos) distancia[i] = Math.min(distancia[i], valor(x + dx, y + dy) + 1);
+  };
+  for (let y = 0; y < altura; y++) for (let x = 0; x < largura; x++) varrer(x, y, [[-1, 0], [0, -1]]);
+  for (let y = altura - 1; y >= 0; y--) for (let x = largura - 1; x >= 0; x--) varrer(x, y, [[1, 0], [0, 1]]);
+  return { esquerda: esquerda * TILE, topo: topo * TILE, largura, altura, distancia };
+}
+
+// Cor de um pixel do lago em um quadro. As fases dão voltas inteiras, então a animação emenda.
+function corDaAgua(x, y, distancia, fase) {
+  if (distancia <= AREIA) return [214, 192, 134];
+  const espuma = AREIA + 1.6 + 1.3 * Math.sin(x * 0.23 + y * 0.31 + fase);
+  if (distancia <= espuma) return [205, 228, 232];
+  const onda = Math.sin(x * 0.13 + Math.sin(y * 0.4) * 2 + fase)
+    + Math.sin(y * 0.9 - x * 0.05 + fase * 2) * 0.7;
+  if (onda > 1.45) return [139, 191, 217];
+  // Ondula o limite entre raso e fundo, que sem isso repetiria o contorno quadrado do mapa.
+  const funda = distancia + 3 * Math.sin(x * 0.17 + y * 0.09) + 2 * Math.sin(y * 0.21 - x * 0.07);
+  const fundo = funda < 10 ? 0 : funda < 22 ? 1 : 2;
+  return (onda < -1.1 ? CORES_SOMBRA : CORES_FUNDO)[fundo];
+}
+
+export function criarTexturasDaAgua(cena, mapa) {
+  const lago = medirLago(mapa);
+  if (!lago) return;
+  const { largura, altura, distancia } = lago;
+  const quadros = [];
+  for (let quadro = 0; quadro < QUADROS_AGUA; quadro++) {
+    const textura = cena.textures.createCanvas(`agua-${quadro}`, largura, altura);
+    const imagem = textura.context.createImageData(largura, altura);
+    for (let i = 0; i < distancia.length; i++) {
+      if (!distancia[i]) continue;
+      const cor = corDaAgua(i % largura, Math.floor(i / largura), distancia[i], (quadro / QUADROS_AGUA) * VOLTA);
+      imagem.data[i * 4] = cor[0];
+      imagem.data[i * 4 + 1] = cor[1];
+      imagem.data[i * 4 + 2] = cor[2];
+      imagem.data[i * 4 + 3] = 255;
+    }
+    textura.context.putImageData(imagem, 0, 0);
+    textura.refresh();
+    quadros.push({ key: `agua-${quadro}` });
+  }
+  cena.anims.create({ key: 'agua', frames: quadros, frameRate: 6, repeat: -1 });
+}
+
+export function criarAmbiente(cena, mapa, arvores) {
+  const lago = medirLago(mapa);
+  if (lago) cena.add.sprite(lago.esquerda, lago.topo, 'agua-0').setOrigin(0).setDepth(-0.9).play('agua');
+  const peixe = lago && criarPeixe(cena, lago);
+  const capins = plantarCapim(cena, mapa);
+  const folhas = cena.add.particles(0, 0, 'folha', {
+    speedX: { min: 38, max: 70 },
+    speedY: { min: 4, max: 20 },
+    rotate: { start: 0, end: 540 },
+    alpha: { start: 0.95, end: 0 },
+    tint: [0x8fbf4d, 0xc9b04a, 0x5f8f3a],
+    lifespan: 4200,
+    emitting: false,
+  }).setDepth(9000);
+  let proximaFolha = 0;
+
+  return {
+    peixe: peixe?.sprite,
+    atualizar(agora, delta) {
+      const vista = cena.cameras.main.worldView;
+      const perto = ({ x, y }) => x > vista.x - 30 && x < vista.right + 30 && y > vista.y - 10 && y < vista.bottom + 60;
+      for (const arvore of arvores) {
+        if (perto(arvore)) arvore.copa.x = arvore.x + vento(arvore.x, arvore.y, agora) * 3 - 1;
+      }
+      for (const capim of capins) {
+        if (perto(capim)) capim.setFrame(Math.min(2, Math.floor(vento(capim.x, capim.y, agora) * 3)));
+      }
+      if (agora >= proximaFolha) {
+        proximaFolha = agora + 420;
+        folhas.emitParticleAt(vista.x + Math.random() * vista.width * 0.8, vista.y + Math.random() * vista.height);
+      }
+      peixe?.nadar(agora, delta);
+    },
+  };
+}
+
+function plantarCapim(cena, mapa) {
+  const capins = [];
+  mapa.celulas.forEach((linha, y) => linha.forEach((letra, x) => {
+    // Espalhado de forma fixa, sem sorteio: o cenário fica igual a cada partida.
+    const numero = (x * 73 + y * 151) % 97;
+    if (letra !== '.' || numero > 20) return;
+    const px = x * TILE + 3 + (numero % 10);
+    const py = y * TILE + 8 + (numero % 7);
+    capins.push(cena.add.sprite(px, py, 'capim', 0).setOrigin(0.5, 1).setDepth(py));
+  }));
+  return capins;
+}
+
+function criarPeixe(cena, lago) {
+  const { largura, altura, distancia, esquerda, topo } = lago;
+  const FUNDURA = 12; // o peixe não chega perto da margem
+  const fundo = (x, y) => distancia[Math.round(y) * largura + Math.round(x)] >= FUNDURA;
+  const caminhoFundo = (a, b) => {
+    for (let i = 0; i <= 20; i++) {
+      if (!fundo(a.x + ((b.x - a.x) * i) / 20, a.y + ((b.y - a.y) * i) / 20)) return false;
+    }
+    return true;
+  };
+  const sortearDestino = (de) => {
+    for (let i = 0; i < 40; i++) {
+      const ponto = { x: Math.random() * (largura - 1), y: Math.random() * (altura - 1) };
+      const longe = !de || Math.hypot(ponto.x - de.x, ponto.y - de.y) > 24;
+      if (longe && fundo(ponto.x, ponto.y) && (!de || caminhoFundo(de, ponto))) return ponto;
+    }
+    return de;
+  };
+
+  const posicao = sortearDestino(null);
+  if (!posicao) return null; // lago raso demais
+  let destino = sortearDestino(posicao);
+  let proximoSalto = 3500;
+  let inicioSalto = -Infinity;
+  const SALTO = 700;
+  const sprite = cena.add.sprite(0, 0, 'peixe', 0).setDepth(-0.8);
+  const respingo = cena.add.particles(0, 0, 'pixel', {
+    speed: { min: 12, max: 36 }, angle: { min: 200, max: 340 }, gravityY: 90,
+    lifespan: 420, tint: 0xcde4e8, emitting: false,
+  }).setDepth(-0.7);
+
+  return {
+    sprite,
+    nadar(agora, delta) {
+      const dx = destino.x - posicao.x;
+      const dy = destino.y - posicao.y;
+      const falta = Math.hypot(dx, dy);
+      if (falta < 2) {
+        destino = sortearDestino(posicao);
+      } else {
+        const passo = Math.min(falta, delta * 0.016);
+        posicao.x += (dx / falta) * passo;
+        posicao.y += (dy / falta) * passo;
+        sprite.setFlipX(dx < 0);
+      }
+      const x = esquerda + posicao.x;
+      const y = topo + posicao.y;
+      if (agora >= proximoSalto) {
+        proximoSalto = agora + 5000 + Math.random() * 4000;
+        inicioSalto = agora;
+        respingo.explode(7, x, y);
+      }
+      const salto = (agora - inicioSalto) / SALTO;
+      const noAr = salto < 1;
+      if (!noAr && sprite.alpha === 1) respingo.explode(7, x, y); // caiu de volta
+      const altura = noAr ? Math.sin(salto * Math.PI) * 13 : 0;
+      const inclinacao = noAr ? (salto - 0.5) * 1.6 : 0;
+      sprite.setPosition(x, y - altura)
+        .setRotation(sprite.flipX ? -inclinacao : inclinacao)
+        .setAlpha(noAr ? 1 : 0.8) // debaixo d'água fica mais apagado
+        .setFrame(Math.floor(agora / 160) % 2);
+    },
+  };
+}
