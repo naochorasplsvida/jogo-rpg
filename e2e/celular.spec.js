@@ -1,0 +1,66 @@
+import { test, expect } from '@playwright/test';
+import { abrir, lerEstado, maisPerto, rumo } from './ajuda.js';
+
+test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
+  const erros = await abrir(page);
+  await page.screenshot({ path: `test-results/${info.project.name}-inicio.png` });
+  await page.getByRole('button', { name: 'Começar' }).tap();
+  await expect(page.locator('#painel')).toBeHidden();
+
+  // Controles inteiros dentro da tela e sem cobrir o herói, que fica no centro.
+  const { width, height } = page.viewportSize();
+  for (const seletor of ['#atacar', '#alavanca', '#placar']) {
+    const c = await page.locator(seletor).boundingBox();
+    expect(c.x >= 0 && c.y >= 0 && c.x + c.width <= width && c.y + c.height <= height, seletor).toBe(true);
+    const cobre = c.x < width / 2 && c.x + c.width > width / 2 && c.y < height / 2 && c.y + c.height > height / 2;
+    expect(cobre, seletor).toBe(false);
+  }
+
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...dedos) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: dedos.map(({ x, y, id }) => ({ x: Math.round(x), y: Math.round(y), id })),
+  });
+  const base = { x: width * 0.22, y: height * 0.7, id: 1 };
+  const caixa = await page.locator('#atacar').boundingBox();
+  const ataque = { x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2, id: 2 };
+
+  await tocar('touchStart', base);
+  let atacando = false;
+  for (;;) {
+    const estado = await lerEstado(page);
+    if (estado.goblins.length < 7 || estado.fase === 'fim') break;
+    const { alvo, distancia } = maisPerto(estado);
+    const { x, y } = rumo(estado.heroi, alvo);
+    const tamanho = Math.hypot(x, y) || 1;
+    const dedo = { ...base, x: base.x + (x / tamanho) * 45, y: base.y + (y / tamanho) * 45 };
+    if (distancia < 32 && !atacando) {
+      await tocar('touchStart', dedo, ataque);
+      atacando = true;
+      await page.screenshot({ path: `test-results/${info.project.name}-combate.png` });
+    } else {
+      await tocar('touchMove', ...(atacando ? [dedo, ataque] : [dedo]));
+    }
+    await page.waitForTimeout(30);
+  }
+  await tocar('touchEnd');
+
+  await expect(page.locator('#goblins')).toHaveText('Goblins: 6');
+  await page.waitForTimeout(150); // tempo para o quadro seguinte ao soltar
+  const parado = await lerEstado(page);
+  await page.waitForTimeout(300);
+  const depois = await lerEstado(page); // soltar o dedo para o herói
+  expect([depois.heroi.x, depois.heroi.y]).toEqual([parado.heroi.x, parado.heroi.y]);
+  expect(erros).toEqual([]);
+});
+
+test('girar a tela mantém o jogo e os controles visíveis', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Começar' }).tap();
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: height, height: width });
+  await expect.poll(() => page.locator('canvas').boundingBox())
+    .toEqual({ x: 0, y: 0, width: height, height: width });
+  await expect(page.locator('#atacar')).toBeInViewport({ ratio: 1 });
+  expect((await lerEstado(page)).fase).toBe('jogando');
+  expect(erros).toEqual([]);
+});

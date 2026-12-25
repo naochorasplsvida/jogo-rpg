@@ -1,0 +1,56 @@
+// Barra de vida, contador e painéis em HTML, por cima do jogo.
+const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
+
+const PAINEIS = {
+  inicio: { titulo: 'Jogo RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Começar' },
+  derrota: { titulo: 'Você caiu', texto: 'Recue quando aparecer o "!" sobre o goblin: é o aviso do golpe.', botao: 'Tentar de novo' },
+  vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados.', botao: 'Jogar de novo' },
+};
+
+export function criarInterface(aoConfirmar) {
+  const el = (id) => document.getElementById(id);
+  const painel = el('painel');
+  const botao = el('botao-painel');
+  let espera = 0;
+
+  // Tecla segurada não vira clique repetido.
+  botao.addEventListener('keydown', (evento) => { if (evento.repeat) evento.preventDefault(); });
+  botao.addEventListener('click', () => {
+    painel.hidden = true;
+    botao.blur();
+    aoConfirmar();
+  });
+
+  // Mostra os controles de toque em telas de toque ou assim que alguém encostar o dedo.
+  const usarToque = () => document.body.classList.add('toque');
+  if (window.matchMedia('(pointer: coarse)').matches) usarToque();
+  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') usarToque(); });
+
+  return {
+    mostrarVida(vida, maxima) {
+      const barra = el('vida');
+      barra.setAttribute('aria-valuenow', vida);
+      barra.setAttribute('aria-valuemax', maxima);
+      barra.classList.toggle('baixa', vida <= maxima * 0.3);
+      el('vida-cheia').style.width = `${(vida / maxima) * 100}%`;
+      el('vida-texto').textContent = `${vida} / ${maxima}`;
+    },
+    mostrarGoblins(restantes) {
+      el('goblins').textContent = `Goblins: ${restantes}`;
+    },
+    mostrarPainel(tipo) {
+      const { titulo, texto, botao: rotulo } = PAINEIS[tipo];
+      el('titulo-painel').textContent = titulo;
+      el('texto-painel').textContent = texto;
+      botao.textContent = rotulo;
+      painel.dataset.tipo = tipo;
+      painel.hidden = false;
+      botao.disabled = tipo !== 'inicio';
+      clearTimeout(espera);
+      espera = setTimeout(() => {
+        botao.disabled = false;
+        botao.focus();
+      }, tipo === 'inicio' ? 0 : ESPERA_BOTAO);
+    },
+  };
+}
