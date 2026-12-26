@@ -781,7 +781,8 @@ export default class CenaJogo extends Phaser.Scene {
       this.avisos.fillStyle(0x1a1423).fillRect(Math.round(x) - 7, Math.round(y) + 7, 14, 3);
       this.avisos.fillStyle(0xf0c14b).fillRect(Math.round(x) - 6, Math.round(y) + 8, 12 * (1 - espera), 1);
     }
-    for (const { x, y, lutador } of this.goblins) {
+    for (const goblin of this.goblins) {
+      const { x, y, lutador } = goblin;
       const esquerda = Math.round(x) - 7;
       const topo = Math.round(y) - 11;
       if (lutador.vida < lutador.vidaMaxima) {
@@ -790,12 +791,26 @@ export default class CenaJogo extends Phaser.Scene {
         this.avisos.fillRect(esquerda + 1, topo + 1, (12 * lutador.vida) / lutador.vidaMaxima, 1);
       }
       if (this.parteDoAviso(lutador) !== null && this.fase === 'jogando') {
-        this.avisos.fillStyle(0x1a1423).fillRect(esquerda + 5, topo - 9, 4, 9);
         // Laranja no contra-golpe: não é o aviso de que dá para desviar.
-        this.avisos.fillStyle(lutador.contra ? 0xff7a2f : 0xffd84d).fillRect(esquerda + 6, topo - 8, 2, 4);
-        this.avisos.fillRect(esquerda + 6, topo - 3, 2, 2);
+        const contra = lutador.contra !== null;
+        const lado = contra ? this.ladoDoAviso(goblin) : 0;
+        const ax = esquerda + 5 + lado * 11;
+        const ay = lado ? topo + 1 : topo - 9;
+        this.avisos.fillStyle(0x1a1423).fillRect(ax, ay, 4, 9);
+        this.avisos.fillStyle(contra ? 0xff7a2f : 0xffd84d).fillRect(ax + 1, ay + 1, 2, 4);
+        this.avisos.fillRect(ax + 1, ay + 6, 2, 2);
       }
     }
+  }
+
+  // Com o goblin logo abaixo do herói, o "!" sobre a cabeça taparia o herói: vai para um dos lados dela,
+  // longe dele e do escudo. Devolve 0 quando cabe em cima.
+  ladoDoAviso({ x, y, escudo }) {
+    const dx = this.heroi.x - x;
+    const dy = y - this.heroi.y;
+    if (Math.abs(dx) >= 10 || dy <= 0 || dy >= 29) return 0;
+    if (Math.abs(dx) > 3) return dx > 0 ? -1 : 1;
+    return escudo?.x > x ? -1 : 1;
   }
 
   // A arma fica na mão. Só sai dela no ataque: recua no aviso, corta para a frente e volta.
@@ -841,6 +856,8 @@ export default class CenaJogo extends Phaser.Scene {
       avanco = Math.sin((1 - (goblin.golpeAte - this.agora) / GOBLIN.golpe) * Math.PI) * 4; // mais que isso, o escudo se solta do braço
     } else if (goblin.golpeDeEscudo && aviso !== null) {
       avanco = -2 * aviso;
+    } else if (lutador.estado === 'guarda' && (lutador.contra?.avisou || this.agora < goblin.golpeAte)) {
+      // Contra-golpe com a mão ou a arma: o escudo sai da frente para o golpe aparecer.
     } else if (this.defendendo(goblin)) {
       mao = ESCUDO_EM_GUARDA[lado];
       const desdeGolpe = this.agora - (goblin.defesaAte - ESCUDO.erguido);
