@@ -4,7 +4,7 @@ import { ALTURA_MURO, ARVORE, TILE, lerMapa } from '../src/regras/mapa.js';
 import { RAIO_TRONCO, contornarTroncos, criarDesvio, semInvadir } from '../src/regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
-import { PASSADA, PASSADA_HEROI, avancarPassos, criarPassos } from '../src/regras/passos.js';
+import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { NASCIMENTO, escolherNascimento } from '../src/regras/nascimento.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
@@ -231,6 +231,7 @@ test('passos: a mesma distância dá a mesma pose, em qualquer taxa de imagens',
 test('passos: as pernas do herói não trocam de pose mais rápido que as do goblin', () => {
   const trocas = (velocidade, passada) => (velocidade / passada) * 8;
   assert.ok(trocas(HEROI.velocidade, PASSADA_HEROI) <= trocas(GOBLIN.velocidade, PASSADA));
+  assert.ok(trocas(HEROI.velocidade, PASSADA_HEROI_LADO) < 12); // de lado, ainda mais calmas
 });
 
 test('passos: quem empurra uma parede para de mexer as pernas', () => {
