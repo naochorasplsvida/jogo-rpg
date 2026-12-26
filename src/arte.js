@@ -2,7 +2,7 @@
 // Cada letra dos desenhos é um pixel; "." é transparente.
 import { ALTURA_MURO, TILE } from './regras/mapa.js';
 
-const CORES = {
+export const CORES = {
   T: '#66717f', n: '#43241a', q: '#375c1f',
   k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
   f: '#eab98f', m: '#6b3a2a', M: '#a8693f', g: '#7cb342', G: '#4b7d2b', w: '#ffffff',
@@ -185,6 +185,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarAviso(desenhos, 'muito-longe', MUITO_LONGE);
   pintarAviso(desenhos, 'level-up', LEVEL_UP, FOGO);
   pintarAviso(desenhos, 'mais-um', MAIS_UM, FOGO);
+  pintarAviso(desenhos, 'critico', CRITICO, FOGO);
   pintarDirecional(novaTela(desenhos, 'direcional', LADO_DIRECIONAL, LADO_DIRECIONAL), novaTela(desenhos, 'direcional-pino', LADO_PINO, LADO_PINO), tamanhoDirecional);
   juntarDesenhos(cena, desenhos);
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
@@ -276,6 +277,14 @@ const MAIS_UM = [ // com uma seta verde ao lado
   '..w....ww.......aaa.',
   '..w....ww.......aaa.',
   '......wwww..........',
+];
+const CRITICO = [
+  '.....w...................w',
+  '..........w..............w',
+  '.ww.w.w.w.www.w..ww..ww..w',
+  'w...ww..w..w..w.w...w..w.w',
+  'w...w...w..w..w.w...w..w..',
+  '.ww.w...w...w.w..ww..ww..w',
 ];
 const FOGO = ['#ffe45c', '#ffd23f', '#ffb52e', '#ff9226', '#f56a24', '#e04526', '#c22a2a']; // uma cor por linha
 function pintarAviso(desenhos, nome, linhas, cores = []) {

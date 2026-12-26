@@ -3,6 +3,8 @@ export const HEROI = {
   vida: 100,
   velocidade: 82,
   dano: 20,
+  critico: 0.05, // chance sem nenhum ponto em Sorte
+  danoCritico: 2, // quantas vezes o dano normal
   alcance: 28,
   mira: 64, // no toque, o herói se vira para o goblin mais perto até esta distância
   abertura: Math.PI * 0.8, // largura do golpe, em radianos

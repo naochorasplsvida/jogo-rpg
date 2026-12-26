@@ -7,6 +7,7 @@ import { criarDiagnostico } from './diagnostico.js';
 import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
+import { criarMenu } from './menu.js';
 
 const configuracoes = criarConfiguracoes();
 const entrada = criarEntrada({
@@ -16,6 +17,15 @@ const entrada = criarEntrada({
 });
 
 let pausado = false;
+// Devolve false se não há partida em andamento para parar.
+function pausar() {
+  const cena = jogo.scene.getScene('jogo');
+  if (pausado || cena.fase !== 'jogando') return false;
+  pausado = true;
+  entrada.desligar(); // solta a alavanca e as teclas que estavam seguras
+  cena.scene.pause();
+  return true;
+}
 const interfaceDoJogo = criarInterface({
   configuracoes,
   aoConfirmar(tipo, recomecar) {
@@ -30,13 +40,18 @@ const interfaceDoJogo = criarInterface({
     }
   },
   aoPausar() {
-    const cena = jogo.scene.getScene('jogo');
-    if (pausado || cena.fase !== 'jogando') return;
-    pausado = true;
-    entrada.desligar(); // solta a alavanca e as teclas que estavam seguras
-    cena.scene.pause();
-    interfaceDoJogo.mostrarPainel('pausa');
+    if (pausar()) interfaceDoJogo.mostrarPainel('pausa');
   },
+});
+const menu = criarMenu({
+  aoAbrir: pausar,
+  aoFechar() {
+    const cena = jogo.scene.getScene('jogo');
+    pausado = false;
+    cena.scene.resume();
+    cena.comecar();
+  },
+  aoMudar: (mudanca) => jogo.scene.getScene('jogo').atualizarAtributos(mudanca),
 });
 // O cenário atrás do menu já mostra como o jogo vai ficar. A partida em andamento continua a mesma.
 configuracoes.aoMudar((nome) => {
@@ -60,6 +75,7 @@ const jogo = new Phaser.Game({
     preBoot: ({ registry }) => {
       registry.set('entrada', entrada);
       registry.set('interface', interfaceDoJogo);
+      registry.set('menu', menu);
       registry.set('configuracoes', configuracoes.valores);
     },
     postBoot: ({ scene }) => {

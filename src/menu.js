@@ -1,0 +1,146 @@
+// Menu do personagem: abre por cima da partida, que fica pausada.
+import { pintarNumero } from './hud.js';
+import { ligarGuias } from './guias.js';
+import { criarIcone } from './icones.js';
+import { criarInventario } from './inventario.js';
+import {
+  NOMES_STATUS, STATUS, confirmarRascunho, criarRascunho, podeSomar, pontosLivres, pontosNoRascunho, totalDe, valorDe,
+} from './regras/atributos.js';
+
+const ICONE_DO_STATUS = { forca: 'arma', constituicao: 'coracao', agilidade: 'botas', sorte: 'trevo' };
+const TECLA = 'KeyI';
+
+// `aoAbrir` devolve false se agora não dá para abrir; `aoMudar` avisa que os status da partida mudaram.
+export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
+  const el = (id) => document.getElementById(id);
+  const janela = el('personagem');
+  const abridor = el('abrir-personagem');
+  let dados = null; // o personagem da partida
+  let rascunho = criarRascunho();
+
+  abridor.prepend(criarIcone('heroi'));
+  el('fechar-personagem').append(criarIcone('fechar'));
+  janela.querySelector('.resumo').prepend(criarIcone('heroi'));
+  ligarGuias(janela);
+
+  const criar = (tipo, classe, texto = '') => {
+    const elemento = document.createElement(tipo);
+    elemento.className = classe;
+    elemento.textContent = texto;
+    return elemento;
+  };
+  const linhas = NOMES_STATUS.map((nome) => {
+    const linha = criar('div', 'status');
+    linha.dataset.status = nome;
+    const efeito = criar('span', 'efeito');
+    const menos = criar('button', 'passo menos');
+    const mais = criar('button', 'passo mais');
+    menos.type = mais.type = 'button';
+    menos.setAttribute('aria-label', `Tirar ponto de ${STATUS[nome].nome}`);
+    mais.setAttribute('aria-label', `Pôr ponto em ${STATUS[nome].nome}`);
+    const numero = criar('canvas', 'numero');
+    numero.width = 24;
+    numero.height = 9;
+    menos.addEventListener('click', () => { rascunho[nome]--; mostrar(); });
+    mais.addEventListener('click', () => { rascunho[nome]++; mostrar(); });
+    linha.append(criarIcone(ICONE_DO_STATUS[nome]), criar('b', '', STATUS[nome].nome), efeito, menos, numero, mais);
+    return { nome, linha, efeito, menos, mais, numero };
+  });
+  el('lista-status').append(...linhas.map(({ linha }) => linha));
+
+  const inventario = criarInventario({
+    janela,
+    icones: ICONE_DO_STATUS,
+    criar,
+    aoMudar() {
+      aoMudar();
+      mostrarStatus();
+    },
+  });
+
+  function mostrarStatus() {
+    pintarNumero(el('nivel-personagem'), dados.nivel);
+    pintarNumero(el('pontos-livres'), pontosLivres(dados) - pontosNoRascunho(rascunho));
+    for (const { nome, efeito, menos, mais, numero } of linhas) {
+      const { efeito: rotulo, unidade, maximo } = STATUS[nome];
+      const antes = totalDe(dados, nome);
+      const depois = totalDe(dados, nome, rascunho);
+      efeito.textContent = `${rotulo} ${valorDe(nome, antes)}${unidade}`;
+      if (depois > antes) efeito.append(' → ', criar('i', '', `${valorDe(nome, depois)}${unidade}`));
+      else if (antes >= maximo) efeito.append(' (máximo)');
+      pintarNumero(numero, depois);
+      menos.disabled = !rascunho[nome];
+      mais.disabled = !podeSomar(dados, rascunho, nome);
+    }
+    el('confirmar-status').disabled = !pontosNoRascunho(rascunho);
+  }
+
+  function mostrar() {
+    mostrarStatus();
+    inventario.mostrar();
+    marcarPontos();
+  }
+
+  // Quadradinho verde no botão enquanto houver pontos para usar.
+  function marcarPontos() {
+    const livres = pontosLivres(dados);
+    abridor.classList.toggle('com-pontos', livres > 0);
+    abridor.setAttribute('aria-label', livres ? `Personagem, ${livres} pontos para usar` : 'Personagem');
+  }
+
+  el('confirmar-status').addEventListener('click', () => {
+    if (!confirmarRascunho(dados, rascunho)) return;
+    aoMudar({ comVida: true });
+    mostrar();
+    el('fechar-personagem').focus(); // o botão que tinha o foco acabou de desligar
+  });
+
+  // O botão que abre reage ao encostar, e o clique desse mesmo toque chega depois, já em cima da janela.
+  // Só vale o clique que também começou nela.
+  let encostou = false;
+  janela.addEventListener('pointerdown', () => { encostou = true; }, true);
+  janela.addEventListener('click', (evento) => { if (evento.detail && !encostou) evento.stopPropagation(); }, true);
+
+  const abrir = () => {
+    if (!janela.hidden || !aoAbrir()) return;
+    mostrar();
+    encostou = false;
+    janela.hidden = false;
+    janela.querySelector('[aria-selected="true"]').focus();
+  };
+  const fechar = () => {
+    if (janela.hidden) return;
+    janela.hidden = true;
+    inventario.fechar();
+    document.activeElement?.blur();
+    aoFechar();
+  };
+  // Reage já ao encostar: com o outro dedo na alavanca, o navegador não gera clique.
+  abridor.addEventListener('pointerdown', (evento) => {
+    evento.preventDefault();
+    evento.stopPropagation(); // no PC, clicar aqui não é um ataque
+    abrir();
+  });
+  abridor.addEventListener('click', abrir);
+  el('fechar-personagem').addEventListener('click', fechar);
+  // Antes dos outros ouvintes: o Esc que fecha o menu não pode também pausar o jogo.
+  window.addEventListener('keydown', (evento) => {
+    if (evento.repeat || evento.ctrlKey || evento.metaKey || evento.altKey) return;
+    if (evento.code === TECLA) janela.hidden ? abrir() : fechar();
+    else if (evento.key === 'Escape' && !janela.hidden) {
+      evento.stopImmediatePropagation();
+      fechar();
+    }
+  }, true);
+
+  return {
+    marcarPontos,
+    // Partida nova, personagem novo.
+    recomecar(personagem) {
+      dados = personagem;
+      rascunho = criarRascunho();
+      inventario.recomecar(personagem);
+      marcarPontos();
+    },
+  };
+}

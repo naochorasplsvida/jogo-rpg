@@ -7,6 +7,10 @@ import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { NASCIMENTO, escolherNascimento } from '../src/regras/nascimento.js';
+import {
+  STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, podeSomar, pontosLivres, sortearGolpe,
+} from '../src/regras/atributos.js';
+import { ITENS, TAMANHO_MOCHILA, destinoNatural, moverItem } from '../src/regras/itens.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
   ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, TIPOS, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
@@ -452,4 +456,80 @@ test('goblin caçador vem de qualquer distância', () => {
   const goblin = criarGoblin({ cacador: true });
   pensarGoblin(goblin, { distancia: 600, ve: false }, 0);
   assert.equal(goblin.estado, 'perseguindo');
+});
+
+test('status: sem pontos, o herói é o de sempre; cada ponto confirmado muda os números', () => {
+  const personagem = criarPersonagem();
+  assert.deepEqual(calcularAtributos(personagem), { dano: 20, vidaMaxima: 100, velocidade: 82, critico: 0.05 });
+  assert.equal(pontosLivres(personagem), 0);
+  personagem.nivel = 5;
+  assert.equal(pontosLivres(personagem), 12); // 3 por nível
+  const rascunho = criarRascunho();
+  Object.assign(rascunho, { forca: 7, constituicao: 2, agilidade: 1, sorte: 2 });
+  assert.equal(calcularAtributos(personagem).dano, 20); // antes de confirmar, nada muda
+  assert.equal(podeSomar(personagem, rascunho, 'forca'), false); // os pontos acabaram
+  assert.equal(confirmarRascunho(personagem, rascunho), true);
+  assert.equal(confirmarRascunho(personagem, rascunho), false); // não aplica duas vezes
+  assert.equal(pontosLivres(personagem), 0);
+  const { dano, vidaMaxima, velocidade, critico } = calcularAtributos(personagem);
+  assert.deepEqual([dano, vidaMaxima, Math.round(velocidade * 100), critico], [27, 110, 8282, 0.09]);
+});
+
+test('status: Agilidade e Sorte têm limite, e não dá para gastar mais pontos do que se tem', () => {
+  const personagem = criarPersonagem({ nivel: 40, xp: 0, status: { agilidade: 30, sorte: 21 } });
+  const rascunho = criarRascunho();
+  assert.equal(podeSomar(personagem, rascunho, 'agilidade'), false);
+  assert.equal(podeSomar(personagem, rascunho, 'sorte'), true);
+  rascunho.sorte = 1;
+  assert.equal(podeSomar(personagem, rascunho, 'sorte'), false);
+  assert.equal(STATUS.forca.maximo, undefined);
+  rascunho.forca = 1000;
+  assert.equal(confirmarRascunho(personagem, rascunho), false);
+  assert.equal(personagem.status.forca, 0);
+  // Dados estragados não dão pontos de graça.
+  assert.deepEqual(criarPersonagem({ nivel: 2, xp: 0, status: { forca: 4 } }).status, criarRascunho());
+  assert.equal(criarPersonagem({ nivel: 3, xp: 0, status: { forca: -5, sorte: 'x', agilidade: 2 } }).status.agilidade, 2);
+});
+
+test('golpe crítico: dobra o dano, conforme a chance', () => {
+  assert.deepEqual(sortearGolpe({ dano: 23, critico: 0.11 }, 0.1), { dano: 46, critico: true });
+  assert.deepEqual(sortearGolpe({ dano: 23, critico: 0.11 }, 0.11), { dano: 23, critico: false });
+});
+
+test('itens: equipar e desequipar mudam os status, e cada item só entra no espaço do seu tipo', () => {
+  const p = criarPersonagem();
+  assert.deepEqual(p.mochila.slice(0, 5), ['espada', 'escudoDeMadeira', 'capacete', 'anel', null]);
+  assert.equal(p.mochila.length, TAMANHO_MOCHILA);
+  assert.equal(moverItem(p, 0, 'cabeca'), 'tipo');
+  assert.equal(p.mochila[0], 'espada'); // não saiu do lugar
+  assert.equal(moverItem(p, 0, 'arma'), null);
+  assert.equal(moverItem(p, 0, 'arma'), 'nada'); // o lugar ficou vazio
+  moverItem(p, 1, 'escudo');
+  moverItem(p, 2, 'cabeca');
+  assert.equal(destinoNatural(p, 3), 'anel1');
+  moverItem(p, 3, 'anel1');
+  const { dano, vidaMaxima, critico } = calcularAtributos(p);
+  assert.deepEqual([dano, vidaMaxima, critico], [23, 125, 0.11]);
+  assert.equal(moverItem(p, 'anel1', 'anel2'), null);
+  assert.equal(moverItem(p, 'arma', 7), null);
+  assert.equal(calcularAtributos(p).dano, 20);
+  assert.equal(moverItem(p, 7, 12), null); // de um lado para o outro da mochila
+  assert.equal(p.mochila[12], 'espada');
+});
+
+test('itens: dois no mesmo espaço trocam de lugar, e com a mochila cheia não dá para desequipar', () => {
+  const p = criarPersonagem({ nivel: 1, xp: 0, mochila: Array(TAMANHO_MOCHILA).fill('anel'), equipados: { arma: 'espada', anel1: 'anel' } });
+  assert.equal(moverItem(p, 'arma', 4), 'cheio');
+  assert.equal(p.equipados.arma, 'espada');
+  p.mochila[4] = 'espada';
+  assert.equal(moverItem(p, 4, 'arma'), null); // trocar não precisa de espaço
+  p.mochila[0] = null;
+  assert.equal(moverItem(p, 'arma', 1), 'ocupado');
+  assert.equal(moverItem(p, 'arma', 0), null);
+  assert.deepEqual([p.mochila[0], p.equipados.arma], ['espada', null]);
+  assert.equal([...p.mochila, ...Object.values(p.equipados)].filter(Boolean).length, 21); // nada sumiu nem duplicou
+  // Guardado estragado: item desconhecido ou no espaço errado não entra.
+  const outro = criarPersonagem({ nivel: 1, xp: 0, mochila: ['constructor', 'anel'], equipados: { arma: 'anel' } });
+  assert.deepEqual([outro.mochila[0], outro.mochila[1], outro.equipados.arma], [null, 'anel', null]);
+  for (const { tipo } of Object.values(ITENS)) assert.equal(typeof tipo, 'string');
 });

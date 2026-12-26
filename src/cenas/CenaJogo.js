@@ -5,7 +5,8 @@ import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../regras/passos.js';
-import { XP, criarProgresso, ganharXp, xpParaSubir } from '../regras/progresso.js';
+import { calcularAtributos, criarPersonagem, sortearGolpe } from '../regras/atributos.js';
+import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
@@ -53,8 +54,11 @@ export default class CenaJogo extends Phaser.Scene {
     this.venceu = false; // depois da vitória, novos goblins aparecem e ela não se repete
     this.proximoGoblin = 0;
     this.atordoamento = SEM_ATORDOAR; // o herói não anda nem ataca
-    this.progresso = criarProgresso();
-    this.nivelNaHud = this.progresso.nivel; // sobe só depois dos avisos
+    this.personagem = criarPersonagem(); // vale para a partida: uma nova começa do nível 1
+    this.atributos = calcularAtributos(this.personagem);
+    this.menu = this.registry.get('menu');
+    this.menu.recomecar(this.personagem);
+    this.nivelNaHud = this.personagem.nivel; // sobe só depois dos avisos
     this.subidaDesde = null; // quando começaram os avisos de Level UP
     this.miraAte = 0;
     this.diagonal = { x: 0, y: 0, ate: 0 }; // última direção diagonal em que andou
@@ -74,7 +78,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.criarCenario();
 
     this.heroi = this.criarPersonagem('heroi', this.mapa.heroi);
-    this.heroi.lutador = criarLutador(HEROI.vida);
+    this.heroi.lutador = criarLutador(this.atributos.vidaMaxima);
     this.espada = this.add.image(0, 0, ARTE, 'espada').setOrigin(0, 0.5).setVisible(false);
 
     this.goblins = this.mapa.goblins.map((posicao, i) => this.criarGoblin(posicao, PRIMEIROS[i % PRIMEIROS.length]));
@@ -97,7 +101,7 @@ export default class CenaJogo extends Phaser.Scene {
 
     this.configurarCamera();
     if (!this.scene.isActive('direcional')) this.scene.launch('direcional'); // continua ao recomeçar
-    this.interface.mostrarVida(HEROI.vida, HEROI.vida);
+    this.interface.mostrarVida(this.atributos.vidaMaxima, this.atributos.vidaMaxima);
     this.interface.mostrarGoblins(this.goblins.length);
     this.mostrarXp();
   }
@@ -115,6 +119,18 @@ export default class CenaJogo extends Phaser.Scene {
     this.pintarArte();
     this.ambiente.aplicarOpcoes();
     for (const { sombra } of [this.heroi, ...this.goblins]) sombra.setVisible(!this.opcoes.graficosSimples);
+  }
+
+  // Chamada pelo menu do personagem. Pontos em Constituição também enchem a vida que acrescentam
+  // (`comVida`); itens só mudam a máxima, senão pôr e tirar um deles viraria cura grátis.
+  atualizarAtributos({ comVida = false } = {}) {
+    this.atributos = calcularAtributos(this.personagem);
+    const { lutador } = this.heroi;
+    const { vidaMaxima } = this.atributos;
+    if (comVida) lutador.vida += Math.max(0, vidaMaxima - lutador.vidaMaxima);
+    lutador.vidaMaxima = vidaMaxima;
+    lutador.vida = Math.min(lutador.vida, vidaMaxima);
+    this.interface.mostrarVida(lutador.vida, vidaMaxima);
   }
 
   comecar() {
@@ -274,7 +290,7 @@ export default class CenaJogo extends Phaser.Scene {
 
   moverHeroi() {
     const { x, y } = this.agora < this.atordoamento.ate ? { x: 0, y: 0 } : this.entrada.direcao();
-    this.mover(this.heroi, x * HEROI.velocidade, y * HEROI.velocidade);
+    this.mover(this.heroi, x * this.atributos.velocidade, y * this.atributos.velocidade);
     const andando = Boolean(x || y);
     // Durante o golpe, o herói continua virado para onde mirou, mesmo andando.
     if (andando && this.agora >= this.miraAte && !this.soltandoDiagonal(x, y)) this.direcao = { x, y };
@@ -311,8 +327,10 @@ export default class CenaJogo extends Phaser.Scene {
       perceberGolpe(lutador, this.agora);
       if (!golpeAcerta(origem, angulo, alvo, HEROI)) continue;
       const reacao = reagir(lutador, this.agora);
-      if (reacao === 'defende') this.aparar(goblin, origem, alvo);
-      else if (sofrerDano(lutador, HEROI.dano, this.agora)) this.ferirGoblin(goblin, origem, alvo, reacao === 'continua');
+      const { dano, critico } = sortearGolpe(this.atributos);
+      if (critico) this.mostrarCritico(goblin);
+      if (reacao === 'defende') this.aparar(goblin, dano, origem, alvo);
+      else if (sofrerDano(lutador, dano, this.agora)) this.ferirGoblin(goblin, origem, alvo, reacao === 'continua');
     }
   }
 
@@ -346,8 +364,8 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   // O goblin se vira para o golpe e leva o escudo até a espada; o clarão sai quando os dois se encontram.
-  aparar(goblin, origem, alvo) {
-    aparar(goblin.lutador, HEROI.dano, this.agora);
+  aparar(goblin, dano, origem, alvo) {
+    aparar(goblin.lutador, dano, this.agora);
     goblin.mira = Math.atan2(origem.y - alvo.y, origem.x - alvo.x);
     goblin.defesaAte = this.agora + ESCUDO.erguido;
     this.animar(goblin, false, { x: Math.cos(goblin.mira), y: Math.sin(goblin.mira) });
@@ -362,6 +380,15 @@ export default class CenaJogo extends Phaser.Scene {
     const { x, y } = goblin.escudo;
     this.mostrarImpacto(x + Math.cos(goblin.mira) * 3, y + Math.sin(goblin.mira) * 3);
     this.soltarLascas(goblin.escudo, 6);
+  }
+
+  mostrarCritico({ x, y }) {
+    const aviso = this.add.image(Math.round(x), Math.round(y) - 14, ARTE, 'critico').setOrigin(0.5, 1).setDepth(10000.5);
+    const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
+    this.tweens.add({
+      targets: aviso, y: aviso.y - (calmo ? 0 : 8), alpha: { from: 1, to: 0 }, ease: 'Cubic.easeIn', duration: 700,
+      onComplete: () => aviso.destroy(),
+    });
   }
 
   mostrarImpacto(x, y) {
@@ -454,18 +481,19 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   ganharXp() {
-    if (ganharXp(this.progresso, XP.porGoblin)) {
+    if (ganharXp(this.personagem, XP.porGoblin)) {
       const { lutador } = this.heroi;
       lutador.vida = Math.min(lutador.vidaMaxima, lutador.vida + lutador.vidaMaxima * XP.cura);
       this.interface.mostrarVida(lutador.vida, lutador.vidaMaxima);
       this.subidaDesde ??= this.agora;
+      this.menu.marcarPontos();
     }
     this.mostrarXp();
   }
 
   // Enquanto os avisos não terminam, a barra fica cheia e o número ainda é o de antes.
   mostrarXp() {
-    const { nivel, xp } = this.progresso;
+    const { nivel, xp } = this.personagem;
     this.interface.mostrarXp(this.nivelNaHud, this.nivelNaHud < nivel ? 1 : xp / xpParaSubir(nivel));
   }
 
@@ -473,7 +501,7 @@ export default class CenaJogo extends Phaser.Scene {
   atualizarSubida() {
     if (this.subidaDesde === null || this.agora < this.subidaDesde + SUBIDA.levelUp + SUBIDA.maisUm) return;
     this.nivelNaHud++;
-    this.subidaDesde = this.nivelNaHud < this.progresso.nivel ? this.agora : null;
+    this.subidaDesde = this.nivelNaHud < this.personagem.nivel ? this.agora : null;
     this.mostrarXp();
     // Se o último goblin deu o nível, a tela de vitória espera os avisos.
     if (this.goblins.length === 0 && this.subidaDesde === null && !this.venceu) this.terminar('vitoria');
@@ -618,7 +646,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (resultado === 'derrota') {
       this.heroi.setAngle(90);
       this.subidaDesde = null; // sem avisos na derrota: a HUD já mostra o nível certo
-      this.nivelNaHud = this.progresso.nivel;
+      this.nivelNaHud = this.personagem.nivel;
       this.mostrarXp();
     }
     this.interface.mostrarPainel(resultado);
