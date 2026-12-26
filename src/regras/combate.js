@@ -12,9 +12,9 @@ export const HEROI = {
 };
 
 export const GOBLIN = {
-  vida: 60,
+  vida: 80,
   velocidade: 46,
-  dano: 15,
+  dano: { punho: 15, adaga: 20, faca: 20 }, // conforme a arma
   visao: 112,
   desiste: 190, // distância em que para de perseguir
   distanciaAtaque: 18,
