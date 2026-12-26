@@ -42,15 +42,10 @@ export const ESCUDO = {
   chanceDeAtacar: 0.5, // sem arma, quantos ataques são com o escudo; os outros são socos
   gasto: 10, // durabilidade perdida em cada golpe de escudo que acerta
   chanceDeAtordoar: 0.2,
-  atordoa: 500, // quanto tempo o herói fica sem andar nem atacar
-  atordoaDeNovo: 1200, // quando o novo atordoamento vem logo depois do anterior
-  logoDepois: 2000, // contado do fim do anterior
-  protecao: 3000, // depois do atordoamento longo, sem poder ser atordoado
-  protecaoCurta: 1000, // a mesma coisa, depois do atordoamento de sempre
+  atordoa: 800, // quanto tempo o herói fica sem andar nem atacar
+  protecao: 1000, // depois do atordoamento, sem poder ser atordoado de novo
   virada: 500, // só defende quem já estava virado para o herói há este tempo
   costas: (100 * Math.PI) / 180, // a partir deste desvio, o golpe vem pelas costas
-  // Quem passa por dentro do goblin (mais perto que isto) não chega às costas dele: só quem dá a volta.
-  travessia: { distancia: 12, dura: 600 },
 };
 
 // Contra-golpe: a resposta do goblin em guarda a quem ataca sem parar.
@@ -133,7 +128,6 @@ export function criarGoblin({ escudo = false, cacador = false } = {}) {
     golpesVistos: 0,
     ultimoVisto: -Infinity,
     olhares: [{ angulo: Math.PI / 2, ate: Infinity }], // para onde olha e para onde olhou há pouco
-    atravessadoAte: 0, // até quando o herói que passou por dentro dele não conta como pelas costas
     contra: null, // o contra-golpe que está por vir
     contraEm: 0, // quando pode contra-golpear de novo
   };
@@ -162,17 +156,10 @@ export function olhar(goblin, angulo, agora) {
 
 // Falso se o golpe vem pelas costas, ou viria se o goblin não tivesse se virado em cima da hora.
 export function estaDeFrente(goblin, angulo, agora) {
-  return agora < goblin.atravessadoAte || goblin.olhares.every((olhado) => (
+  return goblin.olhares.every((olhado) => (
     agora - olhado.ate >= ESCUDO.virada
     || Math.cos(olhado.angulo - angulo) >= Math.cos(ESCUDO.costas)
   ));
-}
-
-// O herói está por cima do goblin. Se veio pela frente, atravessá-lo não vale como pegá-lo pelas costas.
-export function notarTravessia(goblin, { distancia, angulo }, agora) {
-  if (distancia < ESCUDO.travessia.distancia && estaDeFrente(goblin, angulo, agora)) {
-    goblin.atravessadoAte = agora + ESCUDO.travessia.dura;
-  }
 }
 
 // O que ele faz com um golpe que o alcança: 'defende', 'continua' (leva o dano, mas o ataque dele sai)
@@ -252,11 +239,7 @@ export function baterComEscudo(goblin, sorteio = Math.random()) {
 export const SEM_ATORDOAR = { ate: -Infinity, livreAte: -Infinity };
 export function atordoarHeroi(anterior, agora) {
   if (agora < anterior.ate || agora < anterior.livreAte) return anterior;
-  if (agora - anterior.ate > ESCUDO.logoDepois) {
-    const ate = agora + ESCUDO.atordoa;
-    return { ate, livreAte: ate + ESCUDO.protecaoCurta };
-  }
-  const ate = agora + ESCUDO.atordoaDeNovo;
+  const ate = agora + ESCUDO.atordoa;
   return { ate, livreAte: ate + ESCUDO.protecao };
 }
 

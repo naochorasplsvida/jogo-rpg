@@ -8,12 +8,12 @@ import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos 
 import { calcularAtributos, criarPersonagem, manterProporcao, sortearGolpe } from '../regras/atributos.js';
 import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
-import { contornarTroncos, criarDesvio, semInvadir } from '../regras/movimento.js';
+import { contornarTroncos, criarDesvio, pararNosGoblins, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
 import { NASCIMENTO, escolherNascimento } from '../regras/nascimento.js';
 import {
   CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo,
-  contraGolpearComEscudo, criarGoblin, criarLutador, escolherAlvo, estaDeFrente, golpeAcerta, notarTravessia, olhar, pensarGoblin,
+  contraGolpearComEscudo, criarGoblin, criarLutador, escolherAlvo, estaDeFrente, golpeAcerta, olhar, pensarGoblin,
   perceberGolpe, planejarContraGolpe, reagir, seguirContraGolpe, sofrerDano, sortearTipo,
 } from '../regras/combate.js';
 
@@ -267,7 +267,8 @@ export default class CenaJogo extends Phaser.Scene {
   mover(personagem, x, y) {
     const { center } = personagem.body;
     const dt = Math.max(this.passo, 17) / 1000;
-    const v = contornarTroncos(center, { x, y }, this.mapa.troncos, dt, personagem.desvio);
+    let v = contornarTroncos(center, { x, y }, this.mapa.troncos, dt, personagem.desvio);
+    if (personagem === this.heroi) v = pararNosGoblins(center, v, this.goblins.map(({ body }) => body.center), dt);
     personagem.setVelocity(v.x, v.y);
   }
 
@@ -578,7 +579,6 @@ export default class CenaJogo extends Phaser.Scene {
         ve: caminhoLivre(this.mapa, origem, alvo),
       };
       if (goblin.lutador.estado !== 'parado') goblin.mira = Math.atan2(alvo.y - origem.y, alvo.x - origem.x);
-      notarTravessia(goblin.lutador, { distancia: visao.distancia, angulo: goblin.mira }, this.agora);
       const antes = goblin.lutador.estado;
       const golpeou = pensarGoblin(goblin.lutador, visao, this.agora);
       if (goblin.lutador.estado === 'preparando' && antes !== 'preparando') {

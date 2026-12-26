@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALTURA_MURO, ARVORE, TILE, lerMapa } from '../src/regras/mapa.js';
-import { RAIO_TRONCO, contornarTroncos, criarDesvio, semInvadir } from '../src/regras/movimento.js';
+import { ENCOSTADO, RAIO_TRONCO, contornarTroncos, criarDesvio, pararNosGoblins, semInvadir } from '../src/regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
@@ -15,7 +15,7 @@ import { ITENS, TAMANHO_MOCHILA, destinoNatural, moverItem } from '../src/regras
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
   CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, TIPOS, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
-  contraGolpearComEscudo, escolherAlvo, estaDeFrente, golpeAcerta, notarTravessia, olhar, pensarGoblin, perceberGolpe, planejarContraGolpe,
+  contraGolpearComEscudo, escolherAlvo, estaDeFrente, golpeAcerta, olhar, pensarGoblin, perceberGolpe, planejarContraGolpe,
   reagir, seguirContraGolpe, sofrerDano, sortearTipo,
 } from '../src/regras/combate.js';
 
@@ -390,17 +390,41 @@ test('escudo: ataques sem parar deixam o goblin em guarda até pararem ou o escu
   assert.equal(sem.estado, 'perseguindo');
 });
 
-test('atordoamento: 0,5 s e 1 s de proteção, ou 1,2 s logo depois de outro e 3 s de proteção', () => {
+test('atordoamento: 0,8 s e depois 1 s de proteção, sempre igual', () => {
   const primeiro = atordoarHeroi(SEM_ATORDOAR, 1000);
-  assert.equal(primeiro.ate, 1500);
-  assert.equal(atordoarHeroi(primeiro, 1400), primeiro); // já está atordoado
-  assert.equal(atordoarHeroi(primeiro, 2499), primeiro); // 1 s protegido
-  assert.equal(atordoarHeroi(primeiro, 2500).ate, 3700);
-  assert.equal(atordoarHeroi(primeiro, 3501).ate, 4001); // o anterior já faz tempo
-  const segundo = atordoarHeroi(primeiro, 3500);
-  assert.equal(segundo.ate, 4700);
-  assert.equal(atordoarHeroi(segundo, 7699), segundo);
-  assert.equal(atordoarHeroi(segundo, 7700).ate, 8200);
+  assert.equal(primeiro.ate, 1800);
+  assert.equal(atordoarHeroi(primeiro, 1700), primeiro); // já está atordoado
+  assert.equal(atordoarHeroi(primeiro, 2799), primeiro); // protegido
+  const segundo = atordoarHeroi(primeiro, 2800);
+  assert.equal(segundo.ate, 3600); // logo depois de outro, dura o mesmo
+  assert.equal(atordoarHeroi(segundo, 4599), segundo);
+});
+
+test('movimento: o herói para no goblin, desliza de lado e sempre consegue se afastar', () => {
+  const dt = 1 / 60;
+  const andar = (centro, velocidade, goblins, quadros = 120) => {
+    const p = { ...centro };
+    let menor = Infinity;
+    for (let i = 0; i < quadros; i++) {
+      const v = pararNosGoblins(p, velocidade, goblins, dt);
+      p.x += v.x * dt;
+      p.y += v.y * dt;
+      menor = Math.min(menor, ...goblins.map((g) => Math.hypot(p.x - g.x, p.y - g.y)));
+    }
+    return { ...p, menor };
+  };
+  const goblin = { x: 50, y: 0 };
+  for (const y of [0, 3, -6]) { // de frente, mesmo fora do centro
+    const { x, menor } = andar({ x: 0, y }, { x: 82, y: 0 }, [goblin]);
+    assert.ok(x < 50 && menor > ENCOSTADO - 0.1, `parou em ${x}`);
+  }
+  const deLado = andar({ x: 0, y: 9 }, { x: 82, y: 0 }, [goblin]);
+  assert.ok(deLado.x > 100 && deLado.menor > ENCOSTADO - 0.1);
+  assert.ok(andar({ x: 48, y: 0 }, { x: -82, y: 0 }, [goblin], 60).x < -20); // empurrado para dentro dele, sai
+  const muralha = [-9, 0, 9].map((y) => ({ x: 50, y }));
+  assert.ok(andar({ x: 0, y: 4 }, { x: 58, y: 58 }, [...muralha, { x: 40, y: 60 }]).menor > ENCOSTADO - 0.1);
+  assert.ok(andar({ x: 0, y: 0 }, { x: 82, y: 0 }, [goblin], 1).x > 1.3); // longe, nada muda
+  for (const lento of [0.05, 0.1]) assert.ok(pararNosGoblins({ x: 35, y: 0 }, { x: 200, y: 0 }, [goblin], lento).x * lento <= 5.01); // poucas imagens por segundo
 });
 
 const emGuarda = () => {
@@ -485,27 +509,6 @@ test('golpe pelas costas não é defendido, nem se o goblin virar em cima da hor
   goblin.estado = 'perseguindo';
   assert.equal(reagir(goblin, 1200, 0, false), 'erra');
   assert.equal(reagir(goblin, 1200, 0, true), 'defende');
-});
-
-test('atravessar o goblin não leva às costas dele, mas dar a volta leva', () => {
-  const { distancia, dura } = ESCUDO.travessia;
-  const encarando = () => {
-    const goblin = emGuarda();
-    olhar(goblin, 0, 0);
-    return goblin;
-  };
-  const atravessado = encarando();
-  notarTravessia(atravessado, { distancia: distancia - 1, angulo: 0 }, 1000); // vinha pela frente
-  olhar(atravessado, Math.PI, 1100); // saiu do outro lado, e o goblin se virou
-  assert.equal(estaDeFrente(atravessado, Math.PI, 1100), true);
-  assert.equal(estaDeFrente(atravessado, Math.PI, 1000 + dura), true);
-  const rodeado = encarando();
-  notarTravessia(rodeado, { distancia: 18, angulo: 0 }, 1000);
-  olhar(rodeado, Math.PI, 1100);
-  assert.equal(estaDeFrente(rodeado, Math.PI, 1200), false);
-  const porTras = encarando(); // encostar vindo por trás continua valendo
-  notarTravessia(porTras, { distancia: 5, angulo: Math.PI }, 1000);
-  assert.equal(estaDeFrente(porTras, Math.PI, 1000), false);
 });
 
 test('ataque de escudo: só sem arma, gasta o escudo e às vezes atordoa', () => {

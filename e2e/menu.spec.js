@@ -544,7 +544,7 @@ test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói
   });
   expect(atordoado).toEqual({ escudo: 120, vida: 85, estrelas: true });
   const andou = () => page.evaluate(() => window.x - window.jogo.scene.getScene('jogo').heroi.x);
-  await avancar(page, 400);
+  await avancar(page, 700);
   expect(await andou()).toBeLessThan(1);
   await avancar(page, 300);
   expect(await andou()).toBeGreaterThan(5);
@@ -655,6 +655,28 @@ test('quem segura Atacar contra um goblin em guarda leva o contra-golpe; quem pa
   }
   expect(avisos).toBe(0);
   expect(erros).toEqual([]);
+});
+
+test('o herói não atravessa o goblin, mas dá a volta nele', async ({ page }) => {
+  await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await pararRelogio(page);
+  const andar = (dy) => page.evaluate((desvio) => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const [goblin] = cena.goblins;
+    cena.heroi.body.reset(18.5 * 16, 14.5 * 16);
+    goblin.body.reset(18.5 * 16 + 30, 14.5 * 16 + desvio);
+    goblin.setVelocity(0, 0);
+    cena.entrada.direcao = () => ({ x: 1, y: 0 });
+    let menor = Infinity;
+    for (let i = 0; i < 90; i++) {
+      window.jogo.step(window.tempo += 10, 10);
+      menor = Math.min(menor, Math.hypot(goblin.x - cena.heroi.x, goblin.y - cena.heroi.y));
+    }
+    return { passou: cena.heroi.x > goblin.x, encostou: menor < 11, atravessou: menor < 9.5 };
+  }, dy);
+  expect(await andar(0)).toEqual({ passou: false, encostou: true, atravessou: false });
+  expect(await andar(9)).toEqual({ passou: true, encostou: true, atravessou: false });
 });
 
 test('golpe pelas costas fere o goblin em guarda', async ({ page }) => {
