@@ -77,7 +77,13 @@ const SINAIS = {
     costas: { 9: '..kk........kk..', 10: '..kssk....kssk..', 11: '..kSSk....kSSk..' },
     lado: { 9: '....kk..........', 10: '....kssss.......', 11: '....kSSSS.......' },
   },
+  firme: {
+    frente: { 0: '..kk........kk..', 1: '..kok......kok..', 2: '..kook....kook..', 3: '...kk......kk...' },
+    costas: { 0: '..kk........kk..', 1: '..kok......kok..', 2: '..kook....kook..', 3: '...kk......kk...' },
+    lado: { 0: '...kk.....kk....', 1: '...kok...kok....', 2: '...kook.kook....', 3: '....kk....kk....' },
+  },
 };
+const CHIFRE = '#fff3d6';
 const PELE_RESISTENTE = { g: '#5d7d6a', G: '#3c5548', q: '#2b3d34' };
 
 // Os nomes seguem a ordem das mutações em regras/mutacoes.js. Afiada com Ágil usa uma faixa só, na mistura das cores.
@@ -88,6 +94,10 @@ const GOBLINS_MUTANTES = [
   { nome: 'resistente', resistente: true },
   { nome: 'afiada-resistente', faixa: '#d8323f', resistente: true },
   { nome: 'resistente-agil', faixa: '#3fd0e0', resistente: true },
+  { nome: 'firme', firme: true },
+  { nome: 'afiada-firme', faixa: '#d8323f', firme: true },
+  { nome: 'resistente-firme', resistente: true, firme: true },
+  { nome: 'agil-firme', faixa: '#3fd0e0', firme: true },
 ];
 
 // Poses das pernas. T e n são a perna de trás, mais escura. A primeira pose é a de parado.
@@ -188,9 +198,9 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   for (const [nome, corpos, trocaPernas, cores] of [
     ['heroi', HEROI, {}, CORES],
     ['goblin', GOBLIN, pernasDoGoblin, CORES],
-    ...GOBLINS_MUTANTES.map(({ nome, faixa, resistente }) => [
-      `goblin-${nome}`, comSinais(...(faixa ? ['faixa'] : []), ...(resistente ? ['resistente'] : [])),
-      pernasDoGoblin, { ...CORES, ...(resistente && PELE_RESISTENTE), v: faixa },
+    ...GOBLINS_MUTANTES.map(({ nome, faixa, resistente, firme }) => [
+      `goblin-${nome}`, comSinais(...(faixa ? ['faixa'] : []), ...(resistente ? ['resistente'] : []), ...(firme ? ['firme'] : [])),
+      pernasDoGoblin, { ...CORES, ...(resistente && PELE_RESISTENTE), v: faixa, o: CHIFRE },
     ]),
   ]) {
     for (const [lado, corpo] of Object.entries(corpos)) {

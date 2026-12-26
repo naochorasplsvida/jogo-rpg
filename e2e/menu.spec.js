@@ -544,6 +544,7 @@ test('os primeiros goblins e os novos nascem com as mutações escolhidas', asyn
   await expect(page.locator('#aviso-nascimento')).toContainText('mutação acima de 70%');
   await page.getByRole('slider', { name: 'Escudo reforçado' }).fill('0');
   await page.getByRole('slider', { name: 'Ágil' }).fill('0');
+  await page.getByRole('slider', { name: 'Firme' }).fill('0');
   await page.getByRole('slider', { name: 'Afiada' }).fill('0');
   await expect(page.getByRole('slider', { name: 'Resistente' })).toHaveAttribute('aria-valuetext', '100%');
   await page.getByRole('slider', { name: 'Afiada' }).fill('50');
@@ -581,7 +582,8 @@ test('Ágil anda mais rápido, e o escudo reforçado aguenta mais e só racha na
     const { jogo } = window;
     const cena = jogo.scene.getScene('jogo');
     const { textures } = jogo;
-    const nomes = ['afiada', 'agil', 'afiada-agil', 'resistente', 'afiada-resistente', 'resistente-agil'];
+    const nomes = ['afiada', 'agil', 'afiada-agil', 'resistente', 'afiada-resistente', 'resistente-agil',
+      'firme', 'afiada-firme', 'resistente-firme', 'agil-firme'];
     const faltam = nomes.flatMap((nome) => ['frente', 'costas', 'lado'].map((lado) => `goblin-${nome}-${lado}-0`))
       .filter((nome) => !textures.get('arte').has(nome));
     const goblin = cena.goblins.find((g) => g.escudo);
