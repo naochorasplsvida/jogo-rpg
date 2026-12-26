@@ -1,3 +1,5 @@
+import { AJUSTES } from './regras/nascimento.js';
+
 // Escolhas da tela de configurações, guardadas no navegador entre uma visita e outra.
 const CHAVE = 'jogo-rpg:configuracoes';
 export const PADRAO = {
@@ -8,11 +10,15 @@ export const PADRAO = {
   esconderDirecional: false, // só vale com o diagnóstico ligado
   tamanhoDirecional: 100, // em %, assim como o do botão Atacar
   tamanhoAtacar: 100,
+  ...Object.fromEntries(Object.entries(AJUSTES).map(([nome, { padrao }]) => [nome, padrao])),
 };
 export const TAMANHO = { menor: 80, maior: 140 };
 
-const serve = (nome, valor) => typeof valor === typeof PADRAO[nome]
-  && (typeof valor !== 'number' || (valor >= TAMANHO.menor && valor <= TAMANHO.maior));
+const serve = (nome, valor) => {
+  if (typeof valor !== typeof PADRAO[nome]) return false;
+  const { menor, maior } = AJUSTES[nome] ?? TAMANHO;
+  return typeof valor !== 'number' || (valor >= menor && valor <= maior);
+};
 
 // Sem permissão para guardar, ou com dados estragados, o jogo abre no padrão.
 export function criarConfiguracoes(abrirGuarda = () => window.localStorage) {

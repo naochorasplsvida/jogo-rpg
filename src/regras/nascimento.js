@@ -3,11 +3,50 @@ import { centroDoTile } from './mapa.js';
 
 export const NASCIMENTO = {
   primeiro: 2000, // ms até o primeiro, depois de continuar
-  intervalo: 6000, // e entre um goblin novo e o seguinte
   maximo: 10, // vivos ao mesmo tempo
   distancia: 160, // 10 quadrados: menos que isso é perto demais do herói
   margem: 24, // distância, em pixels, da borda do que a câmera mostra
 };
+
+// Valores que a guia Desenvolvimento deixa mudar: chances em %, tempo em segundos entre um goblin e outro.
+// Só valem para os goblins que aparecem depois dos primeiros.
+export const AJUSTES = {
+  chanceAdaga: { padrao: 25, menor: 0, maior: 100, passo: 5 },
+  chanceFaca: { padrao: 25, menor: 0, maior: 100, passo: 5 },
+  chanceEscudo: { padrao: 40, menor: 0, maior: 100, passo: 5 },
+  tempoGoblins: { padrao: 6, menor: 2, maior: 20, passo: 1 },
+};
+// Fora disto a partida pode ficar injusta ou parada. São estimativas do balanceamento.
+const SEGURO = { armas: 60, escudo: 50, tempo: { menor: 6, maior: 10 } };
+const MENOS_ESCUDO = 0.6; // quem tem arma recebe escudo menos vezes que quem não tem
+
+export const chanceSemArma = ({ chanceAdaga, chanceFaca }) => Math.max(0, 100 - chanceAdaga - chanceFaca);
+
+export function avisosDosAjustes(valores) {
+  const { chanceEscudo, tempoGoblins } = valores;
+  const avisos = [];
+  if (100 - chanceSemArma(valores) > SEGURO.armas) avisos.push(`armas acima de ${SEGURO.armas}%`);
+  if (chanceEscudo > SEGURO.escudo) avisos.push(`escudo acima de ${SEGURO.escudo}%`);
+  if (tempoGoblins < SEGURO.tempo.menor) avisos.push(`menos de ${SEGURO.tempo.menor} s`);
+  if (tempoGoblins > SEGURO.tempo.maior) avisos.push(`mais de ${SEGURO.tempo.maior} s`);
+  return avisos;
+}
+
+// No total, a parte dos goblins com escudo é `chanceEscudo`; o que muda é como ela se divide.
+export function sortearTipo(valores, sorteioDaArma = Math.random(), sorteioDoEscudo = Math.random()) {
+  const { chanceAdaga, chanceEscudo } = valores;
+  const semArma = chanceSemArma(valores) / 100;
+  const armados = 1 - semArma;
+  const ponto = sorteioDaArma * 100;
+  let arma = 'punho';
+  if (ponto < chanceAdaga) arma = 'adaga';
+  else if (ponto < 100 - semArma * 100) arma = 'faca';
+
+  const escudos = chanceEscudo / 100;
+  const semArmaTem = Math.min(1, escudos / (semArma + armados * MENOS_ESCUDO));
+  const armadoTem = armados ? (escudos - semArma * semArmaTem) / armados : 0;
+  return { arma, escudo: sorteioDoEscudo < (arma === 'punho' ? semArmaTem : armadoTem) };
+}
 
 // Um lugar longe do herói, fora da tela e com caminho até ele, ou null se não houver nenhum agora.
 // `distancias` vem de calcularDistancias; `vista` é o retângulo do mapa que aparece na tela.

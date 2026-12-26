@@ -22,7 +22,8 @@ test('abre no padrão se o navegador bloquear ou os dados estiverem estragados',
   assert.deepEqual(bloqueado.valores, PADRAO);
   bloqueado.mudar('graficosSimples', true); // vale nesta visita, sem quebrar
   assert.equal(bloqueado.valores.graficosSimples, true);
-  for (const ruim of ['{', 'null', '[]', '{"mostrarFps":"sim","outra":true}', '{"tamanhoAtacar":900,"tamanhoDirecional":"120"}']) {
+  for (const ruim of ['{', 'null', '[]', '{"mostrarFps":"sim","outra":true}', '{"tamanhoAtacar":900,"tamanhoDirecional":"120"}',
+    '{"chanceEscudo":101,"tempoGoblins":0,"chanceFaca":null}']) {
     assert.deepEqual(criarConfiguracoes(() => guardaFalsa(ruim)).valores, PADRAO);
   }
 });
