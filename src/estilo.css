@@ -359,8 +359,8 @@ kbd {
 /* Celular deitado: a janela de configurações fica 7% menor, e o painel de medidas vai para o lado do Atacar. */
 @media (orientation: landscape) and (max-height: 600px) {
   #configuracoes .caixa { zoom: .93; }
-  #nascimento .caixa { width: min(680px, 100%); padding: 10px 20px; }
-  .barras { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  #nascimento .caixa { width: min(820px, 100%); padding: 10px 20px; }
+  .barras { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 24px; }
   #aviso-nascimento { min-height: 1.3em; }
   .guias button { min-height: 48px; }
 }

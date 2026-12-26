@@ -6,6 +6,7 @@ import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../regras/passos.js';
 import { calcularAtributos, criarPersonagem, manterProporcao, sortearGolpe } from '../regras/atributos.js';
+import { danoDoGoblin, sortearMutacoes, vidaDoGoblin, xpDoGoblin } from '../regras/mutacoes.js';
 import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, pararNosGoblins, semInvadir } from '../regras/movimento.js';
@@ -140,6 +141,8 @@ export default class CenaJogo extends Phaser.Scene {
 
   comecar() {
     if (this.fase === 'fim') this.proximoGoblin = this.agora + NASCIMENTO.primeiro; // continuou depois da vitória
+    // Os primeiros já estão no mapa antes do Jogar; sortear só agora respeita as chances recém-escolhidas.
+    if (this.fase === 'espera') for (const goblin of this.goblins) this.mutar(goblin, sortearMutacoes(this.opcoes));
     this.fase = 'jogando';
     this.entrada.ligar();
   }
@@ -207,7 +210,17 @@ export default class CenaJogo extends Phaser.Scene {
     goblin.defesaAte = 0; // até quando o escudo fica erguido
     goblin.golpeAte = 0;
     goblin.livre = { x: goblin.body.x, y: goblin.body.y }; // última posição fora de paredes
+    goblin.mutacoes = [];
     return goblin;
+  }
+
+  // Só para quem acabou de nascer: também enche a vida.
+  mutar(goblin, mutacoes) {
+    goblin.mutacoes = mutacoes;
+    goblin.lutador.vida = goblin.lutador.vidaMaxima = vidaDoGoblin(mutacoes);
+    goblin.tipo = ['goblin', ...mutacoes].join('-');
+    goblin.setFrame(`${goblin.tipo}-${goblin.lado}-parado`);
+    if (goblin.nomeArma === 'punho') goblin.arma.setFrame(mutacoes.includes('resistente') ? 'punho-resistente' : 'punho');
   }
 
   // Depois da vitória: um goblin de cada vez, longe do herói e fora da tela.
@@ -224,7 +237,9 @@ export default class CenaJogo extends Phaser.Scene {
       this.proximoGoblin = this.agora + 1000; // nenhum lugar bom agora: tenta de novo logo
       return;
     }
-    this.goblins.push(this.criarGoblin(lugar, sortearTipo(this.opcoes), true));
+    const goblin = this.criarGoblin(lugar, sortearTipo(this.opcoes), true);
+    this.mutar(goblin, sortearMutacoes(this.opcoes));
+    this.goblins.push(goblin);
     this.interface.mostrarGoblins(this.goblins.length);
   }
 
@@ -510,12 +525,12 @@ export default class CenaJogo extends Phaser.Scene {
     this.tweens.add({
       targets: goblin, alpha: 0, angle: 90, duration: 350, onComplete: () => goblin.destroy(),
     });
-    this.ganharXp();
+    this.ganharXp(xpDoGoblin(goblin.mutacoes));
     if (this.goblins.length === 0 && this.subidaDesde === null && !this.venceu) this.terminar('vitoria');
   }
 
-  ganharXp() {
-    if (ganharXp(this.personagem, XP.porGoblin)) {
+  ganharXp(quanto) {
+    if (ganharXp(this.personagem, quanto)) {
       const { lutador } = this.heroi;
       lutador.vida = Math.min(lutador.vidaMaxima, lutador.vida + lutador.vidaMaxima * XP.cura);
       this.interface.mostrarVida(lutador.vida, lutador.vidaMaxima);
@@ -595,7 +610,7 @@ export default class CenaJogo extends Phaser.Scene {
         if (contraGolpeou) goblin.golpeDeEscudo = false;
         goblin.golpeAte = this.agora + GOBLIN.golpe;
         if (visao.ve && visao.distancia <= (contraGolpeou ? CONTRA.alcance : GOBLIN.alcance)) {
-          const acertou = this.ferirHeroi(GOBLIN.dano[goblin.nomeArma]);
+          const acertou = this.ferirHeroi(danoDoGoblin(goblin.nomeArma, goblin.mutacoes));
           if (acertou && goblin.golpeDeEscudo) {
             if (baterComEscudo(goblin.lutador)) this.atordoarHeroi();
             this.conferirEscudo(goblin);
@@ -790,18 +805,19 @@ export default class CenaJogo extends Phaser.Scene {
     }
     for (const goblin of this.goblins) {
       const { x, y, lutador } = goblin;
-      const esquerda = Math.round(x) - 7;
+      const largura = goblin.mutacoes.includes('resistente') ? 20 : 14;
+      const esquerda = Math.round(x) - largura / 2;
       const topo = Math.round(y) - 11;
       if (lutador.vida < lutador.vidaMaxima) {
-        this.avisos.fillStyle(0x1a1423).fillRect(esquerda, topo, 14, 3);
+        this.avisos.fillStyle(0x1a1423).fillRect(esquerda, topo, largura, 3);
         this.avisos.fillStyle(0xd8404f);
-        this.avisos.fillRect(esquerda + 1, topo + 1, (12 * lutador.vida) / lutador.vidaMaxima, 1);
+        this.avisos.fillRect(esquerda + 1, topo + 1, ((largura - 2) * lutador.vida) / lutador.vidaMaxima, 1);
       }
       if (this.parteDoAviso(lutador) !== null && this.fase === 'jogando') {
         // Laranja no contra-golpe: não é o aviso de que dá para desviar.
         const contra = lutador.contra !== null;
         const lado = contra ? this.ladoDoAviso(goblin) : 0;
-        const ax = esquerda + 5 + lado * 11;
+        const ax = Math.round(x) - 2 + lado * (largura / 2 + 4);
         const ay = lado ? topo + 1 : topo - 9;
         this.avisos.fillStyle(0x1a1423).fillRect(ax, ay, 4, 9);
         this.avisos.fillStyle(contra ? 0xff7a2f : 0xffd84d).fillRect(ax + 1, ay + 1, 2, 4);

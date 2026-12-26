@@ -64,6 +64,23 @@ const GOBLIN = {
   ],
 };
 
+// Sinais das mutações, por cima do corpo; "." mantém o que está embaixo. A ponta da faixa só aparece de costas:
+// de lado, parecia parte da orelha.
+const SINAIS = {
+  afiada: {
+    frente: { 3: '.....vvvvvv.....' },
+    costas: { 3: '.....vvvvvv.....', 4: '.......vv.......', 5: '.......vv.......', 6: '......v..v......' },
+    lado: { 3: '.....vvvvvv.....' },
+  },
+  resistente: {
+    frente: { 9: '..kk........kk..', 10: '..kssk....kssk..', 11: '..kSSk....kSSk..' },
+    costas: { 9: '..kk........kk..', 10: '..kssk....kssk..', 11: '..kSSk....kSSk..' },
+    lado: { 9: '....kk..........', 10: '....kssss.......', 11: '....kSSSS.......' },
+  },
+};
+const FAIXA = { v: '#d8323f' };
+const PELE_RESISTENTE = { g: '#5d7d6a', G: '#3c5548', q: '#2b3d34' };
+
 // Poses das pernas. T e n são a perna de trás, mais escura. A primeira pose é a de parado.
 const PERNAS = {
   frente: [
@@ -153,17 +170,22 @@ export const ARTE = 'arte';
 
 export function criarTexturas(cena, simples, tamanhoDirecional) {
   const desenhos = new Map(); // nome do desenho e sua tela, antes de juntar tudo
-  for (const [nome, corpos, trocaPernas] of [
-    ['heroi', HEROI, {}],
-    ['goblin', GOBLIN, { S: 'g', m: 'G', T: 'G', n: 'q' }],
+  const pernasDoGoblin = { S: 'g', m: 'G', T: 'G', n: 'q' };
+  const coresResistente = { ...CORES, ...FAIXA, ...PELE_RESISTENTE };
+  for (const [nome, corpos, trocaPernas, cores] of [
+    ['heroi', HEROI, {}, CORES],
+    ['goblin', GOBLIN, pernasDoGoblin, CORES],
+    ['goblin-afiada', comSinais('afiada'), pernasDoGoblin, { ...CORES, ...FAIXA }],
+    ['goblin-resistente', comSinais('resistente'), pernasDoGoblin, coresResistente],
+    ['goblin-afiada-resistente', comSinais('afiada', 'resistente'), pernasDoGoblin, coresResistente],
   ]) {
     for (const [lado, corpo] of Object.entries(corpos)) {
       const pernas = PERNAS[lado] ?? PERNAS.frente;
       const poses = pernas.map((perna) => [
         ...corpo, ...perna.map((linha) => linha.replace(/[SmTn]/g, (c) => trocaPernas[c] ?? c)),
       ]);
-      pintar(desenhos, `${nome}-${lado}-parado`, poses[0]);
-      PASSADA.forEach((pose, quadro) => pintar(desenhos, `${nome}-${lado}-${quadro}`, poses[pose]));
+      pintar(desenhos, `${nome}-${lado}-parado`, poses[0], cores);
+      PASSADA.forEach((pose, quadro) => pintar(desenhos, `${nome}-${lado}-${quadro}`, poses[pose], cores));
     }
   }
   pintarArvore(desenhos, simples);
@@ -173,6 +195,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintar(desenhos, 'adaga', ADAGA);
   pintar(desenhos, 'faca', FACA);
   pintar(desenhos, 'punho', PUNHO);
+  pintar(desenhos, 'punho-resistente', PUNHO, coresResistente);
   pintarQuadros(desenhos, 'escudo', ESCUDOS, CORES);
   pintarQuadros(desenhos, 'tonto', TONTO.map(contornar), CORES_TONTO);
   pintarQuadros(desenhos, 'impacto', IMPACTO, CORES_TONTO);
@@ -189,6 +212,15 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarDirecional(novaTela(desenhos, 'direcional', LADO_DIRECIONAL, LADO_DIRECIONAL), novaTela(desenhos, 'direcional-pino', LADO_PINO, LADO_PINO), tamanhoDirecional);
   juntarDesenhos(cena, desenhos);
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
+}
+
+function comSinais(...mutacoes) {
+  return Object.fromEntries(Object.entries(GOBLIN).map(([lado, corpo]) => [lado, mutacoes.reduce(
+    (linhas, mutacao) => linhas.map((linha, y) => {
+      const sinal = SINAIS[mutacao][lado][y];
+      return sinal ? [...linha].map((letra, x) => (sinal[x] === '.' ? letra : sinal[x])).join('') : linha;
+    }), corpo,
+  )]));
 }
 
 function novaTela(desenhos, nome, largura, altura) {

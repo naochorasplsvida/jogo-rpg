@@ -155,7 +155,7 @@
             <span><b>Esconder direcional</b><small id="ajuda-direcional">Some só o desenho. O controle continua funcionando.</small></span>
             <input type="checkbox" role="switch" name="esconderDirecional" aria-label="Esconder direcional" aria-describedby="ajuda-direcional">
           </label>
-          <button id="abrir-nascimento" class="abrir-tela" type="button">Mudar as chances e o tempo dos goblins novos <span aria-hidden="true">›</span></button>
+          <button id="abrir-nascimento" class="abrir-tela" type="button">Mudar armas, mutações e tempo dos goblins <span aria-hidden="true">›</span></button>
         </div>
       </div>
       <button id="fechar-configuracoes" class="botao" type="button">Voltar</button>
@@ -174,15 +174,19 @@
   </div>
   <div id="nascimento" role="dialog" aria-labelledby="titulo-nascimento" hidden>
     <div class="caixa">
-      <h1 id="titulo-nascimento">Goblins novos</h1>
-      <p>Valem para os que aparecem depois dos 7 primeiros.</p>
+      <h1 id="titulo-nascimento">Goblins</h1>
+      <p>Arma, escudo e tempo valem depois dos 7 primeiros. Mutação vale para todos, mas só para quem ainda não nasceu.</p>
       <div class="barras">
         <label>Adaga <span class="valor"></span><input type="range" name="chanceAdaga"></label>
         <label>Faca <span class="valor"></span><input type="range" name="chanceFaca"></label>
         <label>Escudo <span class="valor"></span><input type="range" name="chanceEscudo"></label>
         <label>Tempo entre eles <span class="valor"></span><input type="range" name="tempoGoblins"></label>
+        <label>Com mutação <span class="valor"></span><input type="range" name="chanceMutacao"></label>
+        <label>Duas, entre os que têm <span class="valor"></span><input type="range" name="chanceDuas"></label>
+        <label>Afiada <span class="valor"></span><input type="range" name="pesoAfiada"></label>
+        <label>Resistente <span class="valor"></span><input type="range" name="pesoResistente"></label>
       </div>
-      <p class="sem-arma">Sem arma: <b id="sem-arma"></b> (o que sobra de adaga e faca)</p>
+      <p class="sem-arma">Sem arma: <b id="sem-arma"></b> (o que sobra de adaga e faca). Afiada e Resistente dividem o sorteio das mutações.</p>
       <p id="aviso-nascimento" role="status"></p>
       <div class="lado-a-lado">
         <button id="restaurar-nascimento" class="botao secundario" type="button">Voltar ao padrão</button>

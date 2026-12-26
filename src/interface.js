@@ -2,6 +2,7 @@
 import { PADRAO, TAMANHO } from './configuracoes.js';
 import { ligarGuias } from './guias.js';
 import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNumero } from './hud.js';
+import { parteDoPeso } from './regras/mutacoes.js';
 import { AJUSTES, avisosDosAjustes, chanceSemArma } from './regras/nascimento.js';
 import { feridasDoCoracao } from './regras/progresso.js';
 
@@ -123,7 +124,8 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   const aplicarNascimento = () => {
     const { valores } = configuracoes;
     for (const barra of ajustesDeGoblins) {
-      const texto = `${valores[barra.name]}${barra.name === 'tempoGoblins' ? ' s' : '%'}`;
+      const valor = barra.name.startsWith('peso') ? parteDoPeso(valores, barra.name) : valores[barra.name];
+      const texto = `${valor}${barra.name === 'tempoGoblins' ? ' s' : '%'}`;
       barra.value = valores[barra.name];
       barra.setAttribute('aria-valuetext', texto);
       barra.previousElementSibling.textContent = texto;
