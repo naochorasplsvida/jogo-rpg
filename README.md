@@ -6,7 +6,7 @@ RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primei
 
 ## Como jogar
 
-Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo; durante o **!**, ele não defende. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
+Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo. Durante o **!**, o goblin pode defender, continuar o ataque ou errar a defesa. Quem ataca sem parar o deixa em guarda, defendendo tudo até o escudo quebrar. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
 
 | | PC | Celular |
 |---|---|---|

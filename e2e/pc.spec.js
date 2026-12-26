@@ -291,7 +291,7 @@ test('anda igual em telas de 30, 60, 90 e 120 Hz', async ({ page }) => {
   for (const { hz, andou, parados, trocas } of resultados) {
     expect(Math.abs(andou - 82), `${hz} Hz`).toBeLessThan(82 / hz + 0.1); // no máximo uma imagem de diferença
     expect(parados, `${hz} Hz`).toBe(0); // move em todas as imagens
-    if (hz >= 60) expect(Math.abs(trocas - 32), `${hz} Hz`).toBeLessThanOrEqual(2); // 82 px / 20 px x 8 poses
+    if (hz >= 60) expect(Math.abs(trocas - 18), `${hz} Hz`).toBeLessThanOrEqual(2); // 82 px / 36 px x 8 poses
   }
 });
 
