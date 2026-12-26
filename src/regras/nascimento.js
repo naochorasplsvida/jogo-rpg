@@ -17,6 +17,9 @@ export const AJUSTES = {
   tempoGoblins: { padrao: 6, menor: 2, maior: 20, passo: 1 },
   chanceMutacao: { padrao: 40, menor: 0, maior: 100, passo: 5 },
   chanceDuas: { padrao: 25, menor: 0, maior: 100, passo: 5 }, // só entre os que têm mutação
+  // Quanto cada mutação pesa no sorteio, em relação às outras.
+  pesoAfiada: { padrao: 50, menor: 0, maior: 100, passo: 5 },
+  pesoResistente: { padrao: 50, menor: 0, maior: 100, passo: 5 },
 };
 // Fora disto a partida pode ficar injusta ou parada. São estimativas do balanceamento.
 const SEGURO = { armas: 60, escudo: 50, tempo: { menor: 6, maior: 10 }, mutacao: 70, duas: 50 };
