@@ -15,7 +15,7 @@ import { ITENS, TAMANHO_MOCHILA, destinoNatural, moverItem } from '../src/regras
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
   CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, TIPOS, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
-  contraGolpearComEscudo, escolherAlvo, estaDeFrente, golpeAcerta, olhar, pensarGoblin, perceberGolpe, planejarContraGolpe,
+  contraGolpearComEscudo, escolherAlvo, estaDeFrente, golpeAcerta, notarTravessia, olhar, pensarGoblin, perceberGolpe, planejarContraGolpe,
   reagir, seguirContraGolpe, sofrerDano, sortearTipo,
 } from '../src/regras/combate.js';
 
@@ -485,6 +485,27 @@ test('golpe pelas costas não é defendido, nem se o goblin virar em cima da hor
   goblin.estado = 'perseguindo';
   assert.equal(reagir(goblin, 1200, 0, false), 'erra');
   assert.equal(reagir(goblin, 1200, 0, true), 'defende');
+});
+
+test('atravessar o goblin não leva às costas dele, mas dar a volta leva', () => {
+  const { distancia, dura } = ESCUDO.travessia;
+  const encarando = () => {
+    const goblin = emGuarda();
+    olhar(goblin, 0, 0);
+    return goblin;
+  };
+  const atravessado = encarando();
+  notarTravessia(atravessado, { distancia: distancia - 1, angulo: 0 }, 1000); // vinha pela frente
+  olhar(atravessado, Math.PI, 1100); // saiu do outro lado, e o goblin se virou
+  assert.equal(estaDeFrente(atravessado, Math.PI, 1100), true);
+  assert.equal(estaDeFrente(atravessado, Math.PI, 1000 + dura), true);
+  const rodeado = encarando();
+  notarTravessia(rodeado, { distancia: 18, angulo: 0 }, 1000);
+  olhar(rodeado, Math.PI, 1100);
+  assert.equal(estaDeFrente(rodeado, Math.PI, 1200), false);
+  const porTras = encarando(); // encostar vindo por trás continua valendo
+  notarTravessia(porTras, { distancia: 5, angulo: Math.PI }, 1000);
+  assert.equal(estaDeFrente(porTras, Math.PI, 1000), false);
 });
 
 test('ataque de escudo: só sem arma, gasta o escudo e às vezes atordoa', () => {

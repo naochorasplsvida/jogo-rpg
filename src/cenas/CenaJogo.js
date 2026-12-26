@@ -13,7 +13,7 @@ import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regra
 import { NASCIMENTO, escolherNascimento } from '../regras/nascimento.js';
 import {
   CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo,
-  contraGolpearComEscudo, criarGoblin, criarLutador, escolherAlvo, estaDeFrente, golpeAcerta, olhar, pensarGoblin,
+  contraGolpearComEscudo, criarGoblin, criarLutador, escolherAlvo, estaDeFrente, golpeAcerta, notarTravessia, olhar, pensarGoblin,
   perceberGolpe, planejarContraGolpe, reagir, seguirContraGolpe, sofrerDano, sortearTipo,
 } from '../regras/combate.js';
 
@@ -578,6 +578,7 @@ export default class CenaJogo extends Phaser.Scene {
         ve: caminhoLivre(this.mapa, origem, alvo),
       };
       if (goblin.lutador.estado !== 'parado') goblin.mira = Math.atan2(alvo.y - origem.y, alvo.x - origem.x);
+      notarTravessia(goblin.lutador, { distancia: visao.distancia, angulo: goblin.mira }, this.agora);
       const antes = goblin.lutador.estado;
       const golpeou = pensarGoblin(goblin.lutador, visao, this.agora);
       if (goblin.lutador.estado === 'preparando' && antes !== 'preparando') {
