@@ -499,7 +499,8 @@ test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói
     window.jogo.scene.getScene('jogo').children.list.filter((o) => o.frame?.name.startsWith(n)).length
   ), nome);
   expect(await golpear()).toEqual({ vida: 80, escudo: 110, desenho: 'escudo-0' });
-  expect(await contar('impacto')).toBe(1); // o clarão da pancada
+  await avancar(page, 80);
+  expect(await contar('impacto')).toBe(1); // o clarão, quando o escudo encontra a espada
   await avancar(page, 600);
   // As animações da Phaser seguem o relógio de verdade, não o do teste.
   const some = (nome) => expect.poll(async () => { await avancar(page, 10); return contar(nome); }, { intervals: [15], timeout: 20_000 }).toBe(0);
@@ -570,7 +571,12 @@ test('o escudo fica no braço em todas as direções, e em guarda o goblin anda 
       goblin.golpeAte = 0;
       goblin.golpeDeEscudo = false;
       cena.posicionarEscudo(goblin);
-      return { lado: goblin.lado, naFrente: goblin.escudo.depth > goblin.depth, dx: goblin.escudo.x - goblin.x, maior };
+      const { x: andando } = goblin.escudo;
+      goblin.lutador.estado = 'guarda';
+      cena.posicionarEscudo(goblin);
+      const guarda = [Math.abs(goblin.escudo.x - goblin.x), goblin.escudo.y - goblin.y];
+      goblin.lutador.estado = 'perseguindo';
+      return { lado: goblin.lado, naFrente: goblin.escudo.depth > goblin.depth, dx: andando - goblin.x, maior, guarda };
     });
     const rapidez = (estado) => {
       goblin.lutador.estado = estado;
@@ -585,6 +591,7 @@ test('o escudo fica no braço em todas as direções, e em guarda o goblin anda 
   expect(medidas.lados.map(({ lado, naFrente }) => [lado, naFrente])).toEqual([
     ['frente', true], ['lado', true], ['lado', true], ['costas', false],
   ]);
+  expect(medidas.lados.map(({ guarda }) => guarda)).toEqual([[0.5, 4], [5, 1], [5, 1], [5, 1]]);
   expect(medidas.lados[1].dx).toBeGreaterThan(0); // para onde ele olha
   expect(medidas.lados[2].dx).toBeLessThan(0);
   for (const { maior } of medidas.lados) expect(maior).toBeLessThan(9);

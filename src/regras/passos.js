@@ -3,6 +3,8 @@ export const PASSADA = 20; // pixels por volta completa (dois passos), igual à 
 // O herói é quase duas vezes mais rápido que o goblin. Com a mesma passada, as pernas trocavam de pose
 // 33 vezes por segundo, mais do que o olho e a tela acompanham; com esta, são 18, como nos goblins.
 export const PASSADA_HEROI = 36;
+// De lado se vê a perna abrir e fechar inteira, e o mesmo ritmo parece mais rápido: 12 trocas por segundo.
+export const PASSADA_HEROI_LADO = 56;
 export const QUADROS_PASSADA = 8;
 const INICIO = 2; // as pernas partem juntas, na mesma pose de quem está parado
 const LIMITE_PARADO = 100; // ms sem sair do lugar, como ao empurrar uma parede
@@ -18,6 +20,7 @@ export function avancarPassos(passos, distancia, andando, ms, passada = PASSADA)
     passos.caminho = 0;
     return null;
   }
-  passos.caminho = (passos.caminho + Math.min(distancia, passada / 2)) % passada;
-  return (INICIO + Math.floor((passos.caminho / passada) * QUADROS_PASSADA)) % QUADROS_PASSADA;
+  // Guarda a parte da volta, e não os pixels, para a pose não pular ao mudar de direção.
+  passos.caminho = (passos.caminho + Math.min(distancia / passada, 0.5)) % 1;
+  return (INICIO + Math.floor(passos.caminho * QUADROS_PASSADA)) % QUADROS_PASSADA;
 }
