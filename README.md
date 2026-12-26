@@ -6,7 +6,7 @@ RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primei
 
 ## Como jogar
 
-Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo. Durante o **!**, o goblin pode defender, continuar o ataque ou errar a defesa. Quem ataca sem parar o deixa em guarda, defendendo tudo até o escudo quebrar. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
+Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo. Durante o **!**, o goblin pode defender, continuar o ataque ou errar a defesa. Quem ataca sem parar o deixa em guarda, defendendo tudo até o escudo quebrar, e leva contra-golpes: o **!** laranja é curto demais para desviar, então pare de atacar um pouco. Pelas costas ele não consegue defender, nem se acabou de se virar. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
 
 | | PC | Celular |
 |---|---|---|
@@ -16,6 +16,8 @@ Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um
 | Abrir o menu do personagem (status e inventário) | I ou botão ao lado da pausa | Botão com o rosto do herói |
 
 No PC, o golpe sai na direção do cursor. No celular, o herói se vira para o goblin mais perto, até 4 quadrados, e só golpeia se a espada alcançar; se não, aparece "Muito longe". Sem nenhum por perto, o golpe sai na direção em que ele andou por último. A espada alcança 1,75 quadrado (28 px).
+
+Trocar de aplicativo, de aba ou de janela pausa a partida.
 
 ## Como abrir no seu computador
 

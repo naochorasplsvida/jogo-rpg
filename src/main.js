@@ -39,10 +39,14 @@ const interfaceDoJogo = criarInterface({
       cena.comecar(); // na vitória, a mesma partida segue, com goblins novos aos poucos
     }
   },
-  aoPausar() {
-    if (pausar()) interfaceDoJogo.mostrarPainel('pausa');
-  },
+  aoPausar: () => pausarComPainel(),
 });
+// Quem troca de aplicativo, de aba ou de janela volta para o jogo pausado, e só continua quando quiser.
+const pausarComPainel = () => { if (pausar()) interfaceDoJogo.mostrarPainel('pausa'); };
+window.addEventListener('blur', pausarComPainel);
+window.addEventListener('pagehide', pausarComPainel);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausarComPainel(); });
+
 const menu = criarMenu({
   aoAbrir: pausar,
   aoFechar() {
