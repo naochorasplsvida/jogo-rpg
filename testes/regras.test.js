@@ -10,6 +10,7 @@ import { NASCIMENTO, escolherNascimento } from '../src/regras/nascimento.js';
 import {
   STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, podeSomar, pontosLivres, sortearGolpe,
 } from '../src/regras/atributos.js';
+import { ITENS, TAMANHO_MOCHILA, destinoNatural, moverItem } from '../src/regras/itens.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
   ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, TIPOS, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
@@ -493,4 +494,42 @@ test('status: Agilidade e Sorte têm limite, e não dá para gastar mais pontos 
 test('golpe crítico: dobra o dano, conforme a chance', () => {
   assert.deepEqual(sortearGolpe({ dano: 23, critico: 0.11 }, 0.1), { dano: 46, critico: true });
   assert.deepEqual(sortearGolpe({ dano: 23, critico: 0.11 }, 0.11), { dano: 23, critico: false });
+});
+
+test('itens: equipar e desequipar mudam os status, e cada item só entra no espaço do seu tipo', () => {
+  const p = criarPersonagem();
+  assert.deepEqual(p.mochila.slice(0, 5), ['espada', 'escudoDeMadeira', 'capacete', 'anel', null]);
+  assert.equal(p.mochila.length, TAMANHO_MOCHILA);
+  assert.equal(moverItem(p, 0, 'cabeca'), 'tipo');
+  assert.equal(p.mochila[0], 'espada'); // não saiu do lugar
+  assert.equal(moverItem(p, 0, 'arma'), null);
+  assert.equal(moverItem(p, 0, 'arma'), 'nada'); // o lugar ficou vazio
+  moverItem(p, 1, 'escudo');
+  moverItem(p, 2, 'cabeca');
+  assert.equal(destinoNatural(p, 3), 'anel1');
+  moverItem(p, 3, 'anel1');
+  const { dano, vidaMaxima, critico } = calcularAtributos(p);
+  assert.deepEqual([dano, vidaMaxima, critico], [23, 125, 0.11]);
+  assert.equal(moverItem(p, 'anel1', 'anel2'), null);
+  assert.equal(moverItem(p, 'arma', 7), null);
+  assert.equal(calcularAtributos(p).dano, 20);
+  assert.equal(moverItem(p, 7, 12), null); // de um lado para o outro da mochila
+  assert.equal(p.mochila[12], 'espada');
+});
+
+test('itens: dois no mesmo espaço trocam de lugar, e com a mochila cheia não dá para desequipar', () => {
+  const p = criarPersonagem({ nivel: 1, xp: 0, mochila: Array(TAMANHO_MOCHILA).fill('anel'), equipados: { arma: 'espada', anel1: 'anel' } });
+  assert.equal(moverItem(p, 'arma', 4), 'cheio');
+  assert.equal(p.equipados.arma, 'espada');
+  p.mochila[4] = 'espada';
+  assert.equal(moverItem(p, 4, 'arma'), null); // trocar não precisa de espaço
+  p.mochila[0] = null;
+  assert.equal(moverItem(p, 'arma', 1), 'ocupado');
+  assert.equal(moverItem(p, 'arma', 0), null);
+  assert.deepEqual([p.mochila[0], p.equipados.arma], ['espada', null]);
+  assert.equal([...p.mochila, ...Object.values(p.equipados)].filter(Boolean).length, 21); // nada sumiu nem duplicou
+  // Guardado estragado: item desconhecido ou no espaço errado não entra.
+  const outro = criarPersonagem({ nivel: 1, xp: 0, mochila: ['constructor', 'anel'], equipados: { arma: 'anel' } });
+  assert.deepEqual([outro.mochila[0], outro.mochila[1], outro.equipados.arma], [null, 'anel', null]);
+  for (const { tipo } of Object.values(ITENS)) assert.equal(typeof tipo, 'string');
 });

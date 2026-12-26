@@ -695,3 +695,118 @@ test('mais Força dá mais dano no goblin, o crítico dobra, e uma partida nova 
   await avancar(page, 50);
   expect(await lerHeroi(page)).toMatchObject({ dano: 20, status: { forca: 0 } });
 });
+
+const abrirInventario = async (page) => {
+  await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await page.evaluate(() => { window.jogo.scene.getScene('jogo').atualizarGoblins = () => {}; });
+  await tocar(page.locator('#abrir-personagem'));
+  await tocar(page.getByRole('tab', { name: 'Inventário' }));
+};
+const casa = (page, nome) => page.getByRole('button', { name: nome, exact: true });
+const lerItens = (page) => page.evaluate(() => {
+  const { mochila, equipados } = window.jogo.scene.getScene('jogo').personagem;
+  return { mochila: mochila.filter(Boolean), usando: Object.values(equipados).filter(Boolean) };
+});
+const meio = async (alvo) => {
+  const { x, y, width, height } = await alvo.boundingBox();
+  return { x: x + width / 2, y: y + height / 2 };
+};
+
+test('inventário: equipa e desequipa com dois toques, e recusa o espaço errado', async ({ page }) => {
+  await abrirInventario(page);
+  await tocar(casa(page, 'Mochila 1: Espada'));
+  await expect(page.locator('#faixa')).toContainText('Força +3');
+  await tocar(casa(page, 'Cabeça: vazio'));
+  await expect(page.locator('#dica')).toHaveText('Espada não vai em Cabeça');
+  expect((await lerItens(page)).usando).toEqual([]);
+  await tocar(casa(page, 'Arma: vazio'));
+  await expect(casa(page, 'Arma: Espada')).toBeVisible();
+  expect(await lerHeroi(page)).toMatchObject({ dano: 23 });
+
+  // O capacete sobe só a vida máxima: pôr e tirar não cura.
+  await page.evaluate(() => { window.jogo.scene.getScene('jogo').heroi.lutador.vida = 50; });
+  await tocar(casa(page, 'Mochila 3: Capacete'));
+  await tocar(casa(page, 'Cabeça: vazio'));
+  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 110, vida: 50 });
+  await tocar(casa(page, 'Cabeça: Capacete'));
+  await tocar(casa(page, 'Mochila 20: vazio'));
+  await expect(casa(page, 'Mochila 20: Capacete')).toBeVisible();
+  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 100, vida: 50 });
+
+  // Cheio: avisa e não desequipa.
+  await page.evaluate(() => {
+    const { mochila } = window.jogo.scene.getScene('jogo').personagem;
+    mochila.forEach((item, i) => { mochila[i] = item ?? 'anel'; });
+  });
+  await tocar(casa(page, 'Arma: Espada'));
+  await expect(page.locator('#dica')).toHaveText('Inventário cheio');
+  await tocar(page.locator('#mochila .casa').nth(1));
+  await expect(page.locator('#dica')).toHaveText('Inventário cheio');
+  await expect(casa(page, 'Arma: Espada')).toBeVisible();
+});
+
+test('inventário: arrastar equipa e desequipa, e um arraste cortado devolve o item', async ({ page }, { project }) => {
+  await abrirInventario(page);
+  const toque = project.name !== 'pc';
+  const cdp = toque && await page.context().newCDPSession(page);
+  const dedo = (type, ponto) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ponto ? [ponto] : [] });
+  const comecar = async (de, para) => {
+    const [a, b] = [await meio(de), await meio(para)];
+    if (toque) {
+      await dedo('touchStart', a);
+      for (const parte of [0.3, 0.7, 1]) await dedo('touchMove', { x: a.x + (b.x - a.x) * parte, y: a.y + (b.y - a.y) * parte });
+    } else {
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 5 });
+    }
+    await expect(page.locator('.fantasma')).toBeVisible();
+  };
+  const soltar = () => (toque ? dedo('touchEnd') : page.mouse.up());
+
+  await comecar(casa(page, 'Mochila 1: Espada'), casa(page, 'Arma: vazio'));
+  await soltar();
+  await expect(casa(page, 'Arma: Espada')).toBeVisible();
+  await expect(page.locator('.fantasma')).toHaveCount(0);
+  expect(await lerHeroi(page)).toMatchObject({ dano: 23 });
+
+  await comecar(casa(page, 'Mochila 2: Escudo de madeira'), casa(page, 'Pernas: vazio'));
+  await soltar();
+  await expect(casa(page, 'Mochila 2: Escudo de madeira')).toBeVisible(); // espaço errado
+  await tocar(casa(page, 'Mochila 2: Escudo de madeira')); // tira a escolha
+
+  await comecar(casa(page, 'Mochila 4: Anel'), casa(page, 'Mochila 20: vazio'));
+  if (toque) await dedo('touchCancel');
+  else await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.locator('.fantasma')).toHaveCount(0);
+  await expect(casa(page, 'Mochila 4: Anel')).toBeVisible();
+  if (!toque) await page.mouse.up();
+
+  await comecar(casa(page, 'Arma: Espada'), page.locator('#mochila .casa').nth(12));
+  await soltar();
+  await expect(casa(page, 'Arma: vazio')).toBeVisible();
+  const { mochila, usando } = await lerItens(page);
+  expect(mochila.toSorted()).toEqual(['anel', 'capacete', 'escudoDeMadeira', 'espada']);
+  expect(usando).toEqual([]);
+  expect(await lerHeroi(page)).toMatchObject({ dano: 20 });
+});
+
+test('o menu do personagem cabe na tela, com alvos grandes para o dedo', async ({ page }) => {
+  await abrirInventario(page);
+  for (const [width, height] of [[1197, 485], [567, 1120], [800, 360], [360, 740]]) {
+    await page.setViewportSize({ width, height });
+    for (const guia of ['Status', 'Inventário']) {
+      await page.getByRole('tab', { name: guia }).click();
+      const { rola, pequenos } = await page.evaluate(() => {
+        const menu = document.getElementById('personagem');
+        return {
+          rola: menu.scrollHeight > menu.clientHeight || menu.scrollWidth > menu.clientWidth,
+          pequenos: [...menu.querySelectorAll('button')].map((b) => b.getBoundingClientRect())
+            .filter((c) => c.width && (c.width < 47.9 || c.height < 47.9)).length,
+        };
+      });
+      expect({ rola, pequenos }, `${guia} em ${width}x${height}`).toEqual({ rola: false, pequenos: 0 });
+    }
+  }
+});

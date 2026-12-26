@@ -1,6 +1,7 @@
 // Status do personagem. Tudo é sempre calculado do zero, valor base + pontos + itens: nada se soma ao
 // valor atual, para não sobrar bônus de um item que já saiu.
 import { HEROI } from './combate.js';
+import { bonusDe, criarItens } from './itens.js';
 import { criarProgresso } from './progresso.js';
 
 export const PONTOS_POR_NIVEL = 3;
@@ -29,17 +30,20 @@ export function criarPersonagem(guardado) {
     if (Number.isSafeInteger(valor) && valor > 0) status[nome] = valor;
   }
   const cabe = somar(status) <= pontosGanhos(nivel);
-  return { nivel, xp, status: cabe ? status : semPontos() };
+  return { nivel, xp, status: cabe ? status : semPontos(), ...criarItens(guardado) };
 }
 
-export const totalDe = (personagem, nome, rascunho) => personagem.status[nome] + (rascunho?.[nome] ?? 0);
+// Pontos mais o bônus dos itens equipados.
+export const totalDe = (personagem, nome, rascunho) => (
+  personagem.status[nome] + bonusDe(personagem, nome) + (rascunho?.[nome] ?? 0)
+);
 
 export function valorDe(nome, pontos) {
   const { base, porPonto, maximo = Infinity } = STATUS[nome];
   return base + porPonto * Math.min(pontos, maximo);
 }
 
-// O que vale na partida, com os pontos já confirmados.
+// O que vale na partida, com os pontos já confirmados e os itens equipados.
 export function calcularAtributos(personagem) {
   const valor = (nome) => valorDe(nome, totalDe(personagem, nome));
   return {

@@ -66,6 +66,7 @@
       <div class="topo">
         <div role="tablist">
           <button id="guia-status" type="button" role="tab" aria-selected="true" aria-controls="status">Status</button>
+          <button id="guia-inventario" type="button" role="tab" aria-selected="false" aria-controls="inventario" tabindex="-1">Inventário</button>
         </div>
         <button id="fechar-personagem" type="button" aria-label="Fechar"></button>
       </div>
@@ -76,6 +77,19 @@
         </p>
         <div id="lista-status"></div>
         <button id="confirmar-status" class="botao" type="button">Confirmar</button>
+      </div>
+      <div id="inventario" role="tabpanel" aria-labelledby="guia-inventario" hidden>
+        <div class="lados">
+          <section>
+            <h2>Equipado</h2>
+            <div id="equipados"><div id="totais"></div></div>
+          </section>
+          <section>
+            <h2>Inventário</h2>
+            <div id="mochila"></div>
+          </section>
+        </div>
+        <p id="faixa"><b id="nome-item"></b><span id="bonus-item"></span><span id="dica" role="status"></span></p>
       </div>
     </div>
   </div>
@@ -123,13 +137,13 @@
             <div><dt>Andar</dt><dd>Arraste o dedo no lado esquerdo da tela</dd></div>
             <div><dt>Atacar</dt><dd>Toque em Atacar ou segure para repetir. O herói se vira para o goblin mais perto</dd></div>
             <div><dt>Pausar</dt><dd>Botão no alto, à direita</dd></div>
-            <div><dt>Status</dt><dd>Botão com o rosto do herói</dd></div>
+            <div><dt>Menu</dt><dd>Botão com o rosto do herói</dd></div>
           </dl>
           <dl class="so-teclado">
             <div><dt>Andar</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd></div>
             <div><dt>Atacar</dt><dd><kbd>Clique esquerdo</kbd> na direção do cursor; segure para repetir</dd></div>
             <div><dt>Pausar</dt><dd><kbd>Esc</kbd> ou botão no canto</dd></div>
-            <div><dt>Status</dt><dd><kbd>I</kbd> ou botão ao lado da pausa</dd></div>
+            <div><dt>Menu</dt><dd><kbd>I</kbd> ou botão ao lado da pausa</dd></div>
           </dl>
         </div>
         <div id="desenvolvimento" role="tabpanel" aria-labelledby="guia-desenvolvimento" hidden>

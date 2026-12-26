@@ -2,6 +2,7 @@
 import { pintarNumero } from './hud.js';
 import { ligarGuias } from './guias.js';
 import { criarIcone } from './icones.js';
+import { criarInventario } from './inventario.js';
 import {
   NOMES_STATUS, STATUS, confirmarRascunho, criarRascunho, podeSomar, pontosLivres, pontosNoRascunho, totalDe, valorDe,
 } from './regras/atributos.js';
@@ -47,6 +48,16 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   });
   el('lista-status').append(...linhas.map(({ linha }) => linha));
 
+  const inventario = criarInventario({
+    janela,
+    icones: ICONE_DO_STATUS,
+    criar,
+    aoMudar() {
+      aoMudar();
+      mostrarStatus();
+    },
+  });
+
   function mostrarStatus() {
     pintarNumero(el('nivel-personagem'), dados.nivel);
     pintarNumero(el('pontos-livres'), pontosLivres(dados) - pontosNoRascunho(rascunho));
@@ -66,6 +77,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
 
   function mostrar() {
     mostrarStatus();
+    inventario.mostrar();
     marcarPontos();
   }
 
@@ -99,6 +111,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   const fechar = () => {
     if (janela.hidden) return;
     janela.hidden = true;
+    inventario.fechar();
     document.activeElement?.blur();
     aoFechar();
   };
@@ -126,6 +139,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
     recomecar(personagem) {
       dados = personagem;
       rascunho = criarRascunho();
+      inventario.recomecar(personagem);
       marcarPontos();
     },
   };

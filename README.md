@@ -13,6 +13,7 @@ Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um
 | Andar | WASD ou setas | Arraste o dedo no lado esquerdo da tela |
 | Atacar | Clique esquerdo do mouse (pode segurar) | Botão Atacar (pode segurar) |
 | Pausar e abrir as configurações | Esc ou botão no canto | Botão no canto direito |
+| Abrir o menu do personagem (status e inventário) | I ou botão ao lado da pausa | Botão com o rosto do herói |
 
 No PC, o golpe sai na direção do cursor. No celular, o herói se vira para o goblin mais perto, até 4 quadrados, e só golpeia se a espada alcançar; se não, aparece "Muito longe". Sem nenhum por perto, o golpe sai na direção em que ele andou por último. A espada alcança 1,75 quadrado (28 px).
 
@@ -39,6 +40,8 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 - `src/regras/combate.js`: vida, dano, velocidade, tempos, escudo e as chances de cada tipo de goblin.
 - `src/regras/nascimento.js`: goblins que aparecem depois da vitória: de quanto em quanto tempo, quantos e onde.
 - `src/regras/progresso.js`: XP por goblin, custo de cada nível, cura ao subir e quando o coração piora.
+- `src/regras/atributos.js`: pontos por nível e quanto cada status muda dano, vida, velocidade e crítico.
+- `src/regras/itens.js`: itens, bônus, espaços de equipamento e mochila.
 - `src/regras/visao.js`: quem deixa paredes e árvores transparentes, e quantos blocos.
 - `src/regras/passos.js`: ritmo da animação de andar.
 - `src/regras/direcao.js`: qual desenho do herói vale para cada uma das 8 direções.
