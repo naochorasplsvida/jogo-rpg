@@ -533,6 +533,40 @@ test('as chances e o tempo dos goblins novos mudam em Desenvolvimento e valem na
   expect(erros).toEqual([]);
 });
 
+test('os primeiros goblins e os novos nascem com as mutações escolhidas', async ({ page }) => {
+  const erros = await abrir(page, { mutacoes: true });
+  await tocar(botao(page, 'Configurações'));
+  await tocar(page.getByRole('tab', { name: 'Desenvolvimento' }));
+  await tocar(page.locator('#abrir-nascimento'));
+  await expect(page.getByRole('slider', { name: 'Com mutação' })).toHaveValue('40');
+  await page.getByRole('slider', { name: 'Com mutação' }).fill('100');
+  await page.getByRole('slider', { name: 'Duas' }).fill('100');
+  await expect(page.locator('#aviso-nascimento')).toContainText('mutação acima de 70%');
+  await tocar(botao(page, 'Pronto'));
+  await tocar(botao(page, 'Voltar'));
+  await tocar(botao(page, 'Jogar'));
+  await pararRelogio(page);
+  await avancar(page, 50);
+  const visto = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const ver = (g) => [g.mutacoes.join('+'), g.lutador.vida, g.frame.name.replace(/-(frente|costas|lado)-.*/, '')];
+    const primeiros = cena.goblins.map(ver);
+    const punhos = cena.goblins.filter((g) => g.nomeArma === 'punho').map((g) => g.arma.frame.name);
+    cena.derrotarGoblin(cena.goblins[0]);
+    const xp = cena.personagem.nivel * 100 + cena.personagem.xp;
+    cena.venceu = true;
+    cena.proximoGoblin = 0;
+    cena.nascerGoblins();
+    return { primeiros, punhos, xp, novo: ver(cena.goblins.at(-1)) };
+  });
+  const esperado = ['afiada+resistente', 112, 'goblin-afiada-resistente'];
+  expect(visto.primeiros).toEqual(Array(7).fill(esperado));
+  expect(visto.novo).toEqual(esperado);
+  expect(new Set(visto.punhos)).toEqual(new Set(['punho-resistente']));
+  expect(visto.xp).toBe(200); // 20 de XP: nível 2 em cheio
+  expect(erros).toEqual([]);
+});
+
 test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói', async ({ page }) => {
   const erros = await abrir(page);
   await tocar(botao(page, 'Jogar'));

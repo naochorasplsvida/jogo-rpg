@@ -41,6 +41,7 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade, tempos, escudo e o contra-golpe.
 - `src/regras/nascimento.js`: goblins que aparecem depois da vitória: de quanto em quanto tempo, com quais armas e escudos, quantos e onde. As chances e o tempo também mudam em Configurações > Desenvolvimento.
+- `src/regras/mutacoes.js`: mutações dos goblins: o que cada uma muda, sorteio e XP a mais. As chances ficam em `nascimento.js`.
 - `src/regras/progresso.js`: XP por goblin, custo de cada nível, cura ao subir e quando o coração piora.
 - `src/regras/atributos.js`: pontos por nível e quanto cada status muda dano, vida, velocidade e crítico.
 - `src/regras/itens.js`: itens, bônus, espaços de equipamento e mochila.

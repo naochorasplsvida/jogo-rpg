@@ -9,26 +9,30 @@ export const NASCIMENTO = {
 };
 
 // Valores que a guia Desenvolvimento deixa mudar: chances em %, tempo em segundos entre um goblin e outro.
-// Só valem para os goblins que aparecem depois dos primeiros.
+// Armas, escudo e tempo só valem para os goblins que aparecem depois dos primeiros; as mutações, para todos.
 export const AJUSTES = {
   chanceAdaga: { padrao: 25, menor: 0, maior: 100, passo: 5 },
   chanceFaca: { padrao: 25, menor: 0, maior: 100, passo: 5 },
   chanceEscudo: { padrao: 40, menor: 0, maior: 100, passo: 5 },
   tempoGoblins: { padrao: 6, menor: 2, maior: 20, passo: 1 },
+  chanceMutacao: { padrao: 40, menor: 0, maior: 100, passo: 5 },
+  chanceDuas: { padrao: 25, menor: 0, maior: 100, passo: 5 }, // só entre os que têm mutação
 };
 // Fora disto a partida pode ficar injusta ou parada. São estimativas do balanceamento.
-const SEGURO = { armas: 60, escudo: 50, tempo: { menor: 6, maior: 10 } };
+const SEGURO = { armas: 60, escudo: 50, tempo: { menor: 6, maior: 10 }, mutacao: 70, duas: 50 };
 const MENOS_ESCUDO = 0.6; // quem tem arma recebe escudo menos vezes que quem não tem
 
 export const chanceSemArma = ({ chanceAdaga, chanceFaca }) => Math.max(0, 100 - chanceAdaga - chanceFaca);
 
 export function avisosDosAjustes(valores) {
-  const { chanceEscudo, tempoGoblins } = valores;
+  const { chanceEscudo, tempoGoblins, chanceMutacao, chanceDuas } = valores;
   const avisos = [];
   if (100 - chanceSemArma(valores) > SEGURO.armas) avisos.push(`armas acima de ${SEGURO.armas}%`);
   if (chanceEscudo > SEGURO.escudo) avisos.push(`escudo acima de ${SEGURO.escudo}%`);
   if (tempoGoblins < SEGURO.tempo.menor) avisos.push(`menos de ${SEGURO.tempo.menor} s`);
   if (tempoGoblins > SEGURO.tempo.maior) avisos.push(`mais de ${SEGURO.tempo.maior} s`);
+  if (chanceMutacao > SEGURO.mutacao) avisos.push(`mutação acima de ${SEGURO.mutacao}%`);
+  if (chanceDuas > SEGURO.duas) avisos.push(`duas mutações acima de ${SEGURO.duas}%`);
   return avisos;
 }
 
