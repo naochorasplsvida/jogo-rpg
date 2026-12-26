@@ -6,7 +6,7 @@ import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../regras/passos.js';
 import { calcularAtributos, criarPersonagem, manterProporcao, sortearGolpe } from '../regras/atributos.js';
-import { danoDoGoblin, sortearMutacoes, vidaDoGoblin, xpDoGoblin } from '../regras/mutacoes.js';
+import { danoDoGoblin, mutar, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../regras/mutacoes.js';
 import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, pararNosGoblins, semInvadir } from '../regras/movimento.js';
@@ -142,7 +142,7 @@ export default class CenaJogo extends Phaser.Scene {
   comecar() {
     if (this.fase === 'fim') this.proximoGoblin = this.agora + NASCIMENTO.primeiro; // continuou depois da vitória
     // Os primeiros já estão no mapa antes do Jogar; sortear só agora respeita as chances recém-escolhidas.
-    if (this.fase === 'espera') for (const goblin of this.goblins) this.mutar(goblin, sortearMutacoes(this.opcoes));
+    if (this.fase === 'espera') for (const goblin of this.goblins) this.mutar(goblin, sortearMutacoes(this.opcoes, Boolean(goblin.escudo)));
     this.fase = 'jogando';
     this.entrada.ligar();
   }
@@ -211,14 +211,16 @@ export default class CenaJogo extends Phaser.Scene {
     goblin.golpeAte = 0;
     goblin.livre = { x: goblin.body.x, y: goblin.body.y }; // última posição fora de paredes
     goblin.mutacoes = [];
+    goblin.desenhoDoEscudo = 'escudo';
     return goblin;
   }
 
-  // Só para quem acabou de nascer: também enche a vida.
   mutar(goblin, mutacoes) {
     goblin.mutacoes = mutacoes;
-    goblin.lutador.vida = goblin.lutador.vidaMaxima = vidaDoGoblin(mutacoes);
-    goblin.tipo = ['goblin', ...mutacoes].join('-');
+    mutar(goblin.lutador, mutacoes);
+    goblin.desenhoDoEscudo = mutacoes.includes('reforcado') ? 'escudo-reforcado' : 'escudo';
+    goblin.escudo?.setFrame(`${goblin.desenhoDoEscudo}-0`);
+    goblin.tipo = ['goblin', ...mutacoes.filter((nome) => nome !== 'reforcado')].join('-'); // esta só muda o escudo
     goblin.setFrame(`${goblin.tipo}-${goblin.lado}-parado`);
     if (goblin.nomeArma === 'punho') goblin.arma.setFrame(mutacoes.includes('resistente') ? 'punho-resistente' : 'punho');
   }
@@ -238,7 +240,7 @@ export default class CenaJogo extends Phaser.Scene {
       return;
     }
     const goblin = this.criarGoblin(lugar, sortearTipo(this.opcoes), true);
-    this.mutar(goblin, sortearMutacoes(this.opcoes));
+    this.mutar(goblin, sortearMutacoes(this.opcoes, Boolean(goblin.escudo)));
     this.goblins.push(goblin);
     this.interface.mostrarGoblins(this.goblins.length);
   }
@@ -485,9 +487,9 @@ export default class CenaJogo extends Phaser.Scene {
 
   // Rachado na metade da durabilidade. Em zero, quebra, e o goblin continua lutando sem ele.
   conferirEscudo(goblin) {
-    const { escudo } = goblin.lutador;
+    const { escudo, escudoMaximo } = goblin.lutador;
     if (!goblin.escudo) return;
-    if (escudo <= ESCUDO.durabilidade / 2) goblin.escudo.setFrame('escudo-1');
+    if (escudo <= escudoMaximo / 2) goblin.escudo.setFrame(`${goblin.desenhoDoEscudo}-1`);
     if (escudo > 0) return;
     this.soltarLascas(goblin.escudo, 14);
     this.derrubarDestrocos(goblin.escudo, pes(goblin).y + 3);
@@ -680,7 +682,7 @@ export default class CenaJogo extends Phaser.Scene {
       this.animar(goblin, false);
       return;
     }
-    const velocidade = GOBLIN.velocidade * (this.defendendo(goblin) ? ESCUDO.velocidade : 1);
+    const velocidade = velocidadeDoGoblin(goblin.mutacoes) * (this.defendendo(goblin) ? ESCUDO.velocidade : 1);
     this.mover(goblin, (dx / distancia) * velocidade, (dy / distancia) * velocidade);
     this.animar(goblin, true, { x: dx, y: dy });
   }

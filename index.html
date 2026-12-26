@@ -182,11 +182,13 @@
         <label>Escudo <span class="valor"></span><input type="range" name="chanceEscudo"></label>
         <label>Tempo entre eles <span class="valor"></span><input type="range" name="tempoGoblins"></label>
         <label>Com mutação <span class="valor"></span><input type="range" name="chanceMutacao"></label>
-        <label>Duas, entre os que têm <span class="valor"></span><input type="range" name="chanceDuas"></label>
+        <label>Duas, dos que têm <span class="valor"></span><input type="range" name="chanceDuas"></label>
         <label>Afiada <span class="valor"></span><input type="range" name="pesoAfiada"></label>
         <label>Resistente <span class="valor"></span><input type="range" name="pesoResistente"></label>
+        <label>Escudo reforçado <span class="valor"></span><input type="range" name="pesoReforcado"></label>
+        <label>Ágil <span class="valor"></span><input type="range" name="pesoAgil"></label>
       </div>
-      <p class="sem-arma">Sem arma: <b id="sem-arma"></b> (o que sobra de adaga e faca). Afiada e Resistente dividem o sorteio das mutações.</p>
+      <p class="sem-arma">Sem arma: <b id="sem-arma"></b> (o que sobra de adaga e faca). As quatro mutações dividem o sorteio; Escudo reforçado só cai em quem tem escudo.</p>
       <p id="aviso-nascimento" role="status"></p>
       <div class="lado-a-lado">
         <button id="restaurar-nascimento" class="botao secundario" type="button">Voltar ao padrão</button>

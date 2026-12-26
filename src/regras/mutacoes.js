@@ -1,18 +1,27 @@
-// Mutações dos goblins: cada uma muda um número só. Um goblin pode ter duas, nunca a mesma duas vezes.
+// Mutações dos goblins: o que cada uma muda. Um goblin pode ter duas, nunca a mesma duas vezes.
 import { GOBLIN } from './combate.js';
 import { XP } from './progresso.js';
 
 export const MUTACOES = {
   afiada: { peso: 'pesoAfiada', dano: 1.25 }, // soco, arma e ataque com o escudo; o contra-golpe com o escudo não muda
   resistente: { peso: 'pesoResistente', vida: 1.4 },
+  reforcado: { peso: 'pesoReforcado', escudo: 1.5 }, // só para quem tem escudo
+  agil: { peso: 'pesoAgil', velocidade: 1.25, descanso: 0.7 }, // o "!" e o contra-golpe não mudam
 };
 const NOMES = Object.keys(MUTACOES); // a ordem é a dos nomes dos desenhos
 const XP_A_MAIS = 5; // por mutação
 
 const vezes = (mutacoes, atributo) => mutacoes.reduce((total, nome) => total * (MUTACOES[nome][atributo] ?? 1), 1);
 export const danoDoGoblin = (arma, mutacoes = []) => Math.round(GOBLIN.dano[arma] * vezes(mutacoes, 'dano'));
-export const vidaDoGoblin = (mutacoes = []) => Math.round(GOBLIN.vida * vezes(mutacoes, 'vida'));
+export const velocidadeDoGoblin = (mutacoes = []) => GOBLIN.velocidade * vezes(mutacoes, 'velocidade');
 export const xpDoGoblin = (mutacoes = []) => XP.porGoblin + XP_A_MAIS * mutacoes.length;
+
+// Só para quem acabou de nascer: também enche a vida e o escudo.
+export function mutar(lutador, mutacoes) {
+  lutador.vida = lutador.vidaMaxima = Math.round(lutador.vidaMaxima * vezes(mutacoes, 'vida'));
+  lutador.escudo = lutador.escudoMaximo = Math.round(lutador.escudoMaximo * vezes(mutacoes, 'escudo'));
+  lutador.descanso *= vezes(mutacoes, 'descanso');
+}
 
 // A porcentagem de cada controle de peso no sorteio da primeira mutação. Com tudo em zero, ninguém tem mutação.
 export function parteDoPeso(valores, controle) {
@@ -21,11 +30,11 @@ export function parteDoPeso(valores, controle) {
 }
 
 // `chanceDuas` é a parte dos goblins com mutação que recebe a segunda.
-export function sortearMutacoes(valores, sorteio = Math.random) {
+export function sortearMutacoes(valores, temEscudo, sorteio = Math.random) {
   const { chanceMutacao, chanceDuas } = valores;
   if (sorteio() * 100 >= chanceMutacao) return [];
   const quantas = sorteio() * 100 < chanceDuas ? 2 : 1;
-  const peso = (nome) => valores[MUTACOES[nome].peso];
+  const peso = (nome) => (MUTACOES[nome].escudo && !temEscudo ? 0 : valores[MUTACOES[nome].peso]);
   const tem = new Set();
   for (let i = 0; i < quantas; i++) {
     const sobram = NOMES.filter((nome) => !tem.has(nome) && peso(nome) > 0);

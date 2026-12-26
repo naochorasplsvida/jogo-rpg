@@ -6,7 +6,7 @@ import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/r
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
-import { danoDoGoblin, parteDoPeso, sortearMutacoes, vidaDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
+import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
 import {
   STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
@@ -558,7 +558,7 @@ test('mutações: chances, no máximo duas diferentes, e o que cada uma muda', (
     const c = { 0: 0, 1: 0, 2: 0, afiada: 0, resistente: 0 };
     for (let i = 0; i < 20000; i++) {
       const sorteios = [(i % 100) / 100, (Math.floor(i / 100) % 100) / 100, Math.floor(i / 10000) / 2, 0];
-      const lista = sortearMutacoes({ pesoAfiada: 50, pesoResistente: 50, ...valores }, () => sorteios.shift());
+      const lista = sortearMutacoes({ pesoAfiada: 50, pesoResistente: 50, pesoReforcado: 0, pesoAgil: 0, ...valores }, true, () => sorteios.shift());
       assert.equal(new Set(lista).size, lista.length);
       c[lista.length]++;
       for (const nome of lista) c[nome]++;
@@ -572,17 +572,36 @@ test('mutações: chances, no máximo duas diferentes, e o que cada uma muda', (
   const so = contar({ chanceMutacao: 100, chanceDuas: 100, pesoAfiada: 0 });
   assert.deepEqual([so[1], so.resistente], [100, 100]);
   assert.equal(contar({ chanceMutacao: 100, chanceDuas: 0, pesoAfiada: 0, pesoResistente: 0 })[0], 100);
-  const pesos = { chanceMutacao: 100, chanceDuas: 0, pesoAfiada: 75, pesoResistente: 25 };
+  const pesos = { chanceMutacao: 100, chanceDuas: 0, pesoAfiada: 75, pesoResistente: 25, pesoReforcado: 0, pesoAgil: 0 };
   const afiadas = Array.from({ length: 100 }, (_, i) => {
     const sorteios = [0, 0.5, i / 100];
-    return sortearMutacoes(pesos, () => sorteios.shift())[0];
+    return sortearMutacoes(pesos, true, () => sorteios.shift())[0];
   }).filter((nome) => nome === 'afiada');
   assert.equal(afiadas.length, 75);
   assert.equal(parteDoPeso(pesos, 'pesoAfiada'), 75);
-  assert.equal(parteDoPeso({ pesoAfiada: 0, pesoResistente: 0 }, 'pesoAfiada'), 0);
+  assert.equal(parteDoPeso({ pesoAfiada: 0, pesoResistente: 0, pesoReforcado: 0, pesoAgil: 0 }, 'pesoAfiada'), 0);
   assert.deepEqual(['punho', 'adaga', 'faca'].map((arma) => danoDoGoblin(arma, ['afiada'])), [13, 25, 31]);
   assert.deepEqual(['punho', 'adaga', 'faca'].map((arma) => danoDoGoblin(arma, ['resistente'])), [10, 20, 25]);
-  assert.deepEqual([[], ['afiada'], ['resistente']].map(vidaDoGoblin), [80, 80, 112]);
+  const nascer = (mutacoes, escudo = true) => {
+    const goblin = criarGoblin({ escudo });
+    mutar(goblin, mutacoes);
+    return [goblin.vida, goblin.vidaMaxima, goblin.escudo, goblin.escudoMaximo, Math.round(goblin.descanso)];
+  };
+  assert.deepEqual(nascer([]), [80, 80, 130, 130, 650]);
+  assert.deepEqual(nascer(['afiada'], false), [80, 80, 0, 0, 650]);
+  assert.deepEqual(nascer(['resistente', 'reforcado']), [112, 112, 195, 195, 650]);
+  assert.deepEqual(nascer(['agil']), [80, 80, 130, 130, 455]);
+  assert.deepEqual([velocidadeDoGoblin([]), velocidadeDoGoblin(['agil'])], [46, 57.5]);
+  // Sem escudo, a de escudo nunca sai; com escudo, as quatro saem.
+  const iguais = { chanceMutacao: 100, chanceDuas: 100, pesoAfiada: 50, pesoResistente: 50, pesoReforcado: 50, pesoAgil: 50 };
+  const vistas = (temEscudo) => new Set(Array.from({ length: 100 }, (_, i) => {
+    const sorteios = [0, 0, (i % 10) / 10, Math.floor(i / 10) / 10];
+    const lista = sortearMutacoes(iguais, temEscudo, () => sorteios.shift());
+    assert.equal(new Set(lista).size, 2);
+    return lista;
+  }).flat());
+  assert.deepEqual([...vistas(false)].sort(), ['afiada', 'agil', 'resistente']);
+  assert.equal(vistas(true).size, 4);
   assert.deepEqual([[], ['afiada'], ['afiada', 'resistente']].map(xpDoGoblin), [10, 15, 20]);
   const padrao = Object.fromEntries(Object.entries(AJUSTES).map(([nome, a]) => [nome, a.padrao]));
   assert.equal(avisosDosAjustes({ ...padrao, chanceMutacao: 75, chanceDuas: 55 }).length, 2);

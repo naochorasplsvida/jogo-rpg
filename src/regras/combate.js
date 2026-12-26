@@ -108,7 +108,9 @@ export function criarGoblin({ escudo = false, cacador = false } = {}) {
     estado: cacador ? 'perseguindo' : 'parado',
     ate: 0,
     cacador,
+    descanso: GOBLIN.descanso,
     escudo: escudo ? ESCUDO.durabilidade : 0,
+    escudoMaximo: escudo ? ESCUDO.durabilidade : 0,
     defendeEm: 0, // quando pode defender de novo
     golpesVistos: 0,
     ultimoVisto: -Infinity,
@@ -250,7 +252,7 @@ export function pensarGoblin(goblin, { distancia, ve }, agora) {
     case 'preparando':
       if (agora < goblin.ate) return false;
       goblin.estado = 'descansando';
-      goblin.ate = agora + GOBLIN.descanso;
+      goblin.ate = agora + goblin.descanso;
       return true;
     default: // descansando, atordoado ou em guarda
       if (agora >= goblin.ate) goblin.estado = 'perseguindo';
