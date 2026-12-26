@@ -8,7 +8,8 @@ import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos 
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { NASCIMENTO, escolherNascimento } from '../src/regras/nascimento.js';
 import {
-  STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, podeSomar, pontosLivres, sortearGolpe,
+  STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
+  sortearGolpe,
 } from '../src/regras/atributos.js';
 import { ITENS, TAMANHO_MOCHILA, destinoNatural, moverItem } from '../src/regras/itens.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
@@ -559,7 +560,7 @@ test('status: sem pontos, o herói é o de sempre; cada ponto confirmado muda os
   assert.equal(confirmarRascunho(personagem, rascunho), false); // não aplica duas vezes
   assert.equal(pontosLivres(personagem), 0);
   const { dano, vidaMaxima, velocidade, critico } = calcularAtributos(personagem);
-  assert.deepEqual([dano, vidaMaxima, Math.round(velocidade * 100), critico], [27, 110, 8282, 0.09]);
+  assert.deepEqual([dano, vidaMaxima, Math.round(velocidade * 100), critico], [34, 106, 8282, 0.09]);
 });
 
 test('status: Agilidade e Sorte têm limite, e não dá para gastar mais pontos do que se tem', () => {
@@ -596,12 +597,34 @@ test('itens: equipar e desequipar mudam os status, e cada item só entra no espa
   assert.equal(destinoNatural(p, 3), 'anel1');
   moverItem(p, 3, 'anel1');
   const { dano, vidaMaxima, critico } = calcularAtributos(p);
-  assert.deepEqual([dano, vidaMaxima, critico], [23, 125, 0.11]);
+  assert.deepEqual([dano, vidaMaxima, critico], [26, 115, 0.11]);
   assert.equal(moverItem(p, 'anel1', 'anel2'), null);
   assert.equal(moverItem(p, 'arma', 7), null);
   assert.equal(calcularAtributos(p).dano, 20);
   assert.equal(moverItem(p, 7, 12), null); // de um lado para o outro da mochila
   assert.equal(p.mochila[12], 'espada');
+});
+
+test('itens: a vida mantém a proporção, e repetir a troca não cura nem machuca', () => {
+  const cheia = criarLutador(100);
+  manterProporcao(cheia, 115);
+  assert.deepEqual([cheia.vida, cheia.vidaMaxima], [115, 115]);
+  for (let vida = 0; vida <= 100; vida++) {
+    const lutador = { ...criarLutador(100), vida };
+    for (let i = 0; i < 20; i++) {
+      for (const maxima of [106, 115, 109, 100]) manterProporcao(lutador, maxima);
+      assert.equal(lutador.vida, vida);
+    }
+  }
+  const ferido = { ...criarLutador(100), vida: 50 };
+  manterProporcao(ferido, 106);
+  assert.equal(ferido.vida, 53);
+  sofrerDano(ferido, 20, 0); // depois de um golpe, vale a proporção nova
+  manterProporcao(ferido, 100);
+  assert.equal(ferido.vida, 31);
+  const porUmFio = { ...criarLutador(1000), vida: 1 };
+  manterProporcao(porUmFio, 100);
+  assert.equal(porUmFio.vida, 1); // tirar um item não derruba ninguém
 });
 
 test('itens: dois no mesmo espaço trocam de lugar, e com a mochila cheia não dá para desequipar', () => {

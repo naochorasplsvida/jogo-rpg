@@ -794,7 +794,7 @@ test('menu do personagem: abre, pausa, distribui pontos e fecha', async ({ page 
   await expect(botao(page, 'Confirmar')).toBeDisabled();
   await tocar(mais('forca'));
   await tocar(mais('forca'));
-  await expect(linha('forca').locator('.efeito')).toHaveText('Dano 20 → 22');
+  await expect(linha('forca').locator('.efeito')).toHaveText('Dano 20 → 24');
   await tocar(menos('forca'));
   await tocar(mais('constituicao'));
   await tocar(mais('agilidade'));
@@ -802,10 +802,10 @@ test('menu do personagem: abre, pausa, distribui pontos e fecha', async ({ page 
   await expect(mais('sorte')).toBeDisabled();
   expect(await lerHeroi(page)).toMatchObject({ dano: 20, vidaMaxima: 100 }); // ainda não vale
   await tocar(botao(page, 'Confirmar'));
-  expect(await lerHeroi(page)).toMatchObject({ dano: 21, vidaMaxima: 105, vida: 105 });
+  expect(await lerHeroi(page)).toMatchObject({ dano: 22, vidaMaxima: 103, vida: 103 });
   await expect(menos('forca')).toBeDisabled(); // confirmado não volta
   await expect(abridor).not.toHaveClass(/com-pontos/);
-  await expect(page.locator('#vida-texto')).toHaveText('105 / 105');
+  await expect(page.locator('#vida-texto')).toHaveText('103 / 103');
 
   await tocar(page.getByRole('button', { name: 'Fechar' }));
   await expect(page.locator('#personagem')).toBeHidden();
@@ -847,9 +847,9 @@ test('mais Força dá mais dano no goblin, o crítico dobra, e uma partida nova 
     cena.atualizarAtributos();
   });
   await avancar(page, 20);
-  expect(await golpear(0.5)).toBe(23);
+  expect(await golpear(0.5)).toBe(26);
   await avancar(page, 700);
-  expect(await golpear(0.01)).toBe(46);
+  expect(await golpear(0.01)).toBe(52);
   await page.evaluate(() => window.jogo.scene.getScene('jogo').scene.restart());
   await avancar(page, 50);
   expect(await lerHeroi(page)).toMatchObject({ dano: 20, status: { forca: 0 } });
@@ -881,13 +881,13 @@ test('inventário: equipa e desequipa com dois toques, e recusa o espaço errado
   expect((await lerItens(page)).usando).toEqual([]);
   await tocar(casa(page, 'Arma: vazio'));
   await expect(casa(page, 'Arma: Espada')).toBeVisible();
-  expect(await lerHeroi(page)).toMatchObject({ dano: 23 });
+  expect(await lerHeroi(page)).toMatchObject({ dano: 26 });
 
-  // O capacete sobe só a vida máxima: pôr e tirar não cura.
+  // Com o capacete, a vida mantém a proporção: metade continua metade, e pôr e tirar não cura.
   await page.evaluate(() => { window.jogo.scene.getScene('jogo').heroi.lutador.vida = 50; });
   await tocar(casa(page, 'Mochila 3: Capacete'));
   await tocar(casa(page, 'Cabeça: vazio'));
-  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 110, vida: 50 });
+  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 106, vida: 53 });
   await tocar(casa(page, 'Cabeça: Capacete'));
   await tocar(casa(page, 'Mochila 20: vazio'));
   await expect(casa(page, 'Mochila 20: Capacete')).toBeVisible();
@@ -928,7 +928,7 @@ test('inventário: arrastar equipa e desequipa, e um arraste cortado devolve o i
   await soltar();
   await expect(casa(page, 'Arma: Espada')).toBeVisible();
   await expect(page.locator('.fantasma')).toHaveCount(0);
-  expect(await lerHeroi(page)).toMatchObject({ dano: 23 });
+  expect(await lerHeroi(page)).toMatchObject({ dano: 26 });
 
   await comecar(casa(page, 'Mochila 2: Escudo de madeira'), casa(page, 'Pernas: vazio'));
   await soltar();

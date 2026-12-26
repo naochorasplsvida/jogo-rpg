@@ -5,7 +5,7 @@ import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../regras/passos.js';
-import { calcularAtributos, criarPersonagem, sortearGolpe } from '../regras/atributos.js';
+import { calcularAtributos, criarPersonagem, manterProporcao, sortearGolpe } from '../regras/atributos.js';
 import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, semInvadir } from '../regras/movimento.js';
@@ -124,14 +124,17 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   // Chamada pelo menu do personagem. Pontos em Constituição também enchem a vida que acrescentam
-  // (`comVida`); itens só mudam a máxima, senão pôr e tirar um deles viraria cura grátis.
+  // (`comVida`); com itens, a vida só mantém a proporção, senão pôr e tirar um deles viraria cura grátis.
   atualizarAtributos({ comVida = false } = {}) {
     this.atributos = calcularAtributos(this.personagem);
     const { lutador } = this.heroi;
     const { vidaMaxima } = this.atributos;
-    if (comVida) lutador.vida += Math.max(0, vidaMaxima - lutador.vidaMaxima);
-    lutador.vidaMaxima = vidaMaxima;
-    lutador.vida = Math.min(lutador.vida, vidaMaxima);
+    if (comVida) {
+      lutador.vida += Math.max(0, vidaMaxima - lutador.vidaMaxima);
+      lutador.vidaMaxima = vidaMaxima;
+    } else {
+      manterProporcao(lutador, vidaMaxima);
+    }
     this.interface.mostrarVida(lutador.vida, vidaMaxima);
   }
 

@@ -8,8 +8,8 @@ export const PONTOS_POR_NIVEL = 3;
 
 // `porPonto` é quanto cada ponto acrescenta a `base`; `maximo`, quantos pontos valem, contando os itens.
 export const STATUS = {
-  forca: { nome: 'Força', efeito: 'Dano', base: HEROI.dano, porPonto: 1, unidade: '' },
-  constituicao: { nome: 'Constituição', efeito: 'Vida', base: HEROI.vida, porPonto: 5, unidade: '' },
+  forca: { nome: 'Força', efeito: 'Dano', base: HEROI.dano, porPonto: 2, unidade: '' },
+  constituicao: { nome: 'Constituição', efeito: 'Vida', base: HEROI.vida, porPonto: 3, unidade: '' },
   agilidade: { nome: 'Agilidade', efeito: 'Velocidade', base: 100, porPonto: 1, unidade: '%', maximo: 30 },
   sorte: { nome: 'Sorte', efeito: 'Crítico', base: HEROI.critico * 100, porPonto: 2, unidade: '%', maximo: 22 },
 };
@@ -52,6 +52,17 @@ export function calcularAtributos(personagem) {
     velocidade: HEROI.velocidade * valor('agilidade') / 100,
     critico: valor('sorte') / 100,
   };
+}
+
+// Um item mudou a vida máxima: a vida continua na mesma proporção. A proporção exata fica guardada enquanto
+// a vida não muda por outro motivo; sem isso, pôr e tirar o item somaria os arredondamentos.
+export function manterProporcao(lutador, vidaMaxima) {
+  if (vidaMaxima === lutador.vidaMaxima) return;
+  const { vida, vidaMaxima: antes, proporcao } = lutador;
+  const parte = proporcao?.vida === vida && proporcao.vidaMaxima === antes ? proporcao.parte : vida / antes;
+  lutador.vidaMaxima = vidaMaxima;
+  lutador.vida = vida > 0 ? Math.max(1, Math.round(parte * vidaMaxima)) : 0;
+  lutador.proporcao = { vida: lutador.vida, vidaMaxima, parte };
 }
 
 // Pontos colocados no menu e ainda não confirmados.
