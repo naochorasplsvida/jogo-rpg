@@ -1,0 +1,113 @@
+// Molduras da barra de vida e da de XP, desenhadas em pixels, uma vez só. Quem se mexe são as peças
+// da página por baixo delas (interface.js). Cada pixel do desenho ocupa 2 na tela (estilo.css).
+const PRETO = '#1a1423';
+const OURO = { luz: '#f7dc85', meio: '#dba53c', sombra: '#a8692a' };
+const CORES_CORACAO = {
+  o: PRETO, r: '#e0354b', d: '#9c1c34', w: '#ffd9d0', e: '#b3263a', c: '#3a0d18', s: '#cfd6e4', g: '#6d5560', G: '#4a3843',
+};
+
+const CORACAO = [
+  '..oooo...oooo..', '.orrrro.orrrro.', 'orwwrrrorrrrrdo', 'orwrrrrrrrrrrdo', 'orrrrrrrrrrrrdo',
+  'orrrrrrrrrrrrdo', 'orrrrrrrrrrrddo', '.orrrrrrrrrddo.', '..orrrrrrrddo..', '...orrrrrddo...',
+  '....orrrddo....', '.....orddo.....', '......odo......', '.......o.......',
+];
+const FERIDO = [
+  CORACAO,
+  [ // rachado
+    '..oooo...oooo..', '.orrrro.orrrro.', 'orwwrrrorrrrrdo', 'orwrrrrcrrrrrdo', 'orrrrrccrrrrrdo',
+    'orrrrrcrrrrrrdo', 'orrrrrccrrrrddo', '.orrrrrcrrrddo.', '..orrrrrrrddo..', '...orrrrrddo...',
+    '....orrrddo....', '.....orddo.....', '......odo......', '.......o.......',
+  ],
+  [ // costurado
+    '..oooo...oooo..', '.oeeeeo.orrrro.', 'oewweeeorrrrrdo', 'oeweeeecrrrrrdo', 'oeeeessssrrrrdo',
+    'oeeeeecrrrrrrdo', 'oeeeessssrrrddo', '.oeeeeecrrrddo.', '..oeeessssddo..', '...oeeecrddo...',
+    '....oeecddo....', '.....oeddo.....', '......odo......', '.......o.......',
+  ],
+  [ // em pedaços
+    '..oooo...oooo..', '.oeeeeo.o..rro.', 'oewweeoo.orrrdo', 'oeweeo.orrccrdo', 'oeeeeeo.occrrdo',
+    'occeeeo.orrrrdo', 'oeecceo.orrrdo.', '.oeeeco.orrdo.r', '..oeeeo.orddo..', '.r.oeeo.oddo...',
+    '....oeo.odo..d.', '..e..oo.oo.....', '......o.o...r..', '...............',
+  ],
+  [ // partido, sem vida
+    '.oooo.....oooo.', 'oggggo...oggggo', 'ogggggo.oggggGo', 'oggggo..oggggGo', 'ogggggo..ogggGo',
+    'oggggggo.ogggGo', 'oggggo..oggGGo.', '.oggggo..ogGo..', '..ogggo.ogGo...', '...oggo.oGo....',
+    '....ogo.oo.....', '.....oo........', '......o........', '...............',
+  ],
+];
+
+const caneta = (tela) => {
+  const ctx = tela.getContext('2d');
+  return (cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
+};
+
+function disco(ponto, cor, cx, cy, raio) {
+  for (let dy = -raio; dy <= raio; dy++) {
+    const meia = Math.floor(Math.sqrt(raio * raio - dy * dy + raio * 0.7));
+    ponto(cor, cx - meia, cy + dy, meia * 2 + 1);
+  }
+}
+
+export function pintarCoracao(tela, feridas) {
+  tela.getContext('2d').clearRect(0, 0, tela.width, tela.height);
+  const ponto = caneta(tela);
+  FERIDO[feridas].forEach((linha, y) => [...linha].forEach((letra, x) => {
+    if (letra !== '.') ponto(CORES_CORACAO[letra], x, y);
+  }));
+}
+
+// Medalhão à esquerda e barra com ponta à direita. O miolo da barra fica vazado.
+export function pintarMolduraDaVida(tela) {
+  const ponto = caneta(tela);
+  // Enfeites no meio da barra, em cima e embaixo.
+  for (const [y, passo, cor] of [[5, 1, OURO.luz], [25, -1, OURO.sombra]]) {
+    [6, 8, 10].forEach((largura, i) => {
+      ponto(PRETO, 61 - largura / 2, y + i * passo, largura);
+      if (i) ponto(i === 1 ? cor : OURO.meio, 62 - largura / 2, y + i * passo, largura - 2);
+    });
+  }
+  ponto(PRETO, 20, 8, 76); ponto(PRETO, 20, 22, 76);
+  ponto(OURO.luz, 20, 9, 76); ponto(OURO.sombra, 20, 21, 76);
+  ponto(PRETO, 20, 10, 76); ponto(PRETO, 20, 20, 76);
+  ponto(OURO.meio, 57, 8, 8); ponto(OURO.meio, 57, 22, 8);
+  // Ponta: os cantos fecham em degraus.
+  [[95, 10], [96, 11], [97, 12]].forEach(([x, y]) => {
+    const altura = 31 - y * 2;
+    ponto(PRETO, x - 1, y, 1, altura); ponto(OURO.meio, x, y, 1, altura); ponto(PRETO, x + 1, y, 1, altura);
+    ponto(PRETO, x, y - 1); ponto(PRETO, x, 31 - y);
+  });
+  ponto(PRETO, 94, 10, 1, 2); ponto(PRETO, 94, 19, 1, 2);
+  ponto(PRETO, 98, 13, 4, 5); ponto(PRETO, 102, 14, 1, 3); ponto(PRETO, 103, 15);
+  ponto(OURO.luz, 98, 14, 3); ponto(OURO.meio, 98, 15, 5); ponto(OURO.sombra, 98, 16, 3);
+  // Pontas do medalhão.
+  for (let i = 0; i < 4; i++) {
+    for (const [x, y, w, h] of [[15 - i, i, i * 2 + 1, 1], [15 - i, 30 - i, i * 2 + 1, 1], [i, 15 - i, 1, i * 2 + 1]]) {
+      ponto(PRETO, x, y, w, h);
+      if (i) ponto(OURO.meio, w > 1 ? x + 1 : x, h > 1 ? y + 1 : y, w > 1 ? w - 2 : 1, h > 1 ? h - 2 : 1);
+    }
+  }
+  disco(ponto, PRETO, 15, 15, 12);
+  disco(ponto, OURO.sombra, 15, 15, 11);
+  disco(ponto, OURO.meio, 15, 14, 10);
+  ponto(OURO.luz, 11, 4, 9);
+  disco(ponto, PRETO, 15, 15, 9);
+  disco(ponto, '#6b4536', 15, 15, 8);
+  disco(ponto, '#8d6350', 15, 14, 7);
+}
+
+// Placa "XP" à esquerda, barra dividida em partes e moeda do nível à direita.
+export function pintarMolduraDoXp(tela) {
+  const ponto = caneta(tela);
+  ponto(PRETO, 13, 3, 52); ponto(PRETO, 13, 11, 52);
+  ponto(OURO.luz, 13, 4, 52); ponto(OURO.sombra, 13, 10, 52);
+  for (let x = 20; x < 63; x += 6) ponto('rgba(26, 20, 35, 0.45)', x, 5, 1, 5);
+  ponto(PRETO, 1, 2, 13, 11); ponto(PRETO, 0, 3, 15, 9);
+  ponto(OURO.meio, 1, 3, 13, 9);
+  ponto(OURO.luz, 2, 3, 11); ponto(OURO.sombra, 2, 11, 11);
+  ['w.w.ww.', 'w.w.w.w', '.w..ww.', 'w.w.w..', 'w.w.w..'].forEach((linha, y) => [...linha].forEach((letra, x) => {
+    if (letra === 'w') ponto(PRETO, 4 + x, 5 + y);
+  }));
+  disco(ponto, PRETO, 70, 7, 7);
+  disco(ponto, OURO.meio, 70, 7, 6);
+  disco(ponto, '#b8501f', 70, 7, 5);
+  disco(ponto, '#d9702b', 70, 6, 4);
+}

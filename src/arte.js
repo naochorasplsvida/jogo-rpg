@@ -155,6 +155,8 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);
   pintar(desenhos, 'pixel', ['ww', 'ww']);
   pintarAviso(desenhos, 'muito-longe', MUITO_LONGE);
+  pintarAviso(desenhos, 'level-up', LEVEL_UP, FOGO);
+  pintarAviso(desenhos, 'mais-um', MAIS_UM, FOGO);
   pintarDirecional(novaTela(desenhos, 'direcional', LADO_DIRECIONAL, LADO_DIRECIONAL), novaTela(desenhos, 'direcional-pino', LADO_PINO, LADO_PINO), tamanhoDirecional);
   juntarDesenhos(cena, desenhos);
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
@@ -219,12 +221,33 @@ const MUITO_LONGE = [
   'w...w.w.w.w..w..w.w....w...w.w.w..w.w.w.w..',
   'w...w.www.w..w..www....www.www.w..w.www.www',
 ];
-function pintarAviso(desenhos, nome, linhas) {
+const LEVEL_UP = [
+  'ww....wwwww.ww.ww.wwwww.ww.......ww.ww.wwww.',
+  'ww....ww....ww.ww.ww....ww.......ww.ww.ww.ww',
+  'ww....ww....ww.ww.ww....ww.......ww.ww.ww.ww',
+  'ww....wwww..ww.ww.wwww..ww.......ww.ww.wwww.',
+  'ww....ww....ww.ww.ww....ww.......ww.ww.ww...',
+  'wwwww.ww.....www..ww....wwwww....wwwww.ww...',
+  'wwwww.wwwww...w...wwwww.wwwww.....www..ww...',
+];
+const MAIS_UM = [ // com uma seta verde ao lado
+  '.......ww...a..',
+  '..w...www..aaa.',
+  '..w....ww.aaaaa',
+  'wwwww..ww..aaa.',
+  '..w....ww..aaa.',
+  '..w....ww..aaa.',
+  '......wwww.....',
+];
+const FOGO = ['#ffe45c', '#ffd23f', '#ffb52e', '#ff9226', '#f56a24', '#e04526', '#c22a2a']; // uma cor por linha
+function pintarAviso(desenhos, nome, linhas, cores = []) {
   const ctx = novaTela(desenhos, nome, linhas[0].length + 2, linhas.length + 2);
-  for (const [cor, borda] of [['#1a1423', 1], ['#fff', 0]]) {
-    ctx.fillStyle = cor;
+  for (const borda of [1, 0]) {
     linhas.forEach((linha, y) => [...linha].forEach((letra, x) => {
-      if (letra === 'w') ctx.fillRect(x + 1 - borda, y + 1 - borda, 1 + borda * 2, 1 + borda * 2);
+      if (letra === '.') return;
+      const cor = letra === 'a' ? '#4fd13b' : cores[y] ?? '#fff';
+      ctx.fillStyle = borda ? '#1a1423' : cor;
+      ctx.fillRect(x + 1 - borda, y + 1 - borda, 1 + borda * 2, 1 + borda * 2);
     }));
   }
 }

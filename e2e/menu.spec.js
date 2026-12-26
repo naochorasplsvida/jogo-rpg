@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, lerDirecional, lerEstado } from './ajuda.js';
+import { abrir, avancar, lerDirecional, lerEstado, pararRelogio } from './ajuda.js';
 
 const tocar = (alvo) => alvo.click();
 const botao = (page, name) => page.getByRole('button', { name, exact: true });
@@ -309,7 +309,9 @@ test('depois da vitória dá para continuar jogando e recomeçar pela pausa', as
     const cena = window.jogo.scene.getScene('jogo');
     for (const goblin of [...cena.goblins]) cena.derrotarGoblin(goblin);
   });
-  await expect(page.getByRole('heading', { name: 'Vitória' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vitória' })).toBeHidden(); // espera os avisos de nível
+  await expect(page.getByRole('heading', { name: 'Vitória' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#nivel')).toHaveText('3');
   await expect(botao(page, 'Jogar de novo')).toBeVisible();
   await expect(botao(page, 'Continuar jogando')).toBeDisabled(); // espera 0,6 s, para não apertar sem querer
   await expect(botao(page, 'Continuar jogando')).toBeEnabled();
@@ -317,6 +319,7 @@ test('depois da vitória dá para continuar jogando e recomeçar pela pausa', as
   await tocar(botao(page, 'Continuar jogando'));
   await expect(page.locator('#painel')).toBeHidden();
   expect(await lerEstado(page)).toMatchObject({ fase: 'jogando', goblins: [] });
+  await expect(page.locator('#nivel')).toHaveText('3'); // continuar mantém o nível
 
   // O herói continua andando e golpeando.
   const antes = (await lerEstado(page)).heroi;
@@ -330,6 +333,7 @@ test('depois da vitória dá para continuar jogando e recomeçar pela pausa', as
   await tocar(botao(page, 'Pausar'));
   await tocar(botao(page, 'Jogar de novo'));
   await expect.poll(async () => (await lerEstado(page)).goblins.length).toBe(7);
+  await expect(page.locator('#nivel')).toHaveText('1');
   expect((await lerEstado(page)).fase).toBe('jogando');
   await tocar(botao(page, 'Pausar'));
   await expect(botao(page, 'Continuar')).toBeVisible();
@@ -349,15 +353,63 @@ test('ao levar dano, a barra desce e o coração pulsa, menos com "Menos animaç
   expect(await ferir()).toBe(1);
   await expect(page.locator('#vida-texto')).toHaveText('85 / 100');
   await expect(page.locator('#vida-cheia')).toHaveCSS('transform', 'matrix(0.85, 0, 0, 1, 0, 0)');
-  // Com a vida em 0, a cor atrás do coração continua: sem ela, sobra um vão escuro.
-  const atrasDoCoracao = (vida) => page.evaluate((v) => {
+  // Atrás do coração há sempre o medalhão, mesmo com a vida em 0: nada de vão escuro.
+  const semVao = (vida) => page.evaluate((v) => {
     window.jogo.registry.get('interface').mostrarVida(v, 100);
-    const { content, backgroundImage } = getComputedStyle(document.getElementById('vida-barra'), '::before');
-    return content !== 'none' && backgroundImage.includes('gradient');
+    const moldura = document.getElementById('vida-moldura').getContext('2d');
+    return [...moldura.getImageData(8, 15, 15, 1).data].every((n, i) => (i % 4 === 3 ? n === 255 : true))
+      && moldura.getImageData(15, 15, 1, 1).data[0] > 100;
   }, vida);
-  expect(await atrasDoCoracao(0)).toBe(true);
-  expect(await atrasDoCoracao(85)).toBe(true);
+  expect(await semVao(0)).toBe(true);
+  // O desenho do coração é diferente em cada faixa de vida.
+  const desenhos = await page.evaluate(() => [100, 85, 50, 20, 0].map((vida) => {
+    window.jogo.registry.get('interface').mostrarVida(vida, 100);
+    return document.getElementById('coracao').toDataURL();
+  }));
+  expect(new Set(desenhos).size).toBe(5);
+  await expect(page.locator('#vida')).toHaveClass('baixa'); // laranja
+  await semVao(85);
+  await expect(page.locator('#vida')).not.toHaveClass('baixa');
   await page.waitForTimeout(450);
   await page.evaluate(() => { window.jogo.registry.get('configuracoes').poucaAnimacao = true; });
   expect(await ferir()).toBe(0);
+});
+
+test('subir de nível: "Level UP", depois "+1" sobre o herói, e só então o número muda', async ({ page }) => {
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await pararRelogio(page);
+  const derrotar = () => page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.derrotarGoblin(cena.goblins[0]);
+  });
+  const ver = () => page.evaluate(() => {
+    const { levelUp, maisUm, heroi } = window.jogo.scene.getScene('jogo');
+    return {
+      levelUp: levelUp.visible,
+      maisUm: maisUm.visible && Math.abs(maisUm.x - heroi.x) <= 1 && maisUm.y < heroi.y,
+      nivel: document.getElementById('nivel').textContent,
+      xp: Number(document.getElementById('xp').getAttribute('aria-valuenow')),
+      vida: heroi.lutador.vida,
+    };
+  });
+  await page.evaluate(() => window.jogo.scene.getScene('jogo').ferirHeroi(40));
+  await derrotar();
+  await avancar(page, 20);
+  expect(await ver()).toEqual({ levelUp: false, maisUm: false, nivel: '1', xp: 50, vida: 60 });
+  await derrotar();
+  await avancar(page, 1000);
+  expect(await ver()).toEqual({ levelUp: true, maisUm: false, nivel: '1', xp: 100, vida: 100 });
+  // A pausa segura o aviso.
+  await tocar(botao(page, 'Pausar'));
+  await avancar(page, 3000);
+  await page.waitForTimeout(700);
+  await tocar(botao(page, 'Continuar'));
+  await avancar(page, 100);
+  expect((await ver()).levelUp).toBe(true);
+  await avancar(page, 600);
+  expect(await ver()).toMatchObject({ levelUp: false, maisUm: true, nivel: '1' });
+  await avancar(page, 1000);
+  expect(await ver()).toEqual({ levelUp: false, maisUm: false, nivel: '2', xp: 0, vida: 100 });
+  expect(erros).toEqual([]);
 });

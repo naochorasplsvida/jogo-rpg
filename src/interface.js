@@ -1,5 +1,7 @@
 // Barra de vida, contador e painéis em HTML, por cima do jogo.
 import { PADRAO, TAMANHO } from './configuracoes.js';
+import { pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp } from './hud.js';
+import { feridasDoCoracao } from './regras/progresso.js';
 
 const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
 
@@ -20,6 +22,9 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   let espera = 0;
   let restantes = 0; // goblins vivos
   let vidaAtual = 0;
+
+  pintarMolduraDaVida(el('vida-moldura'));
+  pintarMolduraDoXp(el('xp-moldura'));
 
   // Tecla segurada não vira clique repetido.
   for (const escolha of [botao, recomecar]) {
@@ -168,11 +173,28 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       barra.classList.toggle('baixa', vida <= maxima * 0.3);
       for (const parte of ['vida-cheia', 'vida-rastro']) el(parte).style.transform = `scaleX(${vida / maxima})`;
       el('vida-texto').textContent = `${vida} / ${maxima}`;
+      pintarCoracao(el('coracao'), feridasDoCoracao(vida, maxima));
       if (vida < vidaAtual && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
         el('coracao').animate({ transform: ['scale(1)', 'scale(1.35)', 'scale(.9)', 'scale(1)'] }, 380);
-        el('vida-barra').animate({ transform: ['none', 'translateX(-4px)', 'translateX(3px)', 'translateX(-2px)', 'none'] }, 260);
+        el('vida').animate({ transform: ['none', 'translateX(-4px)', 'translateX(3px)', 'translateX(-2px)', 'none'] }, 260);
       }
       vidaAtual = vida;
+    },
+    // `parte` vai de 0 a 1: quanto do nível já foi feito.
+    mostrarXp(nivel, parte) {
+      const barra = el('xp');
+      barra.setAttribute('aria-valuemax', 100);
+      barra.setAttribute('aria-valuenow', Math.floor(parte * 100));
+      barra.setAttribute('aria-valuetext', `Nível ${nivel}, ${Math.floor(parte * 100)}% para o próximo`);
+      el('xp-cheio').style.transform = `scaleX(${parte})`;
+      const numero = el('nivel');
+      if (numero.textContent === String(nivel)) return;
+      const subiu = nivel > Number(numero.textContent) && numero.textContent;
+      numero.textContent = nivel;
+      numero.classList.toggle('longo', nivel > 99);
+      if (subiu && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
+        numero.animate({ transform: ['scale(1)', 'scale(1.7)', 'scale(1)'] }, 400);
+      }
     },
     mostrarGoblins(quantos) {
       restantes = quantos;

@@ -58,7 +58,7 @@ test('girar a tela mantém o jogo e os controles visíveis', async ({ page }) =>
   await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
-  await expect.poll(() => page.locator('canvas').boundingBox())
+  await expect.poll(() => page.locator('#jogo canvas').boundingBox())
     .toEqual({ x: 0, y: 0, width: height, height: width });
   await expect(page.locator('#atacar')).toBeInViewport({ ratio: 1 });
   await expect.poll(async () => (await lerDirecional(page)).centro).toEqual({ x: 80, y: width - 84 }); // continua no canto
@@ -82,12 +82,12 @@ test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
   await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   await expect(page.locator('#fps')).toHaveText(/^[1-9]\d* FPS$/);
   await page.evaluate(() => { document.getElementById('fps').textContent = '144 FPS'; });
-  for (const tamanho of [page.viewportSize(), { width: 567, height: 1120 }, { width: 320, height: 568 }]) {
+  for (const tamanho of [page.viewportSize(), { width: 567, height: 1120 }, { width: 501, height: 900 }, { width: 361, height: 740 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(tamanho);
     const fps = await page.locator('#fps').boundingBox();
     expect(fps.x >= 0 && fps.x + fps.width <= tamanho.width).toBe(true);
     await expect.poll(async () => (await lerDirecional(page)).centro.y).toBe(tamanho.height - 84);
-    for (const seletor of ['#vida', '#goblins', 'direcional', '#atacar', '#pausar']) {
+    for (const seletor of ['#vida', '#xp', '#goblins', 'direcional', '#atacar', '#pausar']) {
       const c = seletor === 'direcional' ? await lerDirecional(page) : await page.locator(seletor).boundingBox();
       const cobre = fps.x < c.x + c.width && c.x < fps.x + fps.width
         && fps.y < c.y + c.height && c.y < fps.y + fps.height;
@@ -176,7 +176,7 @@ test('com o direcional escondido, o herói continua andando e o painel não atra
   expect(await lerDirecional(page)).toBeNull();
   const caixa = async (seletor) => page.locator(seletor).boundingBox();
   const painel = await caixa('#diagnostico');
-  for (const seletor of ['#vida', '#goblins', '#fps', '#pausar', '#atacar']) {
+  for (const seletor of ['#vida', '#xp', '#goblins', '#fps', '#pausar', '#atacar']) {
     const c = await caixa(seletor);
     const cobre = painel.x < c.x + c.width && c.x < painel.x + painel.width
       && painel.y < c.y + c.height && c.y < painel.y + painel.height;
