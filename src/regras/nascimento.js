@@ -3,7 +3,7 @@ import { centroDoTile } from './mapa.js';
 
 export const NASCIMENTO = {
   primeiro: 2000, // ms até o primeiro, depois de continuar
-  intervalo: 8000, // e entre um goblin novo e o seguinte
+  intervalo: 4000, // e entre um goblin novo e o seguinte
   maximo: 10, // vivos ao mesmo tempo
   distancia: 160, // 10 quadrados: menos que isso é perto demais do herói
   margem: 24, // distância, em pixels, da borda do que a câmera mostra

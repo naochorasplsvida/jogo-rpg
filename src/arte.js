@@ -119,8 +119,21 @@ const ESCUDOS = [
 ];
 // Estrelas em volta da cabeça do herói atordoado, em dois quadros.
 const TONTO = [
-  ['.y...........', 'ywy.......y..', '.y...y...ywy.', '....ywy...y..', '.....y.......'],
-  ['.....y.......', '.y..ywy......', 'ywy..y....y..', '.y.......ywy.', '..........y..'],
+  ['........y........', '.......ywy.......', '.y......y......y.', 'ywy...........ywy', '.y.............y.'],
+  ['.y.............y.', 'ywy.....y.....ywy', '.y.....ywy.....y.', '........y........', '.................'],
+];
+const CORES_TONTO = { y: '#ffd84d', w: '#ffffff', k: '#1a1423' };
+// Clarão da espada no escudo, em dois quadros.
+const IMPACTO = [
+  ['....w....', '....w....', '..y.w.y..', '...www...', 'wwwwwwwww', '...www...', '..y.w.y..', '....w....', '....w....'],
+  ['w...y...w', '.y.....y.', '.........', '.........', 'y.......y', '.........', '.........', '.y.....y.', 'w...y...w'],
+];
+// Pedaços do escudo quebrado: aro, tábua inteira, tábua partida e lasca.
+const DESTROCOS = [
+  ['.kkkk.', 'kssssk', 'kSkkSk', '.k..k.'],
+  ['.kk.', 'kMMk', 'kMmk', 'kMmk', 'kmmk', '.kk.'],
+  ['.kkk.', 'kMMmk', 'kmmk.', '.kk..'],
+  ['kk.', 'kMk', '.kk'],
 ];
 
 const CORES_PEIXE = { k: '#7a3b1e', o: '#f08a3c', O: '#ffc27a', w: '#1a1423' };
@@ -161,7 +174,9 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintar(desenhos, 'faca', FACA);
   pintar(desenhos, 'punho', PUNHO);
   pintarQuadros(desenhos, 'escudo', ESCUDOS, CORES);
-  pintarQuadros(desenhos, 'tonto', TONTO, CORES);
+  pintarQuadros(desenhos, 'tonto', TONTO.map(contornar), CORES_TONTO);
+  pintarQuadros(desenhos, 'impacto', IMPACTO, CORES_TONTO);
+  pintarQuadros(desenhos, 'destroco', DESTROCOS, CORES);
   pintarQuadros(desenhos, 'peixe', PEIXE, CORES_PEIXE);
   pintarQuadros(desenhos, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
@@ -224,6 +239,16 @@ function pintar(desenhos, nome, linhas, cores = CORES) {
     ctx.fillStyle = cores[letra];
     ctx.fillRect(x, y, 1, 1);
   }));
+}
+
+// Põe um contorno (k) só nos quatro lados de cada pixel; nos cantos, desenhos pequenos virariam uma bola.
+function contornar(linhas) {
+  const vazia = '.'.repeat(linhas[0].length + 2);
+  const maior = [vazia, ...linhas.map((linha) => `.${linha}.`), vazia];
+  const cheio = (x, y) => (maior[y]?.[x] ?? '.') !== '.';
+  return maior.map((linha, y) => [...linha].map((letra, x) => (
+    letra === '.' && (cheio(x - 1, y) || cheio(x + 1, y) || cheio(x, y - 1) || cheio(x, y + 1)) ? 'k' : letra
+  )).join(''));
 }
 
 // Texto em pixels, com contorno escuro para se ler sobre qualquer chão.

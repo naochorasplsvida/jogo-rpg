@@ -485,20 +485,42 @@ test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói
   const golpear = () => page.evaluate(() => {
     const cena = window.jogo.scene.getScene('jogo');
     cena.mirar = () => ({ direcao: { x: 1, y: 0 } });
+    const sorteio = Math.random;
+    Math.random = () => 0.1; // defende
     cena.atacar();
+    Math.random = sorteio;
     const { lutador, escudo } = window.goblin;
     return { vida: lutador.vida, escudo: lutador.escudo, desenho: escudo?.frame.name };
   });
-  expect(await golpear()).toEqual({ vida: 80, escudo: 180, desenho: 'escudo-0' });
+  const por = (mudancas) => page.evaluate((m) => {
+    Object.assign(window.goblin.lutador, { estado: 'perseguindo', defendeEm: 0, golpesVistos: 0 }, m);
+  }, mudancas);
+  const contar = (nome) => page.evaluate((n) => (
+    window.jogo.scene.getScene('jogo').children.list.filter((o) => o.frame?.name.startsWith(n)).length
+  ), nome);
+  expect(await golpear()).toEqual({ vida: 80, escudo: 110, desenho: 'escudo-0' });
+  expect(await contar('impacto')).toBe(1); // o clarão da pancada
   await avancar(page, 600);
-  expect(await golpear()).toEqual({ vida: 60, escudo: 180, desenho: 'escudo-0' }); // ainda não pode defender de novo
-  await page.evaluate(() => {
-    const { lutador } = window.goblin;
-    Object.assign(lutador, { escudo: 110, estado: 'perseguindo', defendeEm: 0 });
-  });
-  expect(await golpear()).toEqual({ vida: 60, escudo: 90, desenho: 'escudo-1' });
-  await page.evaluate(() => { Object.assign(window.goblin.lutador, { escudo: 20, defendeEm: 0 }); });
+  // As animações da Phaser seguem o relógio de verdade, não o do teste.
+  const some = (nome) => expect.poll(async () => { await avancar(page, 10); return contar(nome); }, { intervals: [15], timeout: 20_000 }).toBe(0);
+  await some('impacto');
+  await page.evaluate(() => { window.goblin.lutador.defendeEm = window.jogo.scene.getScene('jogo').agora + 100; });
+  expect(await golpear()).toEqual({ vida: 60, escudo: 110, desenho: 'escudo-0' }); // ainda não pode defender de novo
+  await por({ escudo: 80 });
+  expect(await golpear()).toEqual({ vida: 60, escudo: 60, desenho: 'escudo-1' });
+
+  // Três golpes seguidos: fica em guarda e defende tudo.
+  await por({ golpesVistos: 2 });
+  for (const escudo of [40, 20]) {
+    expect(await golpear()).toEqual({ vida: 60, escudo, desenho: 'escudo-1' });
+    expect(await page.evaluate(() => window.goblin.lutador.estado)).toBe('guarda');
+    await avancar(page, 600);
+  }
+  // Quebrar durante o "!" de um golpe de escudo também funciona, e os pedaços caem e depois somem.
+  await page.evaluate(() => { window.goblin.golpeDeEscudo = true; });
   expect(await golpear()).toEqual({ vida: 60, escudo: 0, desenho: undefined });
+  expect(await contar('destroco')).toBe(6);
+  await some('destroco');
 
   // Golpe de escudo de verdade, com o sorteio do atordoamento a favor do goblin.
   await page.evaluate(() => {
@@ -510,7 +532,7 @@ test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói
     window.sorteio = Math.random;
     Math.random = () => 0.1;
   });
-  for (let i = 0; i < 60 && await page.evaluate(() => window.outro.lutador.escudo) === 200; i++) await avancar(page, 20);
+  for (let i = 0; i < 60 && await page.evaluate(() => window.outro.lutador.escudo) === 130; i++) await avancar(page, 20);
   const atordoado = await page.evaluate(() => {
     Math.random = window.sorteio;
     const cena = window.jogo.scene.getScene('jogo');
@@ -519,11 +541,53 @@ test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói
     window.x = cena.heroi.x;
     return { escudo: window.outro.lutador.escudo, vida: cena.heroi.lutador.vida, estrelas: cena.tonto.visible };
   });
-  expect(atordoado).toEqual({ escudo: 190, vida: 85, estrelas: true });
+  expect(atordoado).toEqual({ escudo: 120, vida: 85, estrelas: true });
   const andou = () => page.evaluate(() => window.x - window.jogo.scene.getScene('jogo').heroi.x);
   await avancar(page, 400);
   expect(await andou()).toBeLessThan(1);
   await avancar(page, 300);
   expect(await andou()).toBeGreaterThan(5);
+  expect(erros).toEqual([]);
+});
+
+test('o escudo fica no braço em todas as direções, e em guarda o goblin anda 10% mais devagar', async ({ page }) => {
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await pararRelogio(page);
+  const medidas = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const goblin = cena.goblins.find((g) => g.escudo && g.nomeArma === 'punho');
+    const lados = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([x, y]) => {
+      cena.animar(goblin, false, { x, y });
+      goblin.mira = Math.atan2(y, x);
+      let maior = 0;
+      goblin.golpeDeEscudo = true;
+      for (let i = 0; i <= 20; i++) {
+        goblin.golpeAte = cena.agora + i * 12;
+        cena.posicionarEscudo(goblin);
+        maior = Math.max(maior, Math.hypot(goblin.escudo.x - goblin.x, goblin.escudo.y - goblin.y));
+      }
+      goblin.golpeAte = 0;
+      goblin.golpeDeEscudo = false;
+      cena.posicionarEscudo(goblin);
+      return { lado: goblin.lado, naFrente: goblin.escudo.depth > goblin.depth, dx: goblin.escudo.x - goblin.x, maior };
+    });
+    const rapidez = (estado) => {
+      goblin.lutador.estado = estado;
+      goblin.defesaAte = 0;
+      const de = { x: cena.heroi.x + 100, y: cena.heroi.y + 4 };
+      goblin.body.reset(de.x, de.y - 4);
+      cena.moverGoblin(goblin, de, { x: cena.heroi.x, y: cena.heroi.y + 4 });
+      return goblin.body.velocity.length();
+    };
+    return { lados, parte: rapidez('guarda') / rapidez('perseguindo') };
+  });
+  expect(medidas.lados.map(({ lado, naFrente }) => [lado, naFrente])).toEqual([
+    ['frente', true], ['lado', true], ['lado', true], ['costas', false],
+  ]);
+  expect(medidas.lados[1].dx).toBeGreaterThan(0); // para onde ele olha
+  expect(medidas.lados[2].dx).toBeLessThan(0);
+  for (const { maior } of medidas.lados) expect(maior).toBeLessThan(9);
+  expect(medidas.parte).toBeCloseTo(0.9, 2);
   expect(erros).toEqual([]);
 });

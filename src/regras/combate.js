@@ -27,13 +27,23 @@ export const GOBLIN = {
 };
 
 export const ESCUDO = {
-  durabilidade: 200,
+  durabilidade: 130,
   espera: 800, // depois de defender, até poder defender de novo
-  erguido: 220, // quanto dura o gesto de defender
+  erguido: 400, // quanto dura o gesto de defender
+  velocidade: 0.9, // do goblin que anda com o escudo erguido
+  // Atingido durante o "!", com que chance ele defende ou leva o golpe sem parar o ataque.
+  // No que sobra, erra a defesa: leva o golpe e perde o ataque.
+  noAviso: { defende: 0.6, continua: 0.2 },
+  chanceDeDefender: 0.8, // fora do "!"
+  // Golpes seguidos do herói por perto fazem o goblin segurar o escudo erguido até eles pararem.
+  insistencia: { golpes: 3, intervalo: 700, distancia: 64, guarda: 1000 },
   chanceDeAtacar: 0.5, // sem arma, quantos ataques são com o escudo; os outros são socos
   gasto: 10, // durabilidade perdida em cada golpe de escudo que acerta
   chanceDeAtordoar: 0.2,
   atordoa: 500, // quanto tempo o herói fica sem andar nem atacar
+  atordoaDeNovo: 1200, // quando o novo atordoamento vem logo depois do anterior
+  logoDepois: 2000, // contado do fim do anterior
+  protecao: 3000, // depois do atordoamento longo, sem poder ser atordoado
 };
 
 // Tipos de goblin e a chance de cada um no sorteio (a soma é 100).
@@ -100,17 +110,44 @@ export function criarGoblin({ escudo = false, cacador = false } = {}) {
     cacador,
     escudo: escudo ? ESCUDO.durabilidade : 0,
     defendeEm: 0, // quando pode defender de novo
+    golpesVistos: 0,
+    ultimoVisto: -Infinity,
   };
 }
 
-// Tenta aparar um golpe do herói. Se der, o dano vai todo para o escudo. Durante o "!" e atordoado,
-// o goblin está aberto. Defender não interrompe o que ele estava fazendo.
-export function defender(goblin, dano, agora) {
-  const atento = goblin.estado === 'perseguindo' || goblin.estado === 'descansando';
-  if (!goblin.escudo || !atento || agora < goblin.defendeEm) return false;
+// O goblin vê cada golpe do herói por perto, mesmo os que não o alcançam. Depois de alguns seguidos,
+// larga o que estava fazendo e fica em guarda.
+export function perceberGolpe(goblin, agora) {
+  if (!goblin.escudo || goblin.estado === 'parado') return;
+  const { golpes, intervalo, guarda } = ESCUDO.insistencia;
+  goblin.golpesVistos = agora - goblin.ultimoVisto <= intervalo ? goblin.golpesVistos + 1 : 1;
+  goblin.ultimoVisto = agora;
+  if (goblin.golpesVistos < golpes) return;
+  goblin.estado = 'guarda';
+  goblin.ate = agora + guarda;
+}
+
+// O que ele faz com um golpe que o alcança: 'defende', 'continua' (leva o dano, mas o ataque dele sai)
+// ou 'erra' (leva o dano e é interrompido).
+export function reagir(goblin, agora, sorteio = Math.random()) {
+  if (!goblin.escudo) return 'erra';
+  if (goblin.estado === 'guarda') return 'defende';
+  let reacao = 'erra';
+  if (goblin.estado === 'preparando') {
+    const { defende, continua } = ESCUDO.noAviso;
+    if (sorteio < defende) reacao = 'defende';
+    else if (sorteio < defende + continua) reacao = 'continua';
+  } else if (goblin.estado === 'perseguindo' || goblin.estado === 'descansando') {
+    if (sorteio < ESCUDO.chanceDeDefender) reacao = 'defende';
+  }
+  return reacao === 'defende' && agora < goblin.defendeEm ? 'erra' : reacao;
+}
+
+// O dano vai todo para o escudo. Defender durante o "!" troca o ataque pela defesa.
+export function aparar(goblin, dano, agora) {
   goblin.escudo = Math.max(0, goblin.escudo - dano);
   goblin.defendeEm = agora + ESCUDO.espera;
-  return true;
+  if (goblin.estado === 'preparando' || (!goblin.escudo && goblin.estado === 'guarda')) goblin.estado = 'perseguindo';
 }
 
 export const atacaComEscudo = (goblin, armado, sorteio = Math.random()) => (
@@ -121,6 +158,16 @@ export const atacaComEscudo = (goblin, armado, sorteio = Math.random()) => (
 export function baterComEscudo(goblin, sorteio = Math.random()) {
   goblin.escudo = Math.max(0, goblin.escudo - ESCUDO.gasto);
   return sorteio < ESCUDO.chanceDeAtordoar;
+}
+
+// `ate` é quando acaba, ou acabou, o último atordoamento do herói. Devolve o mesmo objeto se ele não puder
+// ser atordoado agora: já está, ou acabou de sair do atordoamento longo.
+export const SEM_ATORDOAR = { ate: -Infinity, livreAte: -Infinity };
+export function atordoarHeroi(anterior, agora) {
+  if (agora < anterior.ate || agora < anterior.livreAte) return anterior;
+  if (agora - anterior.ate > ESCUDO.logoDepois) return { ate: agora + ESCUDO.atordoa, livreAte: -Infinity };
+  const ate = agora + ESCUDO.atordoaDeNovo;
+  return { ate, livreAte: ate + ESCUDO.protecao };
 }
 
 export function atordoar(goblin, agora) {
@@ -148,7 +195,7 @@ export function pensarGoblin(goblin, { distancia, ve }, agora) {
       goblin.estado = 'descansando';
       goblin.ate = agora + GOBLIN.descanso;
       return true;
-    default: // descansando ou atordoado
+    default: // descansando, atordoado ou em guarda
       if (agora >= goblin.ate) goblin.estado = 'perseguindo';
       return false;
   }

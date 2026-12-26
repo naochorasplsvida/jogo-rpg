@@ -4,15 +4,15 @@ import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
-import { avancarPassos, criarPassos } from '../regras/passos.js';
+import { PASSADA, PASSADA_HEROI, avancarPassos, criarPassos } from '../regras/passos.js';
 import { XP, criarProgresso, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
 import { NASCIMENTO, escolherNascimento } from '../regras/nascimento.js';
 import {
-  ESCUDO, GOBLIN, HEROI, PRIMEIROS, atacaComEscudo, atordoar, baterComEscudo, criarGoblin, criarLutador, defender,
-  escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano, sortearTipo,
+  ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo,
+  criarGoblin, criarLutador, escolherAlvo, golpeAcerta, pensarGoblin, perceberGolpe, reagir, sofrerDano, sortearTipo,
 } from '../regras/combate.js';
 
 const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
@@ -29,8 +29,8 @@ const MAOS = {
   costas: { x: 3.5, y: 4, angulo: 0.9 },
   lado: { x: 0.5, y: 4, angulo: 0.25 },
 };
-// O escudo fica na outra mão. No desenho de costas, o corpo cobre parte dele.
-const MAO_DO_ESCUDO = { frente: { x: 4.5, y: 3 }, costas: { x: -5, y: 3 }, lado: { x: 4, y: 3 } };
+// O escudo fica preso ao outro braço, sempre do lado para onde o goblin olha. Só de costas o corpo o cobre.
+const MAO_DO_ESCUDO = { frente: { x: 4, y: 3 }, costas: { x: -4, y: 2 }, lado: { x: 3, y: 3 } };
 const INVESTIDA = { ida: 75, volta: 50 }; // velocidades do goblin sem arma ao socar
 const QUADRADOS_VISIVEIS = 12; // no lado menor da tela
 
@@ -48,7 +48,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.proximoAtaque = 0;
     this.venceu = false; // depois da vitória, novos goblins aparecem e ela não se repete
     this.proximoGoblin = 0;
-    this.atordoadoAte = 0; // o herói não anda nem ataca
+    this.atordoamento = SEM_ATORDOAR; // o herói não anda nem ataca
     this.progresso = criarProgresso();
     this.nivelNaHud = this.progresso.nivel; // sobe só depois dos avisos
     this.subidaDesde = null; // quando começaram os avisos de Level UP
@@ -223,7 +223,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.agora += this.passo;
     if (this.fase === 'jogando') {
       this.moverHeroi();
-      if (this.agora < this.atordoadoAte) {
+      if (this.agora < this.atordoamento.ate) {
         this.entrada.ataqueFeito(); // toques durante o atordoamento não ficam guardados
       } else if (this.agora >= this.proximoAtaque) {
         if (this.entrada.querAtacar() || this.agora < this.toqueAte) this.atacar();
@@ -269,7 +269,7 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   moverHeroi() {
-    const { x, y } = this.agora < this.atordoadoAte ? { x: 0, y: 0 } : this.entrada.direcao();
+    const { x, y } = this.agora < this.atordoamento.ate ? { x: 0, y: 0 } : this.entrada.direcao();
     this.mover(this.heroi, x * HEROI.velocidade, y * HEROI.velocidade);
     const andando = Boolean(x || y);
     // Durante o golpe, o herói continua virado para onde mirou, mesmo andando.
@@ -300,10 +300,15 @@ export default class CenaJogo extends Phaser.Scene {
     this.girarEspada(angulo);
 
     for (const goblin of [...this.goblins]) {
+      const { lutador } = goblin;
       const alvo = pes(goblin);
-      if (!golpeAcerta(origem, angulo, alvo, HEROI) || !livre(alvo)) continue;
-      if (defender(goblin.lutador, HEROI.dano, this.agora)) this.aparar(goblin, origem, alvo);
-      else if (sofrerDano(goblin.lutador, HEROI.dano, this.agora)) this.ferirGoblin(goblin, origem, alvo);
+      const distancia = Math.hypot(alvo.x - origem.x, alvo.y - origem.y);
+      if (distancia > ESCUDO.insistencia.distancia || !livre(alvo)) continue;
+      perceberGolpe(lutador, this.agora);
+      if (!golpeAcerta(origem, angulo, alvo, HEROI)) continue;
+      const reacao = reagir(lutador, this.agora);
+      if (reacao === 'defende') this.aparar(goblin, origem, alvo);
+      else if (sofrerDano(lutador, HEROI.dano, this.agora)) this.ferirGoblin(goblin, origem, alvo, reacao === 'continua');
     }
   }
 
@@ -336,12 +341,54 @@ export default class CenaJogo extends Phaser.Scene {
     });
   }
 
-  // O escudo se ergue na direção do golpe e solta lascas. O goblin não recua nem perde o ataque.
+  // O escudo se ergue na direção do golpe, com um clarão e lascas onde a espada bate.
   aparar(goblin, origem, alvo) {
+    aparar(goblin.lutador, HEROI.dano, this.agora);
     goblin.mira = Math.atan2(origem.y - alvo.y, origem.x - alvo.x);
     goblin.defesaAte = this.agora + ESCUDO.erguido;
-    this.soltarLascas(goblin.escudo, 4);
+    this.posicionarEscudo(goblin);
+    const { x, y } = goblin.escudo;
+    this.mostrarImpacto(x + Math.cos(goblin.mira) * 3, y + Math.sin(goblin.mira) * 3);
+    this.soltarLascas(goblin.escudo, 6);
     this.conferirEscudo(goblin);
+  }
+
+  mostrarImpacto(x, y) {
+    const clarao = this.add.image(x, y, ARTE, 'impacto-0').setDepth(9998);
+    const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
+    this.time.delayedCall(calmo ? 120 : 70, () => {
+      if (calmo) clarao.destroy();
+      else clarao.setFrame('impacto-1');
+    });
+    if (!calmo) this.tweens.add({ targets: clarao, scale: { from: 0.8, to: 1.4 }, duration: 150, onComplete: () => clarao.destroy() });
+  }
+
+  // Os pedaços saltam do escudo, caem em volta dos pés do goblin e somem depois de um tempo no chão.
+  derrubarDestrocos({ x, y }, chao) {
+    const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
+    [0, 1, 2, 3, 1, 3].forEach((desenho, i) => {
+      const fimX = x + (i - 2.5) * 5 + Phaser.Math.Between(-2, 2);
+      const fimY = chao + Phaser.Math.Between(-2, 5);
+      const giro = Phaser.Math.Between(-2, 2) * 90; // em quartos de volta, para os pixels continuarem retos
+      const pedaco = this.add.image(fimX, fimY, ARTE, `destroco-${desenho}`).setDepth(fimY - 6).setAngle(giro);
+      if (!calmo) {
+        const altura = 10 + i * 2;
+        pedaco.setPosition(x, y);
+        this.tweens.addCounter({
+          from: 0,
+          to: 1,
+          duration: 380 + i * 25,
+          onUpdate: (tween) => {
+            const parte = tween.getValue();
+            pedaco.setPosition(
+              x + (fimX - x) * parte,
+              y + (fimY - y) * parte - Math.sin(parte * Math.PI) * altura,
+            ).setAngle(giro + Math.round((1 - parte) * 4) * 90);
+          },
+        });
+      }
+      this.tweens.add({ targets: pedaco, alpha: 0, delay: 2200, duration: 500, onComplete: () => pedaco.destroy() });
+    });
   }
 
   soltarLascas({ x, y }, quantas) {
@@ -352,22 +399,27 @@ export default class CenaJogo extends Phaser.Scene {
   // Rachado na metade da durabilidade. Em zero, quebra, e o goblin continua lutando sem ele.
   conferirEscudo(goblin) {
     const { escudo } = goblin.lutador;
+    if (!goblin.escudo) return;
     if (escudo <= ESCUDO.durabilidade / 2) goblin.escudo.setFrame('escudo-1');
     if (escudo > 0) return;
     this.soltarLascas(goblin.escudo, 14);
+    this.derrubarDestrocos(goblin.escudo, pes(goblin).y + 3);
     goblin.escudo.destroy();
     goblin.escudo = null;
+    goblin.golpeDeEscudo = false;
   }
 
-  ferirGoblin(goblin, origem, alvo) {
+  // `firme`: leva o dano, mas não recua nem para o ataque que já tinha começado.
+  ferirGoblin(goblin, origem, alvo, firme = false) {
     this.faiscas.setParticleTint(0x7cb342);
     this.faiscas.explode(this.opcoes.poucaAnimacao ? 3 : 8, goblin.x, goblin.y);
     if (goblin.lutador.vida <= 0) {
       this.derrotarGoblin(goblin);
       return;
     }
-    atordoar(goblin.lutador, this.agora);
     goblin.piscarAte = this.agora + 90;
+    if (firme) return;
+    atordoar(goblin.lutador, this.agora);
     const distancia = Math.hypot(alvo.x - origem.x, alvo.y - origem.y) || 1;
     goblin.empurrao = {
       x: ((alvo.x - origem.x) / distancia) * 120,
@@ -477,6 +529,10 @@ export default class CenaJogo extends Phaser.Scene {
     }
   }
 
+  defendendo({ escudo, lutador, defesaAte }) {
+    return Boolean(escudo) && (lutador.estado === 'guarda' || this.agora < defesaAte);
+  }
+
   moverGoblin(goblin, origem, alvo) {
     if (this.agora < goblin.empurrao.ate) {
       goblin.golpeAte = 0; // levar um golpe interrompe o ataque
@@ -494,8 +550,14 @@ export default class CenaJogo extends Phaser.Scene {
       this.animar(goblin, false, frente);
       return;
     }
+    const emGuarda = goblin.lutador.estado === 'guarda';
+    if (emGuarda && Math.hypot(alvo.x - origem.x, alvo.y - origem.y) <= GOBLIN.distanciaAtaque) {
+      goblin.setVelocity(0, 0);
+      this.animar(goblin, false, { x: alvo.x - origem.x, y: alvo.y - origem.y });
+      return;
+    }
     let destino = null;
-    if (goblin.lutador.estado === 'perseguindo') {
+    if (emGuarda || goblin.lutador.estado === 'perseguindo') {
       destino = caminhoLivre(this.mapa, origem, alvo, FOLGA)
         ? alvo
         : proximoPasso(this.mapa, this.distancias, origem, alvo);
@@ -508,12 +570,15 @@ export default class CenaJogo extends Phaser.Scene {
       this.animar(goblin, false);
       return;
     }
-    this.mover(goblin, (dx / distancia) * GOBLIN.velocidade, (dy / distancia) * GOBLIN.velocidade);
+    const velocidade = GOBLIN.velocidade * (this.defendendo(goblin) ? ESCUDO.velocidade : 1);
+    this.mover(goblin, (dx / distancia) * velocidade, (dy / distancia) * velocidade);
     this.animar(goblin, true, { x: dx, y: dy });
   }
 
   atordoarHeroi() {
-    this.atordoadoAte = this.agora + ESCUDO.atordoa;
+    const novo = atordoarHeroi(this.atordoamento, this.agora);
+    if (novo === this.atordoamento) return;
+    this.atordoamento = novo;
     this.longeAte = 0;
     this.toqueAte = 0;
   }
@@ -567,7 +632,7 @@ export default class CenaJogo extends Phaser.Scene {
     const { x, y, ultimo } = personagem;
     const distancia = Math.hypot(x - ultimo.x, y - ultimo.y);
     personagem.ultimo = { x, y };
-    let quadro = avancarPassos(personagem.passos, distancia, andando, this.passo);
+    let quadro = avancarPassos(personagem.passos, distancia, andando, this.passo, personagem === this.heroi ? PASSADA_HEROI : PASSADA);
     // Só duas poses: um pé na frente, depois o outro.
     if (this.opcoes.poucaAnimacao && quadro !== null) quadro = quadro < 4 ? 0 : 4;
     personagem.setFrame(`${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
@@ -604,11 +669,11 @@ export default class CenaJogo extends Phaser.Scene {
       this.longe.setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y) - 11).setAlpha(Math.min(1, restaAviso / 200));
     }
 
-    const tonto = this.fase === 'jogando' && this.agora < this.atordoadoAte;
+    const tonto = this.fase === 'jogando' && this.agora < this.atordoamento.ate;
     this.tonto.setVisible(tonto);
     if (tonto) {
       const quadro = this.opcoes.poucaAnimacao || this.menosMovimento ? 0 : Math.floor(this.agora / 120) % 2;
-      this.tonto.setFrame(`tonto-${quadro}`).setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y) - 7);
+      this.tonto.setFrame(`tonto-${quadro}`).setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y) - 9);
     }
 
     this.desenharSubida();
@@ -675,11 +740,13 @@ export default class CenaJogo extends Phaser.Scene {
     const mao = MAO_DO_ESCUDO[lado];
     let avanco = 0;
     if (goblin.golpeDeEscudo && this.agora < goblin.golpeAte) {
-      avanco = Math.sin((1 - (goblin.golpeAte - this.agora) / GOBLIN.golpe) * Math.PI) * 7;
+      avanco = Math.sin((1 - (goblin.golpeAte - this.agora) / GOBLIN.golpe) * Math.PI) * 4; // mais que isso, o escudo se solta do braço
     } else if (goblin.golpeDeEscudo && lutador.estado === 'preparando') {
       avanco = -2 * Math.min(1, 1 - (lutador.ate - this.agora) / GOBLIN.preparo);
-    } else if (this.agora < goblin.defesaAte) {
-      avanco = 3;
+    } else if (this.defendendo(goblin)) {
+      // Logo depois da pancada, o escudo é empurrado contra o corpo e volta.
+      const desdeGolpe = this.agora - (goblin.defesaAte - ESCUDO.erguido);
+      avanco = desdeGolpe < 90 ? 0 : 2;
     }
     escudo
       .setPosition(
