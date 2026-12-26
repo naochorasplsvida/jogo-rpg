@@ -7,6 +7,9 @@ import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { NASCIMENTO, escolherNascimento } from '../src/regras/nascimento.js';
+import {
+  STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, podeSomar, pontosLivres, sortearGolpe,
+} from '../src/regras/atributos.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
   ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, TIPOS, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
@@ -452,4 +455,42 @@ test('goblin caçador vem de qualquer distância', () => {
   const goblin = criarGoblin({ cacador: true });
   pensarGoblin(goblin, { distancia: 600, ve: false }, 0);
   assert.equal(goblin.estado, 'perseguindo');
+});
+
+test('status: sem pontos, o herói é o de sempre; cada ponto confirmado muda os números', () => {
+  const personagem = criarPersonagem();
+  assert.deepEqual(calcularAtributos(personagem), { dano: 20, vidaMaxima: 100, velocidade: 82, critico: 0.05 });
+  assert.equal(pontosLivres(personagem), 0);
+  personagem.nivel = 5;
+  assert.equal(pontosLivres(personagem), 12); // 3 por nível
+  const rascunho = criarRascunho();
+  Object.assign(rascunho, { forca: 7, constituicao: 2, agilidade: 1, sorte: 2 });
+  assert.equal(calcularAtributos(personagem).dano, 20); // antes de confirmar, nada muda
+  assert.equal(podeSomar(personagem, rascunho, 'forca'), false); // os pontos acabaram
+  assert.equal(confirmarRascunho(personagem, rascunho), true);
+  assert.equal(confirmarRascunho(personagem, rascunho), false); // não aplica duas vezes
+  assert.equal(pontosLivres(personagem), 0);
+  const { dano, vidaMaxima, velocidade, critico } = calcularAtributos(personagem);
+  assert.deepEqual([dano, vidaMaxima, Math.round(velocidade * 100), critico], [27, 110, 8282, 0.09]);
+});
+
+test('status: Agilidade e Sorte têm limite, e não dá para gastar mais pontos do que se tem', () => {
+  const personagem = criarPersonagem({ nivel: 40, xp: 0, status: { agilidade: 30, sorte: 21 } });
+  const rascunho = criarRascunho();
+  assert.equal(podeSomar(personagem, rascunho, 'agilidade'), false);
+  assert.equal(podeSomar(personagem, rascunho, 'sorte'), true);
+  rascunho.sorte = 1;
+  assert.equal(podeSomar(personagem, rascunho, 'sorte'), false);
+  assert.equal(STATUS.forca.maximo, undefined);
+  rascunho.forca = 1000;
+  assert.equal(confirmarRascunho(personagem, rascunho), false);
+  assert.equal(personagem.status.forca, 0);
+  // Dados estragados não dão pontos de graça.
+  assert.deepEqual(criarPersonagem({ nivel: 2, xp: 0, status: { forca: 4 } }).status, criarRascunho());
+  assert.equal(criarPersonagem({ nivel: 3, xp: 0, status: { forca: -5, sorte: 'x', agilidade: 2 } }).status.agilidade, 2);
+});
+
+test('golpe crítico: dobra o dano, conforme a chance', () => {
+  assert.deepEqual(sortearGolpe({ dano: 23, critico: 0.11 }, 0.1), { dano: 46, critico: true });
+  assert.deepEqual(sortearGolpe({ dano: 23, critico: 0.11 }, 0.11), { dano: 23, critico: false });
 });

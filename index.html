@@ -58,7 +58,27 @@
   <div id="zona-mover"></div>
   <button id="atacar" type="button" tabindex="-1">Atacar</button>
 
+  <button id="abrir-personagem" type="button" tabindex="-1" aria-label="Personagem"></button>
   <button id="pausar" type="button" tabindex="-1" aria-label="Pausar"><i></i></button>
+
+  <div id="personagem" role="dialog" aria-label="Personagem" hidden>
+    <div class="janela">
+      <div class="topo">
+        <div role="tablist">
+          <button id="guia-status" type="button" role="tab" aria-selected="true" aria-controls="status">Status</button>
+        </div>
+        <button id="fechar-personagem" type="button" aria-label="Fechar"></button>
+      </div>
+      <div id="status" role="tabpanel" aria-labelledby="guia-status">
+        <p class="resumo">
+          <span>Nível <canvas id="nivel-personagem" class="numero" width="18" height="9"></canvas></span>
+          <span>Pontos para usar <canvas id="pontos-livres" class="numero" width="18" height="9"></canvas></span>
+        </p>
+        <div id="lista-status"></div>
+        <button id="confirmar-status" class="botao" type="button">Confirmar</button>
+      </div>
+    </div>
+  </div>
 
   <div id="painel" role="dialog" aria-labelledby="titulo-painel" aria-describedby="texto-painel" hidden>
     <div class="caixa">
@@ -102,12 +122,14 @@
           <dl class="so-toque">
             <div><dt>Andar</dt><dd>Arraste o dedo no lado esquerdo da tela</dd></div>
             <div><dt>Atacar</dt><dd>Toque em Atacar ou segure para repetir. O herói se vira para o goblin mais perto</dd></div>
-            <div><dt>Pausar</dt><dd>Botão no canto direito, no alto</dd></div>
+            <div><dt>Pausar</dt><dd>Botão no alto, à direita</dd></div>
+            <div><dt>Status</dt><dd>Botão com o rosto do herói</dd></div>
           </dl>
           <dl class="so-teclado">
             <div><dt>Andar</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas</dd></div>
             <div><dt>Atacar</dt><dd><kbd>Clique esquerdo</kbd> na direção do cursor; segure para repetir</dd></div>
             <div><dt>Pausar</dt><dd><kbd>Esc</kbd> ou botão no canto</dd></div>
+            <div><dt>Status</dt><dd><kbd>I</kbd> ou botão ao lado da pausa</dd></div>
           </dl>
         </div>
         <div id="desenvolvimento" role="tabpanel" aria-labelledby="guia-desenvolvimento" hidden>

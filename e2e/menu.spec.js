@@ -598,3 +598,100 @@ test('o escudo fica no braço em todas as direções, e em guarda o goblin anda 
   expect(medidas.parte).toBeCloseTo(0.9, 2);
   expect(erros).toEqual([]);
 });
+
+const lerHeroi = (page) => page.evaluate(() => {
+  const { atributos, heroi, agora, fase, personagem } = window.jogo.scene.getScene('jogo');
+  const { vida, vidaMaxima } = heroi.lutador;
+  return { ...atributos, vida, vidaMaxima, agora, fase, status: { ...personagem.status } };
+});
+const subirPara = (page, nivel) => page.evaluate((n) => {
+  const cena = window.jogo.scene.getScene('jogo');
+  cena.atualizarGoblins = () => {};
+  cena.personagem.nivel = cena.nivelNaHud = n;
+  cena.mostrarXp();
+  cena.menu.marcarPontos();
+}, nivel);
+
+test('menu do personagem: abre, pausa, distribui pontos e fecha', async ({ page }) => {
+  const erros = await abrir(page);
+  await expect(page.locator('#abrir-personagem')).toBeHidden(); // só na partida
+  await page.keyboard.press('i');
+  await expect(page.locator('#personagem')).toBeHidden();
+  await tocar(botao(page, 'Jogar'));
+  await subirPara(page, 2);
+  const abridor = page.locator('#abrir-personagem');
+  await expect(abridor).toHaveClass(/com-pontos/);
+  await tocar(abridor);
+  await expect(page.locator('#personagem')).toBeVisible();
+  const { agora } = await lerHeroi(page);
+  await page.waitForTimeout(200);
+  expect((await lerHeroi(page)).agora).toBe(agora); // parado
+
+  const linha = (nome) => page.locator(`[data-status="${nome}"]`);
+  const mais = (nome) => linha(nome).locator('.mais');
+  const menos = (nome) => linha(nome).locator('.menos');
+  await expect(page.locator('#pontos-livres')).toHaveText('3');
+  await expect(menos('forca')).toBeDisabled();
+  await expect(botao(page, 'Confirmar')).toBeDisabled();
+  await tocar(mais('forca'));
+  await tocar(mais('forca'));
+  await expect(linha('forca').locator('.efeito')).toHaveText('Dano 20 → 22');
+  await tocar(menos('forca'));
+  await tocar(mais('constituicao'));
+  await tocar(mais('agilidade'));
+  await expect(page.locator('#pontos-livres')).toHaveText('0');
+  await expect(mais('sorte')).toBeDisabled();
+  expect(await lerHeroi(page)).toMatchObject({ dano: 20, vidaMaxima: 100 }); // ainda não vale
+  await tocar(botao(page, 'Confirmar'));
+  expect(await lerHeroi(page)).toMatchObject({ dano: 21, vidaMaxima: 105, vida: 105 });
+  await expect(menos('forca')).toBeDisabled(); // confirmado não volta
+  await expect(abridor).not.toHaveClass(/com-pontos/);
+  await expect(page.locator('#vida-texto')).toHaveText('105 / 105');
+
+  await tocar(page.getByRole('button', { name: 'Fechar' }));
+  await expect(page.locator('#personagem')).toBeHidden();
+  await expect.poll(async () => (await lerHeroi(page)).agora).toBeGreaterThan(agora);
+
+  // Pelo teclado: I abre e fecha; Esc fecha sem abrir a pausa.
+  await page.keyboard.press('i');
+  await expect(page.locator('#personagem')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#personagem')).toBeHidden();
+  await expect(page.locator('#painel')).toBeHidden();
+  await page.keyboard.press('i');
+  await page.keyboard.press('i');
+  await expect(page.locator('#personagem')).toBeHidden();
+  expect((await lerHeroi(page)).fase).toBe('jogando');
+  expect(erros).toEqual([]);
+});
+
+test('mais Força dá mais dano no goblin, o crítico dobra, e uma partida nova recomeça os status', async ({ page }) => {
+  await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await pararRelogio(page);
+  const golpear = (sorteio) => page.evaluate((valor) => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const goblin = cena.goblins.find((g) => !g.escudo);
+    goblin.body.reset(cena.heroi.x + 18, cena.heroi.y);
+    goblin.lutador.vida = 80;
+    cena.mirar = () => ({ direcao: { x: 1, y: 0 } });
+    const antes = Math.random;
+    Math.random = () => valor;
+    cena.atacar();
+    Math.random = antes;
+    return 80 - goblin.lutador.vida;
+  }, sorteio);
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.personagem.nivel = 2;
+    cena.personagem.status.forca = 3;
+    cena.atualizarAtributos();
+  });
+  await avancar(page, 20);
+  expect(await golpear(0.5)).toBe(23);
+  await avancar(page, 700);
+  expect(await golpear(0.01)).toBe(46);
+  await page.evaluate(() => window.jogo.scene.getScene('jogo').scene.restart());
+  await avancar(page, 50);
+  expect(await lerHeroi(page)).toMatchObject({ dano: 20, status: { forca: 0 } });
+});

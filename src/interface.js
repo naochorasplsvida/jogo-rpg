@@ -1,5 +1,6 @@
 // Barra de vida, contador e painéis em HTML, por cima do jogo.
 import { PADRAO, TAMANHO } from './configuracoes.js';
+import { ligarGuias } from './guias.js';
 import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNumero } from './hud.js';
 import { feridasDoCoracao } from './regras/progresso.js';
 
@@ -47,26 +48,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     el('fps').hidden = !configuracoes.valores.mostrarFps;
     el('opcao-direcional').hidden = !configuracoes.valores.diagnostico;
   };
-  const guias = [...ajustes.querySelectorAll('[role="tab"]')];
-  const escolherGuia = (escolhida) => {
-    for (const guia of guias) {
-      const ativa = guia === escolhida;
-      guia.setAttribute('aria-selected', ativa);
-      guia.tabIndex = ativa ? 0 : -1; // no teclado, as setas trocam de guia
-      el(guia.getAttribute('aria-controls')).hidden = !ativa;
-    }
-    escolhida.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  };
-  guias.forEach((guia, i) => {
-    guia.addEventListener('click', () => escolherGuia(guia));
-    guia.addEventListener('keydown', ({ key }) => {
-      const passo = { ArrowRight: 1, ArrowLeft: -1 }[key];
-      if (!passo) return;
-      const outra = guias[(i + passo + guias.length) % guias.length];
-      escolherGuia(outra);
-      outra.focus();
-    });
-  });
+  ligarGuias(ajustes);
   // No toque, o navegador já arrasta a faixa das guias; no mouse, é preciso fazer aqui.
   const faixa = ajustes.querySelector('.guias');
   const marcarBordas = () => {

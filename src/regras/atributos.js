@@ -1,0 +1,75 @@
+// Status do personagem. Tudo é sempre calculado do zero, valor base + pontos + itens: nada se soma ao
+// valor atual, para não sobrar bônus de um item que já saiu.
+import { HEROI } from './combate.js';
+import { criarProgresso } from './progresso.js';
+
+export const PONTOS_POR_NIVEL = 3;
+
+// `porPonto` é quanto cada ponto acrescenta a `base`; `maximo`, quantos pontos valem, contando os itens.
+export const STATUS = {
+  forca: { nome: 'Força', efeito: 'Dano', base: HEROI.dano, porPonto: 1, unidade: '' },
+  constituicao: { nome: 'Constituição', efeito: 'Vida', base: HEROI.vida, porPonto: 5, unidade: '' },
+  agilidade: { nome: 'Agilidade', efeito: 'Velocidade', base: 100, porPonto: 1, unidade: '%', maximo: 30 },
+  sorte: { nome: 'Sorte', efeito: 'Crítico', base: HEROI.critico * 100, porPonto: 2, unidade: '%', maximo: 22 },
+};
+export const NOMES_STATUS = Object.keys(STATUS);
+const semPontos = () => Object.fromEntries(NOMES_STATUS.map((nome) => [nome, 0]));
+const somar = (pontos) => NOMES_STATUS.reduce((soma, nome) => soma + pontos[nome], 0);
+
+export const pontosGanhos = (nivel) => (nivel - 1) * PONTOS_POR_NIVEL;
+export const pontosLivres = ({ nivel, status }) => pontosGanhos(nivel) - somar(status);
+
+// Hoje nada é gravado. Para salvar no futuro, basta guardar este objeto e passá-lo aqui em CenaJogo.init.
+// O que vier estragado, ou com mais pontos do que o nível dá, volta a zero e os pontos ficam livres.
+export function criarPersonagem(guardado) {
+  const { nivel, xp } = criarProgresso(guardado);
+  const status = semPontos();
+  for (const nome of NOMES_STATUS) {
+    const valor = guardado?.status?.[nome];
+    if (Number.isSafeInteger(valor) && valor > 0) status[nome] = valor;
+  }
+  const cabe = somar(status) <= pontosGanhos(nivel);
+  return { nivel, xp, status: cabe ? status : semPontos() };
+}
+
+export const totalDe = (personagem, nome, rascunho) => personagem.status[nome] + (rascunho?.[nome] ?? 0);
+
+export function valorDe(nome, pontos) {
+  const { base, porPonto, maximo = Infinity } = STATUS[nome];
+  return base + porPonto * Math.min(pontos, maximo);
+}
+
+// O que vale na partida, com os pontos já confirmados.
+export function calcularAtributos(personagem) {
+  const valor = (nome) => valorDe(nome, totalDe(personagem, nome));
+  return {
+    dano: valor('forca'),
+    vidaMaxima: valor('constituicao'),
+    velocidade: HEROI.velocidade * valor('agilidade') / 100,
+    critico: valor('sorte') / 100,
+  };
+}
+
+// Pontos colocados no menu e ainda não confirmados.
+export const criarRascunho = semPontos;
+export const pontosNoRascunho = somar;
+
+export function podeSomar(personagem, rascunho, nome) {
+  const { maximo = Infinity } = STATUS[nome];
+  return somar(rascunho) < pontosLivres(personagem) && totalDe(personagem, nome, rascunho) < maximo;
+}
+
+export function confirmarRascunho(personagem, rascunho) {
+  if (!somar(rascunho) || somar(rascunho) > pontosLivres(personagem)) return false;
+  for (const nome of NOMES_STATUS) {
+    personagem.status[nome] += rascunho[nome];
+    rascunho[nome] = 0;
+  }
+  return true;
+}
+
+// Um sorteio por goblin atingido. Vale igual para o corpo e para o escudo dele.
+export function sortearGolpe({ dano, critico }, sorteio = Math.random()) {
+  const foiCritico = sorteio < critico;
+  return { dano: foiCritico ? dano * HEROI.danoCritico : dano, critico: foiCritico };
+}
