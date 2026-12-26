@@ -5,6 +5,7 @@ import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { avancarPassos, criarPassos } from '../regras/passos.js';
+import { XP, criarProgresso, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
@@ -16,6 +17,9 @@ const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
 const FOLGA = 5;
 const DURACAO_GOLPE = 150;
 const SOLTAR_DIAGONAL = 80;
+const SUBIDA = { levelUp: 1400, maisUm: 1000 }; // quanto dura cada aviso ao subir de nível
+// Deitado, o "Level UP" fica no alto, entre o contador de goblins e o FPS (em px da página).
+const NO_ALTO = { centro: 46, esquerda: 300, direita: 140 };
 const LONGE = { duracao: 900, repetir: 2000 }; // com o botão segurado, o aviso só volta depois de um tempo
 // Onde fica a mão direita do goblin em cada desenho, e para onde a arma aponta em repouso.
 const MAOS = {
@@ -38,6 +42,10 @@ export default class CenaJogo extends Phaser.Scene {
     this.tileDoHeroi = null;
     this.direcao = { x: 0, y: 1 };
     this.proximoAtaque = 0;
+    this.venceu = false;
+    this.progresso = criarProgresso();
+    this.nivelNaHud = this.progresso.nivel; // sobe só depois dos avisos
+    this.subidaDesde = null; // quando começaram os avisos de Level UP
     this.miraAte = 0;
     this.diagonal = { x: 0, y: 0, ate: 0 }; // última direção diagonal em que andou
     this.longeAte = 0; // até quando o "Muito longe" fica sobre o herói
@@ -77,6 +85,8 @@ export default class CenaJogo extends Phaser.Scene {
 
     this.avisos = this.add.graphics().setDepth(10000);
     this.longe = this.add.image(0, 0, ARTE, 'muito-longe').setOrigin(0.5, 1).setDepth(9999.5).setVisible(false);
+    this.levelUp = this.add.image(0, 0, ARTE, 'level-up').setScrollFactor(0).setDepth(10002).setVisible(false);
+    this.maisUm = this.add.image(0, 0, ARTE, 'mais-um').setOrigin(0.5, 1).setDepth(10001).setVisible(false);
     this.faiscas = this.add.particles(0, 0, ARTE, {
       frame: 'pixel',
       speed: { min: 25, max: 80 }, lifespan: 380, scale: { start: 1, end: 0 }, emitting: false,
@@ -86,6 +96,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (!this.scene.isActive('direcional')) this.scene.launch('direcional'); // continua ao recomeçar
     this.interface.mostrarVida(HEROI.vida, HEROI.vida);
     this.interface.mostrarGoblins(this.goblins.length);
+    this.mostrarXp();
   }
 
   pintarArte() {
@@ -188,6 +199,7 @@ export default class CenaJogo extends Phaser.Scene {
         this.entrada.ataqueFeito(); // cedo demais: este toque não fica guardado
       }
       this.atualizarGoblins();
+      this.atualizarSubida();
     }
     this.ambiente.atualizar(this.agora, this.passo);
     this.desenhar();
@@ -316,7 +328,59 @@ export default class CenaJogo extends Phaser.Scene {
     this.tweens.add({
       targets: goblin, alpha: 0, angle: 90, duration: 350, onComplete: () => goblin.destroy(),
     });
-    if (this.goblins.length === 0) this.terminar('vitoria');
+    this.ganharXp();
+    if (this.goblins.length === 0 && this.subidaDesde === null) this.terminar('vitoria');
+  }
+
+  ganharXp() {
+    if (ganharXp(this.progresso, XP.porGoblin)) {
+      const { lutador } = this.heroi;
+      lutador.vida = Math.min(lutador.vidaMaxima, lutador.vida + lutador.vidaMaxima * XP.cura);
+      this.interface.mostrarVida(lutador.vida, lutador.vidaMaxima);
+      this.subidaDesde ??= this.agora;
+    }
+    this.mostrarXp();
+  }
+
+  // Enquanto os avisos não terminam, a barra fica cheia e o número ainda é o de antes.
+  mostrarXp() {
+    const { nivel, xp } = this.progresso;
+    this.interface.mostrarXp(this.nivelNaHud, this.nivelNaHud < nivel ? 1 : xp / xpParaSubir(nivel));
+  }
+
+  // "Level UP" na tela, depois "+1" sobre o herói, e só então o número da HUD sobe.
+  atualizarSubida() {
+    if (this.subidaDesde === null || this.agora < this.subidaDesde + SUBIDA.levelUp + SUBIDA.maisUm) return;
+    this.nivelNaHud++;
+    this.subidaDesde = this.nivelNaHud < this.progresso.nivel ? this.agora : null;
+    this.mostrarXp();
+    // Se o último goblin deu o nível, a tela de vitória espera os avisos.
+    if (this.goblins.length === 0 && this.subidaDesde === null && !this.venceu) this.terminar('vitoria');
+  }
+
+  desenharSubida() {
+    const passou = this.subidaDesde === null || this.fase !== 'jogando' ? Infinity : this.agora - this.subidaDesde;
+    const naTela = passou < SUBIDA.levelUp;
+    const sobreHeroi = !naTela && passou < SUBIDA.levelUp + SUBIDA.maisUm;
+    this.levelUp.setVisible(naTela);
+    this.maisUm.setVisible(sobreHeroi);
+    const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
+    if (naTela) {
+      const { width, height, zoom } = this.cameras.main;
+      const metade = this.levelUp.width * zoom; // o aviso tem o dobro do tamanho do mapa
+      const cabeNoAlto = width > height && width >= NO_ALTO.esquerda + metade * 2 + NO_ALTO.direita;
+      const x = cabeNoAlto ? Math.max(width / 2, NO_ALTO.esquerda + metade) : width / 2;
+      const y = cabeNoAlto ? NO_ALTO.centro : height * 0.26;
+      const salto = calmo ? 1 : Phaser.Math.Easing.Back.Out(Math.min(1, passou / 250));
+      this.levelUp
+        .setPosition(width / 2 + (x - width / 2) / zoom, height / 2 + (y - height / 2) / zoom)
+        .setScale(2 * salto).setAlpha(Math.min(1, (SUBIDA.levelUp - passou) / 250));
+    } else if (sobreHeroi) {
+      const parte = (passou - SUBIDA.levelUp) / SUBIDA.maisUm;
+      this.maisUm
+        .setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y - (this.longe.visible ? 20 : 12) - (calmo ? 4 : parte * 10)))
+        .setAlpha(Math.min(1, (1 - parte) * 4));
+    }
   }
 
   atualizarGoblins() {
@@ -390,13 +454,19 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   terminar(resultado) {
+    this.venceu = resultado === 'vitoria';
     this.fase = 'fim';
     this.entrada.desligar();
     for (const personagem of [this.heroi, ...this.goblins]) {
       personagem.setVelocity(0, 0);
       this.animar(personagem, false);
     }
-    if (resultado === 'derrota') this.heroi.setAngle(90);
+    if (resultado === 'derrota') {
+      this.heroi.setAngle(90);
+      this.subidaDesde = null; // sem avisos na derrota: a HUD já mostra o nível certo
+      this.nivelNaHud = this.progresso.nivel;
+      this.mostrarXp();
+    }
     this.interface.mostrarPainel(resultado);
   }
 
@@ -453,6 +523,7 @@ export default class CenaJogo extends Phaser.Scene {
       this.longe.setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y) - 11).setAlpha(Math.min(1, restaAviso / 200));
     }
 
+    this.desenharSubida();
     this.avisos.clear();
     const espera = (this.proximoAtaque - this.agora) / HEROI.esperaAtaque;
     if (espera > 0 && this.fase === 'jogando') {

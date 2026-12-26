@@ -44,7 +44,7 @@ test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   }
   await tocar('touchEnd');
 
-  await expect(page.locator('#goblins')).toHaveText('Goblins: 6');
+  await expect(page.locator('#goblins')).toHaveAccessibleName('Goblins: 6');
   await page.waitForTimeout(150); // tempo para o quadro seguinte ao soltar
   const parado = await lerEstado(page);
   await page.waitForTimeout(300);
@@ -58,7 +58,7 @@ test('girar a tela mantém o jogo e os controles visíveis', async ({ page }) =>
   await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
-  await expect.poll(() => page.locator('canvas').boundingBox())
+  await expect.poll(() => page.locator('#jogo canvas').boundingBox())
     .toEqual({ x: 0, y: 0, width: height, height: width });
   await expect(page.locator('#atacar')).toBeInViewport({ ratio: 1 });
   await expect.poll(async () => (await lerDirecional(page)).centro).toEqual({ x: 80, y: width - 84 }); // continua no canto
@@ -82,12 +82,12 @@ test('o FPS aparece sem cobrir placar nem controles', async ({ page }) => {
   await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
   await expect(page.locator('#fps')).toHaveText(/^[1-9]\d* FPS$/);
   await page.evaluate(() => { document.getElementById('fps').textContent = '144 FPS'; });
-  for (const tamanho of [page.viewportSize(), { width: 567, height: 1120 }, { width: 320, height: 568 }]) {
+  for (const tamanho of [page.viewportSize(), { width: 567, height: 1120 }, { width: 501, height: 900 }, { width: 361, height: 740 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(tamanho);
     const fps = await page.locator('#fps').boundingBox();
     expect(fps.x >= 0 && fps.x + fps.width <= tamanho.width).toBe(true);
     await expect.poll(async () => (await lerDirecional(page)).centro.y).toBe(tamanho.height - 84);
-    for (const seletor of ['#vida', '#goblins', 'direcional', '#atacar', '#pausar']) {
+    for (const seletor of ['#vida', '#xp', '#goblins', 'direcional', '#atacar', '#pausar']) {
       const c = seletor === 'direcional' ? await lerDirecional(page) : await page.locator(seletor).boundingBox();
       const cobre = fps.x < c.x + c.width && c.x < fps.x + fps.width
         && fps.y < c.y + c.height && c.y < fps.y + fps.height;
@@ -176,7 +176,7 @@ test('com o direcional escondido, o herói continua andando e o painel não atra
   expect(await lerDirecional(page)).toBeNull();
   const caixa = async (seletor) => page.locator(seletor).boundingBox();
   const painel = await caixa('#diagnostico');
-  for (const seletor of ['#vida', '#goblins', '#fps', '#pausar', '#atacar']) {
+  for (const seletor of ['#vida', '#xp', '#goblins', '#fps', '#pausar', '#atacar']) {
     const c = await caixa(seletor);
     const cobre = painel.x < c.x + c.width && c.x < painel.x + painel.width
       && painel.y < c.y + c.height && c.y < painel.y + painel.height;
@@ -469,4 +469,34 @@ test('o direcional na diagonal usa o desenho da diagonal', async ({ page }) => {
     await expect.poll(async () => (await lerEstado(page)).virado).toBe(lado);
   }
   await tocar('touchEnd');
+});
+
+test('deitado, o "Level UP" fica no alto, sem cobrir a HUD nem o aviso de um goblin por cima do herói', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await expect.poll(async () => (await lerEstado(page)).fase).toBe('jogando');
+  const naTela = () => page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const { width, height, zoom } = cena.cameras.main;
+    cena.subidaDesde = cena.agora - 600;
+    cena.desenharSubida();
+    const { x, y, displayWidth, displayHeight } = cena.levelUp;
+    const w = displayWidth * zoom;
+    const h = displayHeight * zoom;
+    return { x: width / 2 + (x - width / 2) * zoom - w / 2, y: height / 2 + (y - height / 2) * zoom - h / 2, width: w, height: h, zoom };
+  });
+  for (const tamanho of [{ width: 1197, height: 485 }, { width: 863, height: 360 }]) {
+    await page.setViewportSize(tamanho);
+    await expect.poll(async () => (await lerDirecional(page)).centro.y).toBe(tamanho.height - 84);
+    const aviso = await naTela();
+    expect(aviso.y).toBeGreaterThanOrEqual(0);
+    // Goblin encostado por cima do herói: o "!" começa uns 34 pixels do mapa acima do centro.
+    expect(aviso.y + aviso.height).toBeLessThanOrEqual(tamanho.height / 2 - 34 * aviso.zoom);
+    for (const seletor of ['#vida', '#xp', '#goblins', '#fps', '#pausar']) {
+      const c = await page.locator(seletor).boundingBox();
+      const cobre = aviso.x < c.x + c.width && c.x < aviso.x + aviso.width
+        && aviso.y < c.y + c.height && c.y < aviso.y + aviso.height;
+      expect(cobre, `${seletor} em ${tamanho.width}`).toBe(false);
+    }
+  }
 });

@@ -37,6 +37,7 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade e tempos.
+- `src/regras/progresso.js`: XP por goblin, custo de cada nível, cura ao subir e quando o coração piora.
 - `src/regras/visao.js`: quem deixa paredes e árvores transparentes, e quantos blocos.
 - `src/regras/passos.js`: ritmo da animação de andar.
 - `src/regras/direcao.js`: qual desenho do herói vale para cada uma das 8 direções.

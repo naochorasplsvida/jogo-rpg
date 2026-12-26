@@ -6,6 +6,7 @@ import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/r
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
+import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
   GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano,
 } from '../src/regras/combate.js';
@@ -284,4 +285,28 @@ test('goblin: com arma tira mais vida do que sem', () => {
   for (const arma of GOBLIN.armas) assert.ok(GOBLIN.dano[arma] > 0, arma);
   assert.ok(GOBLIN.dano.adaga > GOBLIN.dano.punho);
   assert.ok(GOBLIN.dano.faca > GOBLIN.dano.punho);
+});
+
+test('XP: cada nível custa mais, a sobra continua e não há limite', () => {
+  assert.deepEqual([1, 2, 3].map(xpParaSubir), [20, 30, 40]);
+  const progresso = criarProgresso();
+  assert.equal(ganharXp(progresso, 10), 0);
+  assert.equal(ganharXp(progresso, 15), 1);
+  assert.deepEqual(progresso, { nivel: 2, xp: 5 });
+  assert.equal(ganharXp(progresso, 70), 2); // 25 para o nível 3, 40 para o 4 e sobram 5
+  assert.deepEqual(progresso, { nivel: 4, xp: 5 });
+  ganharXp(progresso, 1e6);
+  assert.ok(progresso.nivel > 100);
+});
+
+test('coração: inteiro só com a vida cheia e pior a cada faixa', () => {
+  assert.deepEqual([100, 85, 60, 30, 0].map((vida) => feridasDoCoracao(vida, 100)), [0, 1, 2, 3, 4]);
+});
+
+test('progresso: aceita o que um dia for guardado e ignora dados estragados', () => {
+  const guardado = JSON.parse(JSON.stringify({ nivel: 4, xp: 15 }));
+  assert.deepEqual(criarProgresso(guardado), { nivel: 4, xp: 15 });
+  for (const ruim of [null, {}, { nivel: 0, xp: 0 }, { nivel: '3', xp: 0 }, { nivel: 2, xp: -5 }, { nivel: 1, xp: 20 }]) {
+    assert.deepEqual(criarProgresso(ruim), { nivel: 1, xp: 0 });
+  }
 });
