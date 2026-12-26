@@ -278,6 +278,7 @@ test('a alavanca não se perde quando o celular corta o toque', async ({ page })
     passos.voltou = ler();
     window.dispatchEvent(new Event('blur'));
     passos.semFoco = ler();
+    window.jogo.registry.get('entrada').ligar(); // sair do jogo pausa; aqui, como em Continuar
     dedo('pointermove', 2, 152, 200);
     passos.moveuDepois = ler();
     dedo('pointerup', 2, 152, 200);
@@ -303,9 +304,9 @@ test('a alavanca não se perde quando o celular corta o toque', async ({ page })
   const parado = { x: 0, y: 0, pino: [0, 0] };
   expect(r.cortado).toEqual({ ...parado, centro: [100, 200] }); // para na hora, sem pular para o descanso
   expect(r.voltou).toEqual({ x: 1, y: 0, centro: [100, 200], pino: [48, 0] });
-  expect(r.semFoco).toEqual({ ...parado, centro: [100, 200] });
-  expect(r.moveuDepois).toEqual({ x: 1, y: 0, centro: [100, 200], pino: [48, 0] });
-  expect(r.solto).toEqual({ ...parado, centro: [100, 200] });
+  expect(r.semFoco).toEqual({ ...parado, centro: undefined });
+  expect(r.moveuDepois).toEqual({ ...parado, centro: [152, 200] }); // o dedo que ficou na tela vira uma alavanca nova
+  expect(r.solto).toEqual({ ...parado, centro: [152, 200] });
   expect(r.longe).toEqual({ ...parado, centro: [60, 300] });
   expect(r.passouOPrazo).toEqual({ ...parado, centro: undefined });
   expect(r.segundo).toEqual({ x: 0, y: 1, centro: [120, 200], pino: [0, 48] });

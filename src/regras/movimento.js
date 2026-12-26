@@ -82,6 +82,34 @@ export function contornarTroncos(centro, velocidade, troncos, dt, desvio) {
   return { x, y };
 }
 
+// O herói não atravessa goblins. Quem anda de frente para um deles para ao encostar; só quem já vai mais
+// de lado desliza em volta, senão empurrar o goblin levaria sozinho às costas dele. Afastar-se sempre dá.
+export const ENCOSTADO = CORPO * 2; // distância entre os dois
+export function pararNosGoblins(centro, velocidade, goblins, dt) {
+  let { x, y } = velocidade;
+  const alcance = ENCOSTADO + Math.hypot(x, y) * dt;
+  const perto = [];
+  for (const goblin of goblins) {
+    const nx = centro.x - goblin.x;
+    const ny = centro.y - goblin.y;
+    const distancia = Math.hypot(nx, ny) || 0.01;
+    if (distancia < alcance) perto.push({ x: nx / distancia, y: ny / distancia, folga: Math.max(0, distancia - ENCOSTADO) / dt });
+  }
+  for (let i = 0; i < 4; i++) {
+    let livre = true;
+    for (const n of perto) {
+      const aproximacao = -(x * n.x + y * n.y);
+      if (aproximacao <= n.folga + 0.01) continue;
+      livre = false;
+      const deFrente = aproximacao > Math.abs(x * n.y - y * n.x);
+      x = deFrente ? -n.x * n.folga : x + n.x * (aproximacao - n.folga);
+      y = deFrente ? -n.y * n.folga : y + n.y * (aproximacao - n.folga);
+    }
+    if (livre) return { x, y };
+  }
+  return { x: 0, y: 0 }; // apertado entre vários
+}
+
 // Um personagem empurrado por outro pode ir parar dentro de muro, água ou borda, de onde a colisão
 // comum não o tira mais. Devolve a posição permitida mais próxima da pedida: desliza em um dos
 // eixos ou volta para `livre`, a última posição boa. Posições são do canto de cima do corpo.

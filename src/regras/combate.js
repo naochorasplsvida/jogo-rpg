@@ -42,10 +42,23 @@ export const ESCUDO = {
   chanceDeAtacar: 0.5, // sem arma, quantos ataques são com o escudo; os outros são socos
   gasto: 10, // durabilidade perdida em cada golpe de escudo que acerta
   chanceDeAtordoar: 0.2,
-  atordoa: 500, // quanto tempo o herói fica sem andar nem atacar
-  atordoaDeNovo: 1200, // quando o novo atordoamento vem logo depois do anterior
-  logoDepois: 2000, // contado do fim do anterior
-  protecao: 3000, // depois do atordoamento longo, sem poder ser atordoado
+  atordoa: 800, // quanto tempo o herói fica sem andar nem atacar
+  protecao: 1000, // depois do atordoamento, sem poder ser atordoado de novo
+  virada: 500, // só defende quem já estava virado para o herói há este tempo
+  costas: (100 * Math.PI) / 180, // a partir deste desvio, o golpe vem pelas costas
+};
+
+// Contra-golpe: a resposta do goblin em guarda a quem ataca sem parar.
+export const CONTRA = {
+  chance: 0.5, // a cada golpe defendido em guarda
+  comEscudo: { semArma: 0.6, armado: 0.5 }, // chance de ser com o escudo; no resto, usa a mão ou a arma
+  dano: { menor: 3, maior: 5 }, // do escudo; mão e arma causam o dano de sempre
+  chanceDeAtordoar: 0.5, // só com o escudo
+  aviso: 150, // "!" curto: não dá tempo de sair segurando o botão
+  intervalo: 1200, // entre dois contra-golpes do mesmo goblin
+  folga: 100, // um toque dado até este tempo depois da espera ainda é atacar sem parar
+  alcance: 36, // durante o "!" ele avança, então quem recua não escapa
+  avanco: 110, // velocidade desse avanço
 };
 
 // Tipos de goblin e a chance de cada um no sorteio (a soma é 100).
@@ -114,6 +127,9 @@ export function criarGoblin({ escudo = false, cacador = false } = {}) {
     defendeEm: 0, // quando pode defender de novo
     golpesVistos: 0,
     ultimoVisto: -Infinity,
+    olhares: [{ angulo: Math.PI / 2, ate: Infinity }], // para onde olha e para onde olhou há pouco
+    contra: null, // o contra-golpe que está por vir
+    contraEm: 0, // quando pode contra-golpear de novo
   };
 }
 
@@ -129,11 +145,28 @@ export function perceberGolpe(goblin, agora) {
   goblin.ate = agora + guarda;
 }
 
+// Chamada sempre que o goblin olha para algum lado. Guarda para onde ele olhava antes, até deixar de importar.
+export function olhar(goblin, angulo, agora) {
+  const atual = goblin.olhares.at(-1);
+  if (atual.angulo === angulo) return;
+  atual.ate = agora;
+  goblin.olhares = goblin.olhares.filter(({ ate }) => agora - ate < ESCUDO.virada);
+  goblin.olhares.push({ angulo, ate: Infinity });
+}
+
+// Falso se o golpe vem pelas costas, ou viria se o goblin não tivesse se virado em cima da hora.
+export function estaDeFrente(goblin, angulo, agora) {
+  return goblin.olhares.every((olhado) => (
+    agora - olhado.ate >= ESCUDO.virada
+    || Math.cos(olhado.angulo - angulo) >= Math.cos(ESCUDO.costas)
+  ));
+}
+
 // O que ele faz com um golpe que o alcança: 'defende', 'continua' (leva o dano, mas o ataque dele sai)
 // ou 'erra' (leva o dano e é interrompido).
-export function reagir(goblin, agora, sorteio = Math.random()) {
+export function reagir(goblin, agora, sorteio = Math.random(), deFrente = true) {
   if (!goblin.escudo) return 'erra';
-  if (goblin.estado === 'guarda') return 'defende';
+  if (goblin.estado === 'guarda') return deFrente ? 'defende' : 'erra';
   let reacao = 'erra';
   if (goblin.estado === 'preparando') {
     const { defende, continua } = ESCUDO.noAviso;
@@ -142,7 +175,7 @@ export function reagir(goblin, agora, sorteio = Math.random()) {
   } else if (goblin.estado === 'perseguindo' || goblin.estado === 'descansando') {
     if (sorteio < ESCUDO.chanceDeDefender) reacao = 'defende';
   }
-  return reacao === 'defende' && agora < goblin.defendeEm ? 'erra' : reacao;
+  return reacao === 'defende' && (!deFrente || agora < goblin.defendeEm) ? 'erra' : reacao;
 }
 
 // O dano vai todo para o escudo. Defender durante o "!" troca o ataque pela defesa.
@@ -150,6 +183,45 @@ export function aparar(goblin, dano, agora) {
   goblin.escudo = Math.max(0, goblin.escudo - dano);
   goblin.defendeEm = agora + ESCUDO.espera;
   if (goblin.estado === 'preparando' || (!goblin.escudo && goblin.estado === 'guarda')) goblin.estado = 'perseguindo';
+}
+
+// Chamada a cada golpe defendido de quem ataca sem parar. Com o escudo, o contra-golpe sai junto com o próximo golpe
+// do herói; com a mão ou a arma, em qualquer momento até lá.
+export function planejarContraGolpe(goblin, armado, agora, sorteios = [Math.random(), Math.random(), Math.random()]) {
+  const [chance, tipo, momento] = sorteios;
+  if (goblin.estado !== 'guarda' || goblin.contra || agora < goblin.contraEm || chance >= CONTRA.chance) return;
+  const comEscudo = tipo < CONTRA.comEscudo[armado ? 'armado' : 'semArma'];
+  const ate = agora + (comEscudo ? HEROI.esperaAtaque : CONTRA.aviso + momento * (HEROI.esperaAtaque - CONTRA.aviso));
+  goblin.contra = { comEscudo, avisou: false, ate };
+}
+
+// Mostra o "!" na hora certa e devolve true quando o golpe com a mão ou a arma sai. O de escudo espera o do
+// herói (ver `contraGolpearComEscudo`). `insiste`: o herói continua atacando sem parar.
+export function seguirContraGolpe(goblin, { insiste, perto }, agora) {
+  const { contra } = goblin;
+  if (!contra) return false;
+  if (goblin.estado !== 'guarda' || (!contra.avisou && !insiste)) {
+    goblin.contra = null;
+    return false;
+  }
+  if (!contra.avisou && agora >= contra.ate - CONTRA.aviso) {
+    if (perto) contra.avisou = true;
+    else goblin.contra = null;
+  }
+  if (!goblin.contra || agora < contra.ate + (contra.comEscudo ? CONTRA.folga : 0)) return false;
+  goblin.contra = null;
+  if (contra.comEscudo) return false; // o herói parou a tempo
+  goblin.contraEm = agora + CONTRA.intervalo;
+  return true;
+}
+
+// Chamada quando o golpe do herói sai. Devolve { dano, atordoa }, ou null se não há contra-golpe de escudo.
+export function contraGolpearComEscudo(goblin, agora, sorteioDoDano = Math.random(), sorteio = Math.random()) {
+  if (goblin.estado !== 'guarda' || !goblin.contra?.comEscudo || !goblin.contra.avisou) return null;
+  goblin.contra = null;
+  goblin.contraEm = agora + CONTRA.intervalo;
+  const { menor, maior } = CONTRA.dano;
+  return { dano: menor + Math.floor(sorteioDoDano * (maior - menor + 1)), atordoa: sorteio < CONTRA.chanceDeAtordoar };
 }
 
 export const atacaComEscudo = (goblin, armado, sorteio = Math.random()) => (
@@ -163,12 +235,11 @@ export function baterComEscudo(goblin, sorteio = Math.random()) {
 }
 
 // `ate` é quando acaba, ou acabou, o último atordoamento do herói. Devolve o mesmo objeto se ele não puder
-// ser atordoado agora: já está, ou acabou de sair do atordoamento longo.
+// ser atordoado agora: já está, ou ainda está protegido pelo anterior.
 export const SEM_ATORDOAR = { ate: -Infinity, livreAte: -Infinity };
 export function atordoarHeroi(anterior, agora) {
   if (agora < anterior.ate || agora < anterior.livreAte) return anterior;
-  if (agora - anterior.ate > ESCUDO.logoDepois) return { ate: agora + ESCUDO.atordoa, livreAte: -Infinity };
-  const ate = agora + ESCUDO.atordoaDeNovo;
+  const ate = agora + ESCUDO.atordoa;
   return { ate, livreAte: ate + ESCUDO.protecao };
 }
 

@@ -192,7 +192,7 @@ test('o herói contorna um tronco ao andar contra ele', async ({ page }) => {
   for (const [teclas, dx, dy] of [[['KeyW'], 0, -1], [['KeyS'], 0, 1], [['KeyA'], -1, 0], [['KeyW', 'KeyA'], -0.7, -0.7]]) {
     await page.evaluate(([x, y]) => {
       const cena = window.jogo.scene.getScene('jogo');
-      cena.goblins.forEach((g) => { g.lutador.estado = 'parado'; });
+      cena.atualizarGoblins = () => {}; // um goblin no caminho pararia o herói
       cena.heroi.body.reset(x, y - 4);
     }, [centro.x - dx * 26, centro.y - dy * 26]);
     for (const tecla of teclas) await page.keyboard.down(tecla);
