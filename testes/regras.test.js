@@ -302,3 +302,11 @@ test('XP: cada nível custa mais, a sobra continua e não há limite', () => {
 test('coração: inteiro só com a vida cheia e pior a cada faixa', () => {
   assert.deepEqual([100, 85, 60, 30, 0].map((vida) => feridasDoCoracao(vida, 100)), [0, 1, 2, 3, 4]);
 });
+
+test('progresso: aceita o que um dia for guardado e ignora dados estragados', () => {
+  const guardado = JSON.parse(JSON.stringify({ nivel: 4, xp: 15 }));
+  assert.deepEqual(criarProgresso(guardado), { nivel: 4, xp: 15 });
+  for (const ruim of [null, {}, { nivel: 0, xp: 0 }, { nivel: '3', xp: 0 }, { nivel: 2, xp: -5 }, { nivel: 1, xp: 20 }]) {
+    assert.deepEqual(criarProgresso(ruim), { nivel: 1, xp: 0 });
+  }
+});

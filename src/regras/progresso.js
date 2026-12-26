@@ -8,8 +8,12 @@ export const XP = {
 
 export const xpParaSubir = (nivel) => XP.primeiro + XP.aumento * (nivel - 1);
 
-export function criarProgresso() {
-  return { nivel: 1, xp: 0 };
+// Hoje nada é gravado. Para salvar no futuro, basta guardar este objeto (só tem números) e passá-lo
+// aqui em CenaJogo.init; o que vier estragado ou não vier recomeça do nível 1.
+export function criarProgresso(guardado) {
+  const { nivel, xp } = guardado ?? {};
+  const vale = Number.isSafeInteger(nivel) && nivel >= 1 && Number.isFinite(xp) && xp >= 0 && xp < xpParaSubir(nivel);
+  return vale ? { nivel, xp } : { nivel: 1, xp: 0 };
 }
 
 // Soma o XP, guardando o que sobra para o nível seguinte, e devolve quantos níveis subiu.

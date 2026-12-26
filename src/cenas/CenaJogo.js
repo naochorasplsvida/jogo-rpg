@@ -42,7 +42,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.proximoAtaque = 0;
     this.venceu = false;
     this.progresso = criarProgresso();
-    this.nivelNaHud = 1; // sobe só depois dos avisos
+    this.nivelNaHud = this.progresso.nivel; // sobe só depois dos avisos
     this.subidaDesde = null; // quando começaram os avisos de Level UP
     this.miraAte = 0;
     this.diagonal = { x: 0, y: 0, ate: 0 }; // última direção diagonal em que andou
