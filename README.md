@@ -6,7 +6,7 @@ RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primei
 
 ## Como jogar
 
-Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue.
+Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo; durante o **!**, ele não defende. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
 
 | | PC | Celular |
 |---|---|---|
@@ -36,7 +36,8 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 ## Onde mudar as coisas
 
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
-- `src/regras/combate.js`: vida, dano, velocidade e tempos.
+- `src/regras/combate.js`: vida, dano, velocidade, tempos, escudo e as chances de cada tipo de goblin.
+- `src/regras/nascimento.js`: goblins que aparecem depois da vitória: de quanto em quanto tempo, quantos e onde.
 - `src/regras/progresso.js`: XP por goblin, custo de cada nível, cura ao subir e quando o coração piora.
 - `src/regras/visao.js`: quem deixa paredes e árvores transparentes, e quantos blocos.
 - `src/regras/passos.js`: ritmo da animação de andar.

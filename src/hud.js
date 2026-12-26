@@ -79,14 +79,9 @@ export function pintarMolduraDaVida(tela) {
   ponto(PRETO, 20, 8, 76); ponto(PRETO, 20, 22, 76);
   ponto(OURO.luz, 20, 9, 76); ponto(OURO.sombra, 20, 21, 76);
   ponto(PRETO, 20, 10, 76); ponto(PRETO, 20, 20, 76);
+  // Fim da barra: a cor da vida encosta no dourado, sem linha escura no meio, que parecia vida faltando.
+  ponto(PRETO, 96, 9, 1, 13); ponto(OURO.meio, 96, 10, 1, 11); ponto(PRETO, 97, 10, 1, 11);
   ponto(OURO.meio, 57, 8, 8); ponto(OURO.meio, 57, 22, 8);
-  // Ponta: os cantos fecham em degraus.
-  [[95, 10], [96, 11], [97, 12]].forEach(([x, y]) => {
-    const altura = 31 - y * 2;
-    ponto(PRETO, x - 1, y, 1, altura); ponto(OURO.meio, x, y, 1, altura); ponto(PRETO, x + 1, y, 1, altura);
-    ponto(PRETO, x, y - 1); ponto(PRETO, x, 31 - y);
-  });
-  ponto(PRETO, 94, 10, 1, 2); ponto(PRETO, 94, 19, 1, 2);
   ponto(PRETO, 98, 13, 4, 5); ponto(PRETO, 102, 14, 1, 3); ponto(PRETO, 103, 15);
   ponto(OURO.luz, 98, 14, 3); ponto(OURO.meio, 98, 15, 5); ponto(OURO.sombra, 98, 16, 3);
   // Pontas do medalhão.

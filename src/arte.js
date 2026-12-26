@@ -112,6 +112,17 @@ const PEIXE = [
 // Punho do goblin sem arma, que só aparece no soco.
 const PUNHO = ['.kkk.', 'kgggk', 'kgGgk', '.kkk.'];
 
+// Escudo de tábuas com aro de metal em cima. No segundo desenho, já rachado.
+const ESCUDOS = [
+  ['..kkkk..', '.kssssk.', 'ksMmMmSk', 'kMMmMmmk', 'kMMwsmmk', 'kMMmMmmk', '.kMmMmk.', '..kkkk..'],
+  ['..kk.k..', '.kssksk.', 'ksMkkmSk', 'kMMmkmmk', 'kMkwsmmk', 'kMMkMkkk', '.kMkMm..', '..kk.k..'],
+];
+// Estrelas em volta da cabeça do herói atordoado, em dois quadros.
+const TONTO = [
+  ['.y...........', 'ywy.......y..', '.y...y...ywy.', '....ywy...y..', '.....y.......'],
+  ['.....y.......', '.y..ywy......', 'ywy..y....y..', '.y.......ywy.', '..........y..'],
+];
+
 const CORES_PEIXE = { k: '#7a3b1e', o: '#f08a3c', O: '#ffc27a', w: '#1a1423' };
 const CORES_PEIXE_FUNDO = { k: '#12305a', o: '#8fbbd6', O: '#cfe9f0', w: '#0b1c38' }; // debaixo d'água
 
@@ -149,6 +160,8 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintar(desenhos, 'adaga', ADAGA);
   pintar(desenhos, 'faca', FACA);
   pintar(desenhos, 'punho', PUNHO);
+  pintarQuadros(desenhos, 'escudo', ESCUDOS, CORES);
+  pintarQuadros(desenhos, 'tonto', TONTO, CORES);
   pintarQuadros(desenhos, 'peixe', PEIXE, CORES_PEIXE);
   pintarQuadros(desenhos, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
