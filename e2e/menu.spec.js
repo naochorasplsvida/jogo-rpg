@@ -493,7 +493,7 @@ test('as chances e o tempo dos goblins novos mudam em Desenvolvimento e valem na
   await expect(barra('Adaga')).toHaveValue('10');
   await expect(page.locator('#sem-arma')).toHaveText('0%');
   await expect(aviso).toContainText('armas acima de 60%');
-  await barra('Escudo').fill('100');
+  await barra(/^Escudo \d/).fill('100');
   await barra('Tempo').fill('2');
   await page.reload(); // fica guardado no navegador
   await abrirTela();
@@ -502,7 +502,7 @@ test('as chances e o tempo dos goblins novos mudam em Desenvolvimento e valem na
   await expect(barra('Faca')).toHaveValue('25');
   await expect(barra('Tempo')).toHaveValue('6');
   await barra('Faca').fill('100');
-  await barra('Escudo').fill('100');
+  await barra(/^Escudo \d/).fill('100');
   await barra('Tempo').fill('2');
   await tocar(botao(page, 'Pronto'));
   await tocar(botao(page, 'Voltar'));
@@ -542,6 +542,8 @@ test('os primeiros goblins e os novos nascem com as mutações escolhidas', asyn
   await page.getByRole('slider', { name: 'Com mutação' }).fill('100');
   await page.getByRole('slider', { name: 'Duas' }).fill('100');
   await expect(page.locator('#aviso-nascimento')).toContainText('mutação acima de 70%');
+  await page.getByRole('slider', { name: 'Escudo reforçado' }).fill('0');
+  await page.getByRole('slider', { name: 'Ágil' }).fill('0');
   await page.getByRole('slider', { name: 'Afiada' }).fill('0');
   await expect(page.getByRole('slider', { name: 'Resistente' })).toHaveAttribute('aria-valuetext', '100%');
   await page.getByRole('slider', { name: 'Afiada' }).fill('50');
@@ -568,6 +570,42 @@ test('os primeiros goblins e os novos nascem com as mutações escolhidas', asyn
   expect(visto.novo).toEqual(esperado);
   expect(new Set(visto.punhos)).toEqual(new Set(['punho-resistente']));
   expect(visto.xp).toBe(200); // 20 de XP: nível 2 em cheio
+  expect(erros).toEqual([]);
+});
+
+test('Ágil anda mais rápido, e o escudo reforçado aguenta mais e só racha na metade dele', async ({ page }) => {
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await pararRelogio(page);
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    const cena = jogo.scene.getScene('jogo');
+    const { textures } = jogo;
+    const nomes = ['afiada', 'agil', 'afiada-agil', 'resistente', 'afiada-resistente', 'resistente-agil'];
+    const faltam = nomes.flatMap((nome) => ['frente', 'costas', 'lado'].map((lado) => `goblin-${nome}-${lado}-0`))
+      .filter((nome) => !textures.get('arte').has(nome));
+    const goblin = cena.goblins.find((g) => g.escudo);
+    const andar = () => {
+      goblin.lutador.estado = 'perseguindo';
+      const alvo = { x: cena.heroi.x, y: cena.heroi.y + 4 };
+      cena.moverGoblin(goblin, { x: alvo.x - 20, y: alvo.y }, alvo); // chão livre, ao lado do herói
+      return goblin.body.velocity.length();
+    };
+    cena.mover = (personagem, x, y) => personagem.setVelocity(x, y);
+    const antes = andar();
+    cena.mutar(goblin, ['reforcado', 'agil']);
+    const depois = andar();
+    const quadros = [goblin.frame.name.split('-').slice(0, 2).join('-'), goblin.escudo.frame.name];
+    for (const vida of [98, 97]) {
+      goblin.lutador.escudo = vida;
+      cena.conferirEscudo(goblin);
+      quadros.push(goblin.escudo.frame.name);
+    }
+    return { faltam, vezes: depois / antes, quadros };
+  });
+  expect(visto.faltam).toEqual([]);
+  expect(visto.vezes).toBeCloseTo(1.25);
+  expect(visto.quadros).toEqual(['goblin-agil', 'escudo-reforcado-0', 'escudo-reforcado-0', 'escudo-reforcado-1']);
   expect(erros).toEqual([]);
 });
 

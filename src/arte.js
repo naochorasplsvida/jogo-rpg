@@ -67,7 +67,7 @@ const GOBLIN = {
 // Sinais das mutações, por cima do corpo; "." mantém o que está embaixo. A ponta da faixa só aparece de costas:
 // de lado, parecia parte da orelha.
 const SINAIS = {
-  afiada: {
+  faixa: {
     frente: { 3: '.....vvvvvv.....' },
     costas: { 3: '.....vvvvvv.....', 4: '.......vv.......', 5: '.......vv.......', 6: '......v..v......' },
     lado: { 3: '.....vvvvvv.....' },
@@ -78,8 +78,17 @@ const SINAIS = {
     lado: { 9: '....kk..........', 10: '....kssss.......', 11: '....kSSSS.......' },
   },
 };
-const FAIXA = { v: '#d8323f' };
 const PELE_RESISTENTE = { g: '#5d7d6a', G: '#3c5548', q: '#2b3d34' };
+
+// Os nomes seguem a ordem das mutações em regras/mutacoes.js. Afiada com Ágil usa uma faixa só, na mistura das cores.
+const GOBLINS_MUTANTES = [
+  { nome: 'afiada', faixa: '#d8323f' },
+  { nome: 'agil', faixa: '#3fd0e0' },
+  { nome: 'afiada-agil', faixa: '#9b4fd6' },
+  { nome: 'resistente', resistente: true },
+  { nome: 'afiada-resistente', faixa: '#d8323f', resistente: true },
+  { nome: 'resistente-agil', faixa: '#3fd0e0', resistente: true },
+];
 
 // Poses das pernas. T e n são a perna de trás, mais escura. A primeira pose é a de parado.
 const PERNAS = {
@@ -134,6 +143,11 @@ const ESCUDOS = [
   ['..kkkk..', '.kssssk.', 'ksMmMmSk', 'kMMmMmmk', 'kMMwsmmk', 'kMMmMmmk', '.kMmMmk.', '..kkkk..'],
   ['..kk.k..', '.kssksk.', 'ksMkkmSk', 'kMMmkmmk', 'kMkwsmmk', 'kMMkMkkk', '.kMkMm..', '..kk.k..'],
 ];
+// O reforçado é maior, com o aro inteiro e brilho.
+const ESCUDOS_REFORCADOS = [
+  ['...kkkk...', '..kssssk..', '.kswmMmSk.', 'kswMmMmmSk', 'ksMMmMmmSk', 'ksMMwsmmSk', 'ksMMmMmwSk', '.ksMmMwSk.', '..kSSSSk..', '...kkkk...'],
+  ['...kk.k...', '..ksskSk..', '.kswmkmSk.', 'kswMkkmmSk', 'ksMMmkmmSk', 'kskMwkmmkk', 'ksMkmkkwSk', '.ksMkkwSk.', '..kSkSSk..', '...k.kk...'],
+];
 // Estrelas em volta da cabeça do herói atordoado, em dois quadros.
 const TONTO = [
   ['........y........', '.......ywy.......', '.y......y......y.', 'ywy...........ywy', '.y.............y.'],
@@ -171,13 +185,13 @@ export const ARTE = 'arte';
 export function criarTexturas(cena, simples, tamanhoDirecional) {
   const desenhos = new Map(); // nome do desenho e sua tela, antes de juntar tudo
   const pernasDoGoblin = { S: 'g', m: 'G', T: 'G', n: 'q' };
-  const coresResistente = { ...CORES, ...FAIXA, ...PELE_RESISTENTE };
   for (const [nome, corpos, trocaPernas, cores] of [
     ['heroi', HEROI, {}, CORES],
     ['goblin', GOBLIN, pernasDoGoblin, CORES],
-    ['goblin-afiada', comSinais('afiada'), pernasDoGoblin, { ...CORES, ...FAIXA }],
-    ['goblin-resistente', comSinais('resistente'), pernasDoGoblin, coresResistente],
-    ['goblin-afiada-resistente', comSinais('afiada', 'resistente'), pernasDoGoblin, coresResistente],
+    ...GOBLINS_MUTANTES.map(({ nome, faixa, resistente }) => [
+      `goblin-${nome}`, comSinais(...(faixa ? ['faixa'] : []), ...(resistente ? ['resistente'] : [])),
+      pernasDoGoblin, { ...CORES, ...(resistente && PELE_RESISTENTE), v: faixa },
+    ]),
   ]) {
     for (const [lado, corpo] of Object.entries(corpos)) {
       const pernas = PERNAS[lado] ?? PERNAS.frente;
@@ -195,8 +209,9 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintar(desenhos, 'adaga', ADAGA);
   pintar(desenhos, 'faca', FACA);
   pintar(desenhos, 'punho', PUNHO);
-  pintar(desenhos, 'punho-resistente', PUNHO, coresResistente);
+  pintar(desenhos, 'punho-resistente', PUNHO, { ...CORES, ...PELE_RESISTENTE });
   pintarQuadros(desenhos, 'escudo', ESCUDOS, CORES);
+  pintarQuadros(desenhos, 'escudo-reforcado', ESCUDOS_REFORCADOS, CORES);
   pintarQuadros(desenhos, 'tonto', TONTO.map(contornar), CORES_TONTO);
   pintarQuadros(desenhos, 'impacto', IMPACTO, CORES_TONTO);
   pintarQuadros(desenhos, 'destroco', DESTROCOS, CORES);
@@ -214,10 +229,10 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões
 }
 
-function comSinais(...mutacoes) {
-  return Object.fromEntries(Object.entries(GOBLIN).map(([lado, corpo]) => [lado, mutacoes.reduce(
-    (linhas, mutacao) => linhas.map((linha, y) => {
-      const sinal = SINAIS[mutacao][lado][y];
+function comSinais(...sinais) {
+  return Object.fromEntries(Object.entries(GOBLIN).map(([lado, corpo]) => [lado, sinais.reduce(
+    (linhas, nome) => linhas.map((linha, y) => {
+      const sinal = SINAIS[nome][lado][y];
       return sinal ? [...linha].map((letra, x) => (sinal[x] === '.' ? letra : sinal[x])).join('') : linha;
     }), corpo,
   )]));
