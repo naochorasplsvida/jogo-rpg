@@ -34,7 +34,7 @@ const MAO_DO_ESCUDO = { frente: { x: 4, y: 3 }, costas: { x: -4, y: 2 }, lado: {
 // Defendendo, ele traz o escudo para a frente do corpo, sem tampar os dois olhos.
 const ESCUDO_EM_GUARDA = { frente: { x: 0.5, y: 4 }, costas: { x: -5, y: 1 }, lado: { x: 5, y: 1 } };
 // Tempos da defesa: o escudo vai ao encontro da espada, é empurrado para trás e volta à guarda.
-const DEFESA = { encontro: 70, recuo: 160 };
+const DEFESA = { encontro: 40, recuo: 130 };
 const INVESTIDA = { ida: 75, volta: 50 }; // velocidades do goblin sem arma ao socar
 const QUADRADOS_VISIVEIS = 12; // no lado menor da tela
 
