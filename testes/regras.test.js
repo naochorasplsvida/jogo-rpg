@@ -6,7 +6,7 @@ import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/r
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
-import { NASCIMENTO, escolherNascimento } from '../src/regras/nascimento.js';
+import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
 import {
   STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
   sortearGolpe,
@@ -14,9 +14,9 @@ import {
 import { ITENS, TAMANHO_MOCHILA, destinoNatural, moverItem } from '../src/regras/itens.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
-  CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, TIPOS, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
+  CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
   contraGolpearComEscudo, escolherAlvo, estaDeFrente, golpeAcerta, olhar, pensarGoblin, perceberGolpe, planejarContraGolpe,
-  reagir, seguirContraGolpe, sofrerDano, sortearTipo,
+  reagir, seguirContraGolpe, sofrerDano,
 } from '../src/regras/combate.js';
 
 test('mapa: todo goblin alcança o herói e nenhum o vê no começo', () => {
@@ -297,8 +297,7 @@ test('direção: oito desenhos, com folga para não ficar trocando entre dois vi
 
 test('goblin: com arma tira mais vida do que sem', () => {
   for (const arma of GOBLIN.armas) assert.ok(GOBLIN.dano[arma] > 0, arma);
-  assert.ok(GOBLIN.dano.adaga > GOBLIN.dano.punho);
-  assert.ok(GOBLIN.dano.faca > GOBLIN.dano.punho);
+  assert.deepEqual(GOBLIN.dano, { punho: 10, adaga: 20, faca: 25 });
 });
 
 test('XP: cada nível custa mais, a sobra continua e não há limite', () => {
@@ -434,7 +433,7 @@ const emGuarda = () => {
 };
 const segurando = { insiste: true, perto: true };
 
-test('contra-golpe de escudo: "!" curto e o golpe junto com o do herói, com 3 a 5 de dano', () => {
+test('contra-golpe de escudo: "!" curto e o golpe junto com o do herói, com 5 de dano', () => {
   const goblin = emGuarda();
   planejarContraGolpe(goblin, false, 1200, [CONTRA.chance, 0, 0]);
   assert.equal(goblin.contra, null); // nem todo golpe defendido tem resposta
@@ -443,13 +442,13 @@ test('contra-golpe de escudo: "!" curto e o golpe junto com o do herói, com 3 a
   assert.equal(goblin.contra.avisou, false);
   seguirContraGolpe(goblin, segurando, 1650);
   assert.equal(goblin.contra.avisou, true); // 0,15 s antes do próximo golpe
-  assert.deepEqual(contraGolpearComEscudo(goblin, 1800, 0, 0.49), { dano: 3, atordoa: true });
+  assert.deepEqual(contraGolpearComEscudo(goblin, 1800, 0.49), { dano: 5, atordoa: true });
   assert.equal(contraGolpearComEscudo(goblin, 1800), null); // um só
   planejarContraGolpe(goblin, false, 1800 + CONTRA.intervalo - 1, [0, 0, 0]);
   assert.equal(goblin.contra, null); // espera antes do seguinte
   planejarContraGolpe(goblin, false, 1800 + CONTRA.intervalo, [0, 0, 0]);
   goblin.contra.avisou = true;
-  assert.deepEqual(contraGolpearComEscudo(goblin, 3600, 0.999, 0.5), { dano: 5, atordoa: false });
+  assert.deepEqual(contraGolpearComEscudo(goblin, 3600, 0.5), { dano: 5, atordoa: false });
   assert.equal(goblin.escudo, ESCUDO.durabilidade); // não gasta o escudo
 });
 
@@ -524,13 +523,31 @@ test('ataque de escudo: só sem arma, gasta o escudo e às vezes atordoa', () =>
 });
 
 test('tipos: o sorteio respeita as chances e os primeiros goblins já mostram todos', () => {
-  assert.equal(TIPOS.reduce((soma, { chance }) => soma + chance, 0), 100);
   const contar = (lista) => lista.reduce((c, { arma, escudo }) => {
     const tipo = `${arma === 'punho' ? 'sem' : 'com'} arma${escudo ? ' e escudo' : ''}`;
     return { ...c, [tipo]: (c[tipo] ?? 0) + 1 };
   }, {});
-  const sorteados = contar(Array.from({ length: 100 }, (_, i) => sortearTipo((i + 0.5) / 100, (i % 2) / 2)));
-  assert.deepEqual(sorteados, { 'sem arma': 25, 'com arma': 35, 'sem arma e escudo': 25, 'com arma e escudo': 15 });
+  const sortear = (valores) => {
+    const lista = [];
+    for (let a = 0; a < 100; a++) for (let e = 0; e < 100; e++) lista.push(sortearTipo(valores, (a + 0.5) / 100, (e + 0.5) / 100));
+    return lista;
+  };
+  const parte = (lista, serve) => Math.round((lista.filter(serve).length / lista.length) * 100);
+  const padrao = Object.fromEntries(Object.entries(AJUSTES).map(([nome, a]) => [nome, a.padrao]));
+  const porTipo = Object.entries(contar(sortear(padrao))).map(([tipo, n]) => [tipo, Math.round(n / 100)]);
+  assert.deepEqual(Object.fromEntries(porTipo), { 'sem arma': 25, 'com arma': 35, 'sem arma e escudo': 25, 'com arma e escudo': 15 });
+  // Cada controle dá mesmo a porcentagem que mostra, inclusive nos extremos.
+  for (const [chanceAdaga, chanceFaca, chanceEscudo] of [[0, 0, 40], [100, 0, 0], [0, 100, 100], [10, 70, 90], [60, 15, 25], [50, 50, 50]]) {
+    const valores = { chanceAdaga, chanceFaca, chanceEscudo };
+    const lista = sortear(valores);
+    assert.deepEqual([
+      parte(lista, (g) => g.arma === 'adaga'), parte(lista, (g) => g.arma === 'faca'), parte(lista, (g) => g.arma === 'punho'),
+    ], [chanceAdaga, chanceFaca, chanceSemArma(valores)]);
+    assert.ok(Math.abs(parte(lista, (g) => g.escudo) - chanceEscudo) <= 1, JSON.stringify(valores));
+  }
+  assert.deepEqual(avisosDosAjustes(padrao), []);
+  assert.equal(avisosDosAjustes({ chanceAdaga: 40, chanceFaca: 25, chanceEscudo: 55, tempoGoblins: 5 }).length, 3);
+  assert.equal(avisosDosAjustes({ ...padrao, tempoGoblins: 11 }).length, 1);
   assert.equal(Object.keys(contar(PRIMEIROS)).length, 4);
   assert.equal(PRIMEIROS.length, lerMapa().goblins.length);
 });

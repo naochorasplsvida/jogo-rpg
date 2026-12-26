@@ -128,7 +128,14 @@ test('os menus cabem na tela, têm alvos grandes e funcionam pelo teclado', asyn
     await cabe(...await page.getByRole('tab').all(), ...await page.locator('#abrir-tamanhos:visible').all());
     await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Desenvolvimento');
-    await cabe(...await page.getByRole('tab').all(), ...await page.locator('.opcao:visible').all());
+    await cabe(...await page.getByRole('tab').all(), ...await page.locator('.opcao:visible').all(), page.locator('#abrir-nascimento'));
+    await page.locator('#abrir-nascimento').focus();
+    await page.keyboard.press('Enter');
+    await expect(botao(page, 'Pronto')).toBeFocused();
+    await cabe(botao(page, 'Pronto'), botao(page, 'Voltar ao padrão'), ...await page.locator('#nascimento input').all());
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#abrir-nascimento')).toBeFocused();
+    await page.getByRole('tab', { name: 'Desenvolvimento' }).focus();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Escape');
@@ -470,6 +477,62 @@ test('ao continuar, goblins novos aparecem longe, vêm até o herói e nunca pas
   expect(erros).toEqual([]);
 });
 
+test('as chances e o tempo dos goblins novos mudam em Desenvolvimento e valem na partida', async ({ page }) => {
+  const erros = await abrir(page);
+  const abrirTela = async () => {
+    await tocar(botao(page, 'Configurações'));
+    await tocar(page.getByRole('tab', { name: 'Desenvolvimento' }));
+    await tocar(page.locator('#abrir-nascimento'));
+  };
+  const barra = (nome) => page.getByRole('slider', { name: nome });
+  const aviso = page.locator('#aviso-nascimento');
+  await abrirTela();
+  await expect(page.locator('#sem-arma')).toHaveText('50%');
+  await expect(aviso).toBeEmpty();
+  await barra('Faca').fill('90'); // a adaga cede o lugar
+  await expect(barra('Adaga')).toHaveValue('10');
+  await expect(page.locator('#sem-arma')).toHaveText('0%');
+  await expect(aviso).toContainText('armas acima de 60%');
+  await barra('Escudo').fill('100');
+  await barra('Tempo').fill('2');
+  await page.reload(); // fica guardado no navegador
+  await abrirTela();
+  await expect(barra('Faca')).toHaveValue('90');
+  await tocar(botao(page, 'Voltar ao padrão'));
+  await expect(barra('Faca')).toHaveValue('25');
+  await expect(barra('Tempo')).toHaveValue('6');
+  await barra('Faca').fill('100');
+  await barra('Escudo').fill('100');
+  await barra('Tempo').fill('2');
+  await tocar(botao(page, 'Pronto'));
+  await tocar(botao(page, 'Voltar'));
+  await tocar(botao(page, 'Jogar'));
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    const tipo = (g) => `${g.nomeArma}${g.escudo ? '+escudo' : ''}`;
+    const primeiros = cena.goblins.map(tipo);
+    cena.venceu = true;
+    cena.goblins.splice(0).forEach((g) => { g.setVisible(false); g.arma.setVisible(false); g.escudo?.setVisible(false); });
+    const quando = [];
+    let tempo = performance.now();
+    for (let i = 0; i < 650; i++) {
+      cena.heroi.lutador.vida = 100;
+      const antes = cena.goblins.length;
+      jogo.step(tempo += 16, 16);
+      if (cena.goblins.length > antes) quando.push(cena.agora);
+    }
+    return { primeiros, novos: cena.goblins.map(tipo), intervalo: quando[2] - quando[1] };
+  });
+  expect(visto.primeiros).toEqual(['adaga', 'faca', 'punho', 'adaga+escudo', 'faca', 'punho+escudo', 'punho+escudo']); // não mudam
+  expect(visto.novos.length).toBeGreaterThanOrEqual(4);
+  expect(new Set(visto.novos)).toEqual(new Set(['faca+escudo']));
+  expect(visto.intervalo).toBeGreaterThanOrEqual(1980);
+  expect(visto.intervalo).toBeLessThan(2100);
+  expect(erros).toEqual([]);
+});
+
 test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói', async ({ page }) => {
   const erros = await abrir(page);
   await tocar(botao(page, 'Jogar'));
@@ -542,7 +605,7 @@ test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói
     window.x = cena.heroi.x;
     return { escudo: window.outro.lutador.escudo, vida: cena.heroi.lutador.vida, estrelas: cena.tonto.visible };
   });
-  expect(atordoado).toEqual({ escudo: 120, vida: 85, estrelas: true });
+  expect(atordoado).toEqual({ escudo: 120, vida: 90, estrelas: true });
   const andou = () => page.evaluate(() => window.x - window.jogo.scene.getScene('jogo').heroi.x);
   await avancar(page, 700);
   expect(await andou()).toBeLessThan(1);
@@ -612,16 +675,16 @@ test('quem segura Atacar contra um goblin em guarda leva o contra-golpe; quem pa
   await page.evaluate(() => { window.jogo.scene.getScene('jogo').heroi.lutador.vida = 100; });
   await apertar();
   const comEscudo = await andar(2500, 0.1);
-  const deEscudo = comEscudo.danos.filter(([dano]) => dano < 15);
+  const deEscudo = comEscudo.danos.filter(([dano]) => dano < 10);
   expect(deEscudo.length).toBeGreaterThan(0);
-  expect(deEscudo[0][0]).toBe(3);
+  expect(deEscudo[0][0]).toBe(5);
   expect(comEscudo.golpes).toContain(deEscudo[0][1]);
   expect(comEscudo.atordoou).toBeGreaterThan(0);
   expect(comEscudo.aviso).toBeLessThanOrEqual(170 * deEscudo.length);
   await soltar();
 
   // Com a arma: o dano de sempre.
-  await page.evaluate(() => window.montar('adaga'));
+  await page.evaluate(() => window.montar('faca'));
   await andar(600, 0.1);
   await page.evaluate(() => {
     const cena = window.jogo.scene.getScene('jogo');
@@ -639,9 +702,13 @@ test('quem segura Atacar contra um goblin em guarda leva o contra-golpe; quem pa
     f.call(this);
   })(window.jogo.scene.getScene('jogo').atualizarGoblins); });
   const comArma = await andar(900, 0.45);
-  expect(comArma.danos.map(([dano]) => dano)).toEqual([20]);
+  expect(comArma.danos.map(([dano]) => dano)).toEqual([25]);
   expect(await page.evaluate(() => window.goblin.lutador.estado)).toBe('guarda');
   await soltar();
+
+  // O ataque normal com a mão, fora da guarda.
+  await page.evaluate(() => window.montar('punho'));
+  expect((await andar(2500, 0.9)).danos[0][0]).toBe(10);
 
   // Dois golpes e uma pausa de 1 s: nenhum contra-golpe.
   await page.evaluate(() => window.montar('punho'));

@@ -2,6 +2,7 @@
 import { PADRAO, TAMANHO } from './configuracoes.js';
 import { ligarGuias } from './guias.js';
 import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNumero } from './hud.js';
+import { AJUSTES, avisosDosAjustes, chanceSemArma } from './regras/nascimento.js';
 import { feridasDoCoracao } from './regras/progresso.js';
 
 const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
@@ -116,6 +117,45 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     for (const { name } of barras) configuracoes.mudar(name, PADRAO[name]);
   });
 
+  // Tela das chances e do tempo dos goblins novos.
+  const nascimento = el('nascimento');
+  const ajustesDeGoblins = [...nascimento.querySelectorAll('input')];
+  const aplicarNascimento = () => {
+    const { valores } = configuracoes;
+    for (const barra of ajustesDeGoblins) {
+      const texto = `${valores[barra.name]}${barra.name === 'tempoGoblins' ? ' s' : '%'}`;
+      barra.value = valores[barra.name];
+      barra.setAttribute('aria-valuetext', texto);
+      barra.previousElementSibling.textContent = texto;
+    }
+    el('sem-arma').textContent = `${chanceSemArma(valores)}%`;
+    const avisos = avisosDosAjustes(valores);
+    el('aviso-nascimento').textContent = avisos.length ? `Fora do recomendado: ${avisos.join(', ')}.` : '';
+  };
+  const outraArma = { chanceAdaga: 'chanceFaca', chanceFaca: 'chanceAdaga' };
+  for (const barra of ajustesDeGoblins) {
+    const { menor, maior, passo } = AJUSTES[barra.name];
+    Object.assign(barra, { min: menor, max: maior, step: passo });
+    barra.addEventListener('input', () => {
+      const valor = Number(barra.value);
+      const outra = outraArma[barra.name]; // juntas, as duas armas não passam de 100%
+      if (outra && configuracoes.valores[outra] > 100 - valor) configuracoes.mudar(outra, 100 - valor);
+      configuracoes.mudar(barra.name, valor);
+    });
+  }
+  configuracoes.aoMudar((nome) => { if (nome in AJUSTES) aplicarNascimento(); });
+  aplicarNascimento();
+  const mostrarNascimento = (aberta) => {
+    nascimento.hidden = !aberta;
+    ajustes.hidden = aberta;
+    el(aberta ? 'fechar-nascimento' : 'abrir-nascimento').focus();
+  };
+  el('abrir-nascimento').addEventListener('click', () => mostrarNascimento(true));
+  el('fechar-nascimento').addEventListener('click', () => mostrarNascimento(false));
+  el('restaurar-nascimento').addEventListener('click', () => {
+    for (const { name } of ajustesDeGoblins) configuracoes.mudar(name, PADRAO[name]);
+  });
+
   // Reage já ao encostar: com o outro dedo na alavanca, o navegador não gera clique.
   const pausar = el('pausar');
   pausar.addEventListener('pointerdown', (evento) => {
@@ -127,6 +167,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   window.addEventListener('keydown', (evento) => {
     if (evento.key !== 'Escape' || evento.repeat) return;
     if (!tamanhos.hidden) mostrarTamanhos(false);
+    else if (!nascimento.hidden) mostrarNascimento(false);
     else if (!ajustes.hidden) mostrarAjustes(false);
     else if (painel.hidden) aoPausar();
     else if (painel.dataset.tipo === 'pausa') botao.click();

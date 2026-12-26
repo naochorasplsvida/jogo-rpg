@@ -10,11 +10,11 @@ import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, pararNosGoblins, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
-import { NASCIMENTO, escolherNascimento } from '../regras/nascimento.js';
+import { NASCIMENTO, escolherNascimento, sortearTipo } from '../regras/nascimento.js';
 import {
   CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo,
   contraGolpearComEscudo, criarGoblin, criarLutador, escolherAlvo, estaDeFrente, golpeAcerta, olhar, pensarGoblin,
-  perceberGolpe, planejarContraGolpe, reagir, seguirContraGolpe, sofrerDano, sortearTipo,
+  perceberGolpe, planejarContraGolpe, reagir, seguirContraGolpe, sofrerDano,
 } from '../regras/combate.js';
 
 const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
@@ -212,8 +212,11 @@ export default class CenaJogo extends Phaser.Scene {
 
   // Depois da vitória: um goblin de cada vez, longe do herói e fora da tela.
   nascerGoblins() {
-    if (!this.venceu || this.fase !== 'jogando' || this.agora < this.proximoGoblin) return;
-    this.proximoGoblin = this.agora + NASCIMENTO.intervalo; // com 10 vivos, a contagem recomeça
+    if (!this.venceu || this.fase !== 'jogando') return;
+    const intervalo = this.opcoes.tempoGoblins * 1000;
+    this.proximoGoblin = Math.min(this.proximoGoblin, this.agora + intervalo); // o tempo pode ter diminuído
+    if (this.agora < this.proximoGoblin) return;
+    this.proximoGoblin = this.agora + intervalo; // com 10 vivos, a contagem recomeça
     if (this.goblins.length >= NASCIMENTO.maximo) return;
     const { worldView } = this.cameras.main;
     const lugar = escolherNascimento(this.mapa, this.distancias, pes(this.heroi), worldView, this.goblins);
@@ -221,7 +224,7 @@ export default class CenaJogo extends Phaser.Scene {
       this.proximoGoblin = this.agora + 1000; // nenhum lugar bom agora: tenta de novo logo
       return;
     }
-    this.goblins.push(this.criarGoblin(lugar, sortearTipo(), true));
+    this.goblins.push(this.criarGoblin(lugar, sortearTipo(this.opcoes), true));
     this.interface.mostrarGoblins(this.goblins.length);
   }
 

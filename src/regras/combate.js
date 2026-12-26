@@ -16,7 +16,7 @@ export const HEROI = {
 export const GOBLIN = {
   vida: 80,
   velocidade: 46,
-  dano: { punho: 15, adaga: 20, faca: 20 }, // conforme a arma
+  dano: { punho: 10, adaga: 20, faca: 25 }, // conforme a arma, também no contra-golpe; o ataque normal com o escudo vale um soco
   visao: 112,
   desiste: 190, // distância em que para de perseguir
   distanciaAtaque: 18,
@@ -52,7 +52,7 @@ export const ESCUDO = {
 export const CONTRA = {
   chance: 0.5, // a cada golpe defendido em guarda
   comEscudo: { semArma: 0.6, armado: 0.5 }, // chance de ser com o escudo; no resto, usa a mão ou a arma
-  dano: { menor: 3, maior: 5 }, // do escudo; mão e arma causam o dano de sempre
+  dano: 5, // do escudo; mão e arma causam o dano de sempre
   chanceDeAtordoar: 0.5, // só com o escudo
   aviso: 150, // "!" curto: não dá tempo de sair segurando o botão
   intervalo: 1200, // entre dois contra-golpes do mesmo goblin
@@ -61,27 +61,12 @@ export const CONTRA = {
   avanco: 110, // velocidade desse avanço
 };
 
-// Tipos de goblin e a chance de cada um no sorteio (a soma é 100).
-export const TIPOS = [
-  { chance: 25, armado: false, escudo: false },
-  { chance: 35, armado: true, escudo: false },
-  { chance: 25, armado: false, escudo: true },
-  { chance: 15, armado: true, escudo: true },
-];
-
-// Os goblins do começo são sempre estes, na ordem do mapa. O sorteio vale para os que aparecem depois.
+// Os goblins do começo são sempre estes, na ordem do mapa. O sorteio de nascimento.js vale para os que aparecem depois.
 export const PRIMEIROS = [
   { arma: 'adaga', escudo: false }, { arma: 'faca', escudo: false }, { arma: 'punho', escudo: false },
   { arma: 'adaga', escudo: true }, { arma: 'faca', escudo: false }, { arma: 'punho', escudo: true },
   { arma: 'punho', escudo: true },
 ];
-
-export function sortearTipo(sorteio = Math.random(), sorteioDaArma = Math.random()) {
-  let resto = sorteio * 100;
-  const tipo = TIPOS.find(({ chance }) => (resto -= chance) < 0) ?? TIPOS.at(-1);
-  const arma = tipo.armado ? GOBLIN.armas[Math.floor(sorteioDaArma * GOBLIN.armas.length)] : 'punho';
-  return { arma, escudo: tipo.escudo };
-}
 
 export function criarLutador(vida) {
   return { vida, vidaMaxima: vida, protegidoAte: 0 };
@@ -216,12 +201,11 @@ export function seguirContraGolpe(goblin, { insiste, perto }, agora) {
 }
 
 // Chamada quando o golpe do herói sai. Devolve { dano, atordoa }, ou null se não há contra-golpe de escudo.
-export function contraGolpearComEscudo(goblin, agora, sorteioDoDano = Math.random(), sorteio = Math.random()) {
+export function contraGolpearComEscudo(goblin, agora, sorteio = Math.random()) {
   if (goblin.estado !== 'guarda' || !goblin.contra?.comEscudo || !goblin.contra.avisou) return null;
   goblin.contra = null;
   goblin.contraEm = agora + CONTRA.intervalo;
-  const { menor, maior } = CONTRA.dano;
-  return { dano: menor + Math.floor(sorteioDoDano * (maior - menor + 1)), atordoa: sorteio < CONTRA.chanceDeAtordoar };
+  return { dano: CONTRA.dano, atordoa: sorteio < CONTRA.chanceDeAtordoar };
 }
 
 export const atacaComEscudo = (goblin, armado, sorteio = Math.random()) => (
