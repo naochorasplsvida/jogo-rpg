@@ -337,7 +337,7 @@ test('depois da vitória dá para continuar jogando e recomeçar pela pausa', as
   expect((await lerEstado(page)).fase).toBe('jogando');
   await tocar(botao(page, 'Pausar'));
   await expect(botao(page, 'Continuar')).toBeVisible();
-  await expect(botao(page, 'Jogar de novo')).toBeHidden(); // com goblins vivos, a pausa é a de sempre
+  await expect(botao(page, 'Jogar de novo')).toBeHidden(); // antes da vitória, a pausa é a de sempre
   expect(erros).toEqual([]);
 });
 
@@ -411,5 +411,119 @@ test('subir de nível: "Level UP", depois "+1" sobre o herói, e só então o n�
   expect(await ver()).toMatchObject({ levelUp: false, maisUm: true, nivel: '1' });
   await avancar(page, 1000);
   expect(await ver()).toEqual({ levelUp: false, maisUm: false, nivel: '2', xp: 0, vida: 100 });
+  expect(erros).toEqual([]);
+});
+
+test('ao continuar, goblins novos aparecem longe, vêm até o herói e nunca passam de 10', async ({ page }) => {
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    for (const goblin of [...cena.goblins]) cena.derrotarGoblin(goblin);
+  });
+  await expect(botao(page, 'Continuar jogando')).toBeEnabled({ timeout: 20_000 });
+  await tocar(botao(page, 'Continuar jogando'));
+  // Avança o relógio à mão: dois minutos de jogo com o herói protegido.
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    const { fechado } = cena.mapa;
+    const nascidos = [];
+    const criar = cena.criarGoblin.bind(cena);
+    cena.criarGoblin = (lugar, ...resto) => {
+      const { worldView: v } = cena.cameras.main;
+      nascidos.push({
+        quando: cena.agora,
+        distancia: Math.hypot(lugar.x - cena.heroi.x, lugar.y - cena.heroi.y - 4), // posições dos pés
+        naTela: lugar.x > v.x && lugar.x < v.right && lugar.y > v.y && lugar.y < v.bottom,
+      });
+      return criar(lugar, ...resto);
+    };
+    jogo.renderer.render = () => {}; // só as regras interessam aqui, e assim vai mais rápido
+    let maximo = 0;
+    let naParede = 0;
+    let ataques = 0;
+    let tempo = performance.now();
+    for (let i = 0; i < 7500; i++) {
+      cena.heroi.lutador.vida = 100;
+      jogo.step(tempo += 16, 16);
+      maximo = Math.max(maximo, cena.goblins.length);
+      for (const { body, lutador } of cena.goblins) {
+        if (fechado(Math.floor(body.center.x / 16), Math.floor(body.center.y / 16))) naParede++;
+        if (lutador.estado === 'preparando') ataques++;
+      }
+    }
+    const antes = cena.goblins.length;
+    for (const goblin of [...cena.goblins]) cena.derrotarGoblin(goblin);
+    for (let i = 0; i < 1200; i++) {
+      cena.heroi.lutador.vida = 100;
+      jogo.step(tempo += 16, 16);
+    }
+    return { nascidos, maximo, naParede, ataques, antes, fase: cena.fase, depois: cena.goblins.length };
+  });
+  expect(visto.nascidos.slice(0, 10).every((n) => n.distancia >= 160 && !n.naTela)).toBe(true);
+  for (let i = 1; i < 10; i++) expect(visto.nascidos[i].quando - visto.nascidos[i - 1].quando).toBeGreaterThanOrEqual(1000);
+  expect(visto).toMatchObject({ maximo: 10, antes: 10, naParede: 0, fase: 'jogando' }); // a vitória não se repete
+  expect(visto.ataques).toBeGreaterThan(0);
+  expect(visto.depois).toBeGreaterThan(0);
+  expect(erros).toEqual([]);
+});
+
+test('o escudo apara, racha e quebra, e o golpe de escudo pode atordoar o herói', async ({ page }) => {
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await pararRelogio(page);
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const goblin = cena.goblins.find((g) => g.escudo && g.nomeArma === 'punho');
+    window.goblin = goblin;
+    goblin.body.reset(cena.heroi.x + 18, cena.heroi.y);
+    goblin.lutador.estado = 'perseguindo';
+    cena.direcao = { x: 1, y: 0 };
+  });
+  const golpear = () => page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.mirar = () => ({ direcao: { x: 1, y: 0 } });
+    cena.atacar();
+    const { lutador, escudo } = window.goblin;
+    return { vida: lutador.vida, escudo: lutador.escudo, desenho: escudo?.frame.name };
+  });
+  expect(await golpear()).toEqual({ vida: 80, escudo: 180, desenho: 'escudo-0' });
+  await avancar(page, 600);
+  expect(await golpear()).toEqual({ vida: 60, escudo: 180, desenho: 'escudo-0' }); // ainda não pode defender de novo
+  await page.evaluate(() => {
+    const { lutador } = window.goblin;
+    Object.assign(lutador, { escudo: 110, estado: 'perseguindo', defendeEm: 0 });
+  });
+  expect(await golpear()).toEqual({ vida: 60, escudo: 90, desenho: 'escudo-1' });
+  await page.evaluate(() => { Object.assign(window.goblin.lutador, { escudo: 20, defendeEm: 0 }); });
+  expect(await golpear()).toEqual({ vida: 60, escudo: 0, desenho: undefined });
+
+  // Golpe de escudo de verdade, com o sorteio do atordoamento a favor do goblin.
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    delete cena.atualizarGoblins; // volta a pensar
+    const goblin = cena.criarGoblin({ x: cena.heroi.x + 16, y: cena.heroi.y + 4 }, { arma: 'punho', escudo: true }, true);
+    window.outro = goblin;
+    cena.goblins.splice(0, cena.goblins.length, goblin);
+    window.sorteio = Math.random;
+    Math.random = () => 0.1;
+  });
+  for (let i = 0; i < 60 && await page.evaluate(() => window.outro.lutador.escudo) === 200; i++) await avancar(page, 20);
+  const atordoado = await page.evaluate(() => {
+    Math.random = window.sorteio;
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.goblins.length = 0; // sem outro golpe no meio
+    cena.entrada.direcao = () => ({ x: -1, y: 0 });
+    window.x = cena.heroi.x;
+    return { escudo: window.outro.lutador.escudo, vida: cena.heroi.lutador.vida, estrelas: cena.tonto.visible };
+  });
+  expect(atordoado).toEqual({ escudo: 190, vida: 85, estrelas: true });
+  const andou = () => page.evaluate(() => window.x - window.jogo.scene.getScene('jogo').heroi.x);
+  await avancar(page, 400);
+  expect(await andou()).toBeLessThan(1);
+  await avancar(page, 300);
+  expect(await andou()).toBeGreaterThan(5);
   expect(erros).toEqual([]);
 });

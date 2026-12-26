@@ -485,7 +485,7 @@ test('deitado, o "Level UP" fica no alto, sem cobrir a HUD nem o aviso de um gob
     const h = displayHeight * zoom;
     return { x: width / 2 + (x - width / 2) * zoom - w / 2, y: height / 2 + (y - height / 2) * zoom - h / 2, width: w, height: h, zoom };
   });
-  for (const tamanho of [{ width: 1197, height: 485 }, { width: 863, height: 360 }]) {
+  for (const tamanho of [{ width: 1197, height: 485 }, { width: 863, height: 360 }, { width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
     await page.setViewportSize(tamanho);
     await expect.poll(async () => (await lerDirecional(page)).centro.y).toBe(tamanho.height - 84);
     const aviso = await naTela();
