@@ -46,7 +46,7 @@ html, body {
 /* O pedaço perdido fica claro por um instante e depois encolhe. */
 #vida-rastro { background: #f7dfa0; transition: transform .45s ease-out .25s; }
 #placar #vida-texto { left: 54px; top: 22px; width: 134px; height: 18px; }
-#placar #coracao { left: 16px; top: 17px; width: 30px; height: 28px; }
+#placar #coracao { left: 16px; top: 20px; width: 30px; height: 28px; }
 #xp { width: 156px; height: 30px; margin: -12px 0 0 56px; }
 #xp-moldura { width: 156px; height: 30px; }
 #xp-barra { left: 28px; top: 10px; width: 100px; height: 10px; }

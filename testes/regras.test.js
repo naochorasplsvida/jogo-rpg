@@ -6,9 +6,11 @@ import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/r
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
+import { NASCIMENTO, escolherNascimento } from '../src/regras/nascimento.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
-  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano,
+  ESCUDO, GOBLIN, HEROI, PRIMEIROS, TIPOS, atacaComEscudo, atordoar, baterComEscudo, criarGoblin, criarLutador, defender,
+  escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano, sortearTipo,
 } from '../src/regras/combate.js';
 
 test('mapa: todo goblin alcança o herói e nenhum o vê no começo', () => {
@@ -309,4 +311,90 @@ test('progresso: aceita o que um dia for guardado e ignora dados estragados', ()
   for (const ruim of [null, {}, { nivel: 0, xp: 0 }, { nivel: '3', xp: 0 }, { nivel: 2, xp: -5 }, { nivel: 1, xp: 20 }]) {
     assert.deepEqual(criarProgresso(ruim), { nivel: 1, xp: 0 });
   }
+});
+
+test('escudo: apara um golpe, espera 0,8 s, aguenta 200 de dano e quebra', () => {
+  const goblin = criarGoblin({ escudo: true, cacador: true });
+  assert.equal(goblin.escudo, 200);
+  assert.equal(defender(goblin, 20, 1000), true);
+  assert.equal(goblin.escudo, 180);
+  assert.equal(goblin.vida, GOBLIN.vida); // o dano foi só para o escudo
+  assert.equal(defender(goblin, 20, 1799), false);
+  let agora = 1800;
+  let aparados = 1;
+  for (; defender(goblin, 20, agora); agora += ESCUDO.espera) aparados++;
+  assert.equal(aparados, 10);
+  assert.equal(goblin.escudo, 0);
+  assert.equal(defender(criarGoblin({ cacador: true }), 20, 0), false); // sem escudo
+});
+
+test('escudo: não defende durante o "!", nem atordoado, e defender não interrompe', () => {
+  const goblin = criarGoblin({ escudo: true });
+  goblin.estado = 'preparando';
+  assert.equal(defender(goblin, 20, 0), false);
+  atordoar(goblin, 0);
+  assert.equal(defender(goblin, 20, 0), false);
+  goblin.estado = 'descansando';
+  goblin.ate = 500;
+  assert.equal(defender(goblin, 20, 0), true);
+  assert.deepEqual([goblin.estado, goblin.ate], ['descansando', 500]);
+});
+
+test('ataque de escudo: só sem arma, gasta o escudo e às vezes atordoa', () => {
+  const goblin = criarGoblin({ escudo: true });
+  assert.equal(atacaComEscudo(goblin, false, 0.49), true);
+  assert.equal(atacaComEscudo(goblin, false, 0.5), false);
+  assert.equal(atacaComEscudo(goblin, true, 0), false);
+  assert.equal(baterComEscudo(goblin, 0.19), true);
+  assert.equal(baterComEscudo(goblin, 0.2), false);
+  assert.equal(goblin.escudo, ESCUDO.durabilidade - 2 * ESCUDO.gasto);
+  goblin.escudo = 0;
+  assert.equal(atacaComEscudo(goblin, false, 0), false);
+});
+
+test('tipos: o sorteio respeita as chances e os primeiros goblins já mostram todos', () => {
+  assert.equal(TIPOS.reduce((soma, { chance }) => soma + chance, 0), 100);
+  const contar = (lista) => lista.reduce((c, { arma, escudo }) => {
+    const tipo = `${arma === 'punho' ? 'sem' : 'com'} arma${escudo ? ' e escudo' : ''}`;
+    return { ...c, [tipo]: (c[tipo] ?? 0) + 1 };
+  }, {});
+  const sorteados = contar(Array.from({ length: 100 }, (_, i) => sortearTipo((i + 0.5) / 100, (i % 2) / 2)));
+  assert.deepEqual(sorteados, { 'sem arma': 25, 'com arma': 35, 'sem arma e escudo': 25, 'com arma e escudo': 15 });
+  assert.equal(Object.keys(contar(PRIMEIROS)).length, 4);
+  assert.equal(PRIMEIROS.length, lerMapa().goblins.length);
+});
+
+test('goblins novos nascem longe, fora da tela, em chão livre e com caminho até o herói', () => {
+  const mapa = lerMapa();
+  const chao = [];
+  for (let y = 0; y < mapa.altura; y++) {
+    for (let x = 0; x < mapa.largura; x++) if (!mapa.solido(x, y)) chao.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE });
+  }
+  // Tela do celular deitado e em pé, em pixels do mapa.
+  for (const [width, height] of [[399, 162], [189, 373]]) {
+    for (const heroi of chao) {
+      const vista = {
+        x: Math.min(Math.max(heroi.x - width / 2, 0), mapa.largura * TILE - width),
+        y: Math.min(Math.max(heroi.y - height / 2, 0), mapa.altura * TILE - height),
+        width,
+        height,
+      };
+      const distancias = calcularDistancias(mapa, heroi);
+      for (const sorteio of [0, 0.5, 0.999]) {
+        const lugar = escolherNascimento(mapa, distancias, heroi, vista, [], sorteio);
+        assert.ok(lugar, `sem lugar com o herói em ${heroi.x},${heroi.y}`);
+        assert.ok(Math.hypot(lugar.x - heroi.x, lugar.y - heroi.y) >= NASCIMENTO.distancia);
+        const { x, y } = tileEm(lugar);
+        assert.ok(!mapa.solido(x, y) && distancias[y * mapa.largura + x] > 0);
+        const naTela = lugar.x > vista.x && lugar.x < vista.x + width && lugar.y > vista.y && lugar.y < vista.y + height;
+        assert.ok(!naTela);
+      }
+    }
+  }
+});
+
+test('goblin caçador vem de qualquer distância', () => {
+  const goblin = criarGoblin({ cacador: true });
+  pensarGoblin(goblin, { distancia: 600, ve: false }, 0);
+  assert.equal(goblin.estado, 'perseguindo');
 });

@@ -9,7 +9,7 @@ const PAINEIS = {
   inicio: { titulo: 'Jogo RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Jogar' },
   pausa: { titulo: 'Pausa', texto: 'A partida está parada. Nada acontece até você continuar.', botao: 'Continuar' },
   derrota: { titulo: 'Você caiu', texto: 'Recue quando aparecer o "!" sobre o goblin: é o aviso do golpe.', botao: 'Tentar de novo' },
-  vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados.', botao: 'Continuar jogando' },
+  vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados. Se continuar, novos vão aparecer aos poucos.', botao: 'Continuar jogando' },
 };
 
 const menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,7 +20,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   const botao = el('botao-painel');
   const recomecar = el('recomecar');
   let espera = 0;
-  let restantes = 0; // goblins vivos
+  let venceu = false; // nesta partida
   let vidaAtual = 0;
 
   pintarMolduraDaVida(el('vida-moldura'));
@@ -34,7 +34,9 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       document.body.classList.remove('tela-inicial');
       escolha.blur();
       const { tipo } = painel.dataset;
-      aoConfirmar(tipo, escolha === recomecar || tipo === 'derrota');
+      const outraPartida = escolha === recomecar || tipo === 'derrota';
+      if (outraPartida) venceu = false;
+      aoConfirmar(tipo, outraPartida);
     });
   }
 
@@ -196,9 +198,8 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       }
     },
     mostrarGoblins(quantos) {
-      restantes = quantos;
-      el('goblins').setAttribute('aria-label', `Goblins: ${restantes}`);
-      pintarContador(el('contador'), restantes);
+      el('goblins').setAttribute('aria-label', `Goblins: ${quantos}`);
+      pintarContador(el('contador'), quantos);
     },
     mostrarFps(fps) {
       el('fps').textContent = `${fps} FPS`;
@@ -210,7 +211,8 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       el('texto-painel').textContent = texto;
       botao.textContent = rotulo;
       // Depois de vencer e continuar, a pausa é o caminho para começar outra partida.
-      recomecar.hidden = !(tipo === 'vitoria' || (tipo === 'pausa' && restantes === 0));
+      if (tipo === 'vitoria') venceu = true;
+      recomecar.hidden = !(tipo === 'vitoria' || (tipo === 'pausa' && venceu));
       painel.dataset.tipo = tipo;
       document.body.classList.toggle('tela-inicial', tipo === 'inicio');
       painel.hidden = false;

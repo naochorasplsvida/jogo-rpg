@@ -26,7 +26,7 @@ const interfaceDoJogo = criarInterface({
       cena.scene.restart();
     } else {
       if (tipo === 'pausa') cena.scene.resume();
-      cena.comecar(); // na vitória, a mesma partida segue sem goblins
+      cena.comecar(); // na vitória, a mesma partida segue, com goblins novos aos poucos
     }
   },
   aoPausar() {

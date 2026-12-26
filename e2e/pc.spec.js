@@ -341,6 +341,7 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
   await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' });
   console.log('vida ao terminar:', (await lerEstado(page)).vida);
   await expect(page.getByRole('heading', { name: 'Vitória' })).toBeVisible();
+  await expect(page.locator('#goblins')).toHaveAccessibleName('Goblins: 0'); // nenhum novo antes de continuar
   await page.screenshot({ path: 'test-results/pc-vitoria.png' });
   expect(erros).toEqual([]);
 });
