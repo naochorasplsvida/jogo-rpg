@@ -27,6 +27,19 @@ const HEROI = {
     '.....kbbbbk.....', '....kbbSSbbk....', '....kbbSSbbk....', '....kmmffmyk....',
     '....kbbbbbbk....',
   ],
+  // Diagonais para a direita; as da esquerda são as mesmas, espelhadas.
+  'frente-lado': [
+    '......rr........', '.....krrkkk.....', '....ksrssssk....', '....ksssssSk....',
+    '....kskkkkkk....', '....ksfkffkk....', '....kSSffffk....', '.....kkkkkk.....',
+    '...kbbbbyybbk...', '..kSSkbbyybkSk..', '..kffkbbbbbkfk..', '...kkmmmyymkk...',
+    '....kbbbbbbk....',
+  ],
+  'costas-lado': [
+    '.......rr.......', '.....kkrrkk.....', '....ksrrsssk....', '....ksrsssSk....',
+    '....ksssskkk....', '....ksssssfk....', '....kSSSSSSk....', '.....kkkkkk.....',
+    '...krrrrrrbbk...', '..kSkrrrrrbkSk..', '..kfkrrrrrbkfk..', '...kkrrrrrmkk...',
+    '....krrrrrbk....',
+  ],
 };
 
 const CABECA_GOBLIN = ['................', '................', '.....kkkkkk.....', '....kggggggk....'];
@@ -67,6 +80,21 @@ const PERNAS = {
     ['.....kSkTTk.....', '....kmmkknnk....', '.....kk..kk.....'],
     ['....kSSkkTTk....', '..kmmk....knnk..', '..kkk......kkk..'],
   ],
+  // Na diagonal, o pé que vai à frente desce ou sobe junto com o rumo.
+  'frente-lado': [
+    ['....kSSkkSSk....', '....kmmkkmmk....', '.....kk..kk.....'],
+    ['....kTTkkSSk....', '....knnkkmmk....', '.........kk.....'],
+    ['....kTTkkSSk....', '...knnkk.kmmk...', '..........kk....'],
+    ['....kSSkkTTk....', '....kmmkknnk....', '.....kk.........'],
+    ['.....kSSkTTk....', '.....kmmknnk....', '......kk........'],
+  ],
+  'costas-lado': [
+    ['....kSSkkSSk....', '....kmmkkmmk....', '.....kk..kk.....'],
+    ['....kSSkkTTk....', '....kmmkknnk....', '.....kk.........'],
+    ['....kSSkkTTk....', '...kmmk.kknnk...', '....kk..........'],
+    ['....kTTkkSSk....', '....knnkkmmk....', '.........kk.....'],
+    ['....kTTkSSk.....', '....knnkmmk.....', '........kk......'],
+  ],
 };
 // Ordem das poses em uma passada completa: um pé, juntos, o outro pé, juntos.
 const PASSADA = [2, 1, 0, 3, 4, 3, 0, 1];
@@ -106,7 +134,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
     ['goblin', GOBLIN, { S: 'g', m: 'G', T: 'G', n: 'q' }],
   ]) {
     for (const [lado, corpo] of Object.entries(corpos)) {
-      const pernas = PERNAS[lado === 'lado' ? 'lado' : 'frente'];
+      const pernas = PERNAS[lado] ?? PERNAS.frente;
       const poses = pernas.map((perna) => [
         ...corpo, ...perna.map((linha) => linha.replace(/[SmTn]/g, (c) => trocaPernas[c] ?? c)),
       ]);
@@ -307,12 +335,12 @@ function pintarArvore(desenhos, simples) {
   }
 }
 
-// Um muro por combinação de vizinhos: 1 = há muro à esquerda, 2 = à direita, 4 = atrás.
+// Um muro por combinação de vizinhos: 1 = há muro à esquerda, 2 = à direita, 4 = atrás, 8 = na frente.
 function pintarMuros(desenhos, simples) {
-  for (let vizinhos = 0; vizinhos < 8; vizinhos++) {
+  for (let vizinhos = 0; vizinhos < 16; vizinhos++) {
     const ctx = novaTela(desenhos, `muro-${vizinhos}`, TILE, ALTURA_MURO);
     const ponto = (cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
-    const sorteio = criarSorteio(23 + vizinhos);
+    const sorteio = criarSorteio(23 + (vizinhos & 7));
     const face = ALTURA_MURO - TILE;
     ponto('#a59d8f', 0, 0, TILE, TILE);
     for (let i = 0; i < (simples ? 0 : 9); i++) ponto(i % 2 ? '#b8b0a1' : '#938b7e', sorteio() * 13 | 0, sorteio() * 15 | 0, 3, 1);
@@ -327,7 +355,8 @@ function pintarMuros(desenhos, simples) {
         ponto('#9a9285', inicio, y, fim - inicio, 1);
       }
     }
-    ponto('#cfc7b7', 0, TILE - 1, TILE, 1);
+    // Quina clara entre o topo e a face. Com outro muro na frente, o topo continua e não há quina.
+    if (!(vizinhos & 8)) ponto('#cfc7b7', 0, TILE - 1, TILE, 1);
     ponto('rgba(26, 20, 35, 0.35)', 0, ALTURA_MURO - 5, TILE, 5);
     for (let i = 0; i < (simples ? 0 : 7); i++) ponto(i % 2 ? '#5f7d3c' : '#4c6832', sorteio() * 14 | 0, ALTURA_MURO - 1 - (sorteio() * 9 | 0), 2, 2);
     if (!(vizinhos & 1)) ponto('#39332f', 0, 0, 1, ALTURA_MURO);
@@ -380,13 +409,18 @@ export function pintarChao(cena, chave, mapa, simples) {
       }
     };
     // Franja irregular nos lados em que o vizinho é de outro terreno.
+    // Encostada no piso de pedra, a terra vai até o fim, sem capim no meio.
     const franja = (cor, tamanho) => {
+      const pintarBorda = (dx, dy, desenhar) => {
+        if (vizinho(dx, dy) === letra) return;
+        const fundo = 1 + Math.floor(sorteio() * tamanho); // sorteia sempre, para o resto do chão não mudar
+        if (vizinho(dx, dy) !== '_') desenhar(fundo);
+      };
       for (let i = 0; i < TILE; i += 2) {
-        const fundo = () => 1 + Math.floor(sorteio() * tamanho);
-        if (vizinho(0, -1) !== letra) ponto(cor, x + i, y, 2, fundo());
-        if (vizinho(-1, 0) !== letra) ponto(cor, x, y + i, fundo(), 2);
-        if (vizinho(1, 0) !== letra) { const f = fundo(); ponto(cor, x + TILE - f, y + i, f, 2); }
-        if (vizinho(0, 1) !== letra) { const f = fundo(); ponto(cor, x + i, y + TILE - f, 2, f); }
+        pintarBorda(0, -1, (f) => ponto(cor, x + i, y, 2, f));
+        pintarBorda(-1, 0, (f) => ponto(cor, x, y + i, f, 2));
+        pintarBorda(1, 0, (f) => ponto(cor, x + TILE - f, y + i, f, 2));
+        pintarBorda(0, 1, (f) => ponto(cor, x + i, y + TILE - f, 2, f));
       }
     };
 

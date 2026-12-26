@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ALTURA_MURO, ARVORE, TILE, lerMapa } from '../src/regras/mapa.js';
 import { RAIO_TRONCO, contornarTroncos, criarDesvio, semInvadir } from '../src/regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
+import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import {
@@ -260,4 +261,27 @@ test('empurrão: ninguém entra em muro ou borda; desliza ou fica na última pos
   assert.deepEqual(mover(12, 24), { x: 20, y: 24 });
   assert.deepEqual(mover(10, 10), { x: 20, y: 20 }); // canto: fica onde estava
   assert.deepEqual(mover(-40, -40), { x: 20, y: 20 }); // fora do mapa
+});
+
+test('direção: oito desenhos, com folga para não ficar trocando entre dois vizinhos', () => {
+  const desenho = (x, y) => {
+    const { lado, espelhado } = desenhoDoSetor(setorDe(x, y));
+    return `${lado}${espelhado ? ' espelhado' : ''}`;
+  };
+  assert.deepEqual(
+    [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([x, y]) => desenho(x, y)),
+    ['lado', 'frente-lado', 'frente', 'frente-lado espelhado', 'lado espelhado', 'costas-lado espelhado', 'costas', 'costas-lado'],
+  );
+  const em = (graus, atual) => setorDe(Math.cos(graus * Math.PI / 180), Math.sin(graus * Math.PI / 180), atual);
+  assert.equal(em(24, 0), 0); // passou pouco do limite de 22,5 graus: fica
+  assert.equal(em(21, 1), 1);
+  assert.equal(em(30, 0), 1); // passou bem: troca
+  assert.equal(em(-10, 7), 0);
+  assert.equal(em(180, 0), 4);
+});
+
+test('goblin: com arma tira mais vida do que sem', () => {
+  for (const arma of GOBLIN.armas) assert.ok(GOBLIN.dano[arma] > 0, arma);
+  assert.ok(GOBLIN.dano.adaga > GOBLIN.dano.punho);
+  assert.ok(GOBLIN.dano.faca > GOBLIN.dano.punho);
 });

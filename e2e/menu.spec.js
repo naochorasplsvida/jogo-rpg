@@ -343,12 +343,20 @@ test('ao levar dano, a barra desce e o coração pulsa, menos com "Menos animaç
   const ferir = () => page.evaluate(() => {
     const cena = window.jogo.scene.getScene('jogo');
     cena.heroi.lutador.protegidoAte = 0;
-    cena.ferirHeroi();
+    cena.ferirHeroi(15);
     return document.getElementById('coracao').getAnimations().length;
   });
   expect(await ferir()).toBe(1);
   await expect(page.locator('#vida-texto')).toHaveText('85 / 100');
   await expect(page.locator('#vida-cheia')).toHaveCSS('transform', 'matrix(0.85, 0, 0, 1, 0, 0)');
+  // Com a vida em 0, a cor atrás do coração continua: sem ela, sobra um vão escuro.
+  const atrasDoCoracao = (vida) => page.evaluate((v) => {
+    window.jogo.registry.get('interface').mostrarVida(v, 100);
+    const { content, backgroundImage } = getComputedStyle(document.getElementById('vida-barra'), '::before');
+    return content !== 'none' && backgroundImage.includes('gradient');
+  }, vida);
+  expect(await atrasDoCoracao(0)).toBe(true);
+  expect(await atrasDoCoracao(85)).toBe(true);
   await page.waitForTimeout(450);
   await page.evaluate(() => { window.jogo.registry.get('configuracoes').poucaAnimacao = true; });
   expect(await ferir()).toBe(0);

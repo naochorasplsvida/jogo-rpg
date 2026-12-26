@@ -457,3 +457,16 @@ test('com Atacar segurado, o "Muito longe" não fica sem parar e o golpe sai qua
   });
   expect(r).toEqual({ logo: true, depois: false, denovo: true, semGolpe: true, segurando: true, guardado: true, velho: false });
 });
+
+test('o direcional na diagonal usa o desenho da diagonal', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await tocar('touchStart', { x: 100, y: 250 });
+  for (const [dx, dy, lado] of [[34, 34, 'frente-lado'], [-34, 34, 'frente-lado-esquerda'], [-34, -34, 'costas-lado-esquerda'], [34, -34, 'costas-lado'], [48, 6, 'lado']]) {
+    await tocar('touchMove', { x: 100 + dx, y: 250 + dy });
+    await expect.poll(async () => (await lerEstado(page)).virado).toBe(lado);
+  }
+  await tocar('touchEnd');
+});

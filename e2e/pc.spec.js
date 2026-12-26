@@ -336,7 +336,7 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await jogar(page, { atacar: true, ate: (e) => e.goblins.length < 7 || e.fase === 'fim' });
   await expect(page.locator('#goblins')).toHaveText('Goblins: 6');
-  await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' || e.goblins.some((g) => g.vida < 60) });
+  await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' || e.goblins.some((g) => g.vida < 80) });
   await page.screenshot({ path: 'test-results/pc-combate.png' });
   await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' });
   console.log('vida ao terminar:', (await lerEstado(page)).vida);
@@ -497,4 +497,48 @@ test('um goblin empurrado pelos outros não entra na parede nem na água', async
   });
   expect(invasoes).toBe(0);
   expect(erros).toEqual([]);
+});
+
+test('com duas teclas, o herói usa o desenho da diagonal ao andar, parar e atacar', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.atualizarGoblins = () => {};
+    cena.goblins.forEach((g) => g.body.reset(560, 400));
+  });
+  const quadro = () => page.evaluate(() => window.jogo.scene.getScene('jogo').heroi.frame.name);
+  const virado = async () => (await lerEstado(page)).virado;
+  for (const [teclas, lado] of [
+    [['KeyD', 'KeyS'], 'frente-lado'], [['KeyA', 'KeyS'], 'frente-lado-esquerda'],
+    [['KeyA', 'KeyW'], 'costas-lado-esquerda'], [['KeyD', 'KeyW'], 'costas-lado'],
+  ]) {
+    await page.evaluate(() => window.jogo.scene.getScene('jogo').heroi.body.reset(168, 120)); // piso das ruínas
+    for (const tecla of teclas) await page.keyboard.down(tecla);
+    await expect.poll(virado).toBe(lado);
+    await expect.poll(quadro).toMatch(/^heroi-(frente|costas)-lado-\d$/); // andando
+    for (const tecla of teclas) await page.keyboard.up(tecla); // uma um pouco antes da outra
+    await expect.poll(quadro).toMatch(/^heroi-(frente|costas)-lado-parado$/);
+    expect(await virado()).toBe(lado);
+  }
+  const { heroi } = await lerEstado(page);
+  await page.mouse.click(heroi.tela.x - 90, heroi.tela.y + 90);
+  await expect.poll(virado).toBe('frente-lado-esquerda');
+  expect(erros).toEqual([]);
+});
+
+test('muros em pé não têm linha clara entre os blocos, e a estrada encosta na entrada', async ({ page }) => {
+  await abrir(page);
+  const r = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const cor = (textura, x, y) => [...cena.textures.get(textura).context.getImageData(x, y, 1, 1).data.slice(0, 3)].join();
+    const quina = (nome) => {
+      const { cutX, cutY } = cena.textures.getFrame('arte', nome);
+      return cor('arte', cutX + 8, cutY + 15) === '207,199,183';
+    };
+    const estrada = [];
+    for (let x = 9 * 16 + 4; x < 11 * 16 - 4; x++) estrada.push(cor('chao', 64 + x, 64 + 12 * 16)); // logo abaixo do piso
+    return { emPe: quina('muro-12'), ponta: quina('muro-4'), deitado: quina('muro-3'), grama: estrada.filter((c) => c === '110,160,74').length };
+  });
+  expect(r).toEqual({ emPe: false, ponta: true, deitado: true, grama: 0 });
 });

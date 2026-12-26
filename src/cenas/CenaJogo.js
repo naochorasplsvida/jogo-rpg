@@ -3,6 +3,7 @@ import { ARTE, MARGEM, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
+import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { avancarPassos, criarPassos } from '../regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, semInvadir } from '../regras/movimento.js';
@@ -14,6 +15,7 @@ import {
 const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
 const FOLGA = 5;
 const DURACAO_GOLPE = 150;
+const SOLTAR_DIAGONAL = 80;
 const LONGE = { duracao: 900, repetir: 2000 }; // com o botão segurado, o aviso só volta depois de um tempo
 // Onde fica a mão direita do goblin em cada desenho, e para onde a arma aponta em repouso.
 const MAOS = {
@@ -37,6 +39,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.direcao = { x: 0, y: 1 };
     this.proximoAtaque = 0;
     this.miraAte = 0;
+    this.diagonal = { x: 0, y: 0, ate: 0 }; // última direção diagonal em que andou
     this.longeAte = 0; // até quando o "Muito longe" fica sobre o herói
     this.toqueAte = 0; // até quando vale um toque dado com o goblin quase ao alcance
     this.acaoAte = 0;
@@ -122,9 +125,9 @@ export default class CenaJogo extends Phaser.Scene {
         this.altos.push({ x: centro, meia: 17, topo: base - 52, base, imagens: [copa, tronco] });
       } else if (letra === '#') {
         const muro = (dx, dy) => celulas[y + dy]?.[x + dx] === '#';
-        const vizinhos = (muro(-1, 0) ? 1 : 0) + (muro(1, 0) ? 2 : 0) + (muro(0, -1) ? 4 : 0);
+        const vizinhos = (muro(-1, 0) ? 1 : 0) + (muro(1, 0) ? 2 : 0) + (muro(0, -1) ? 4 : 0) + (muro(0, 1) ? 8 : 0);
         const imagem = this.add.image(x * TILE, base, ARTE, `muro-${vizinhos}`).setOrigin(0, 1).setDepth(base);
-        const contorno = this.add.image(x * TILE, base, ARTE, `contorno-${vizinhos + (muro(0, 1) ? 8 : 0)}`)
+        const contorno = this.add.image(x * TILE, base, ARTE, `contorno-${vizinhos}`)
           .setOrigin(0, 1).setDepth(base + 0.1).setAlpha(0);
         [imagem, contorno].forEach(desenharSoNaVista);
         // Os pedaços lado a lado formam um trecho, que acende o contorno inteiro até as portas.
@@ -208,12 +211,24 @@ export default class CenaJogo extends Phaser.Scene {
     }
   }
 
+  // Ninguém solta duas teclas no mesmo instante. Por um momento, passar da diagonal para uma direção
+  // reta vizinha não conta, e assim o herói para virado para a diagonal em que andava.
+  soltandoDiagonal(x, y) {
+    if (!x && !y) return false;
+    if (setorDe(x, y) % 2) {
+      this.diagonal = { x, y, ate: this.agora + SOLTAR_DIAGONAL };
+      return false;
+    }
+    const { diagonal } = this;
+    return this.agora < diagonal.ate && x * diagonal.x + y * diagonal.y > 0;
+  }
+
   moverHeroi() {
     const { x, y } = this.entrada.direcao();
     this.mover(this.heroi, x * HEROI.velocidade, y * HEROI.velocidade);
     const andando = Boolean(x || y);
     // Durante o golpe, o herói continua virado para onde mirou, mesmo andando.
-    if (andando && this.agora >= this.miraAte) this.direcao = { x, y };
+    if (andando && this.agora >= this.miraAte && !this.soltandoDiagonal(x, y)) this.direcao = { x, y };
     this.animar(this.heroi, andando, this.direcao);
   }
 
@@ -321,7 +336,7 @@ export default class CenaJogo extends Phaser.Scene {
       if (goblin.lutador.estado !== 'parado') goblin.mira = Math.atan2(alvo.y - origem.y, alvo.x - origem.x);
       if (pensarGoblin(goblin.lutador, visao, this.agora)) {
         goblin.golpeAte = this.agora + GOBLIN.golpe;
-        if (visao.ve && visao.distancia <= GOBLIN.alcance) this.ferirHeroi();
+        if (visao.ve && visao.distancia <= GOBLIN.alcance) this.ferirHeroi(GOBLIN.dano[goblin.nomeArma]);
         if (this.fase !== 'jogando') return;
       }
       this.moverGoblin(goblin, origem, alvo);
@@ -363,9 +378,9 @@ export default class CenaJogo extends Phaser.Scene {
     this.animar(goblin, true, { x: dx, y: dy });
   }
 
-  ferirHeroi() {
+  ferirHeroi(dano) {
     const { lutador } = this.heroi;
-    if (!sofrerDano(lutador, GOBLIN.dano, this.agora, HEROI.invulneravel)) return;
+    if (!sofrerDano(lutador, dano, this.agora, HEROI.invulneravel)) return;
     this.interface.mostrarVida(lutador.vida, lutador.vidaMaxima);
     this.heroi.piscarAte = this.agora + 120;
     this.faiscas.setParticleTint(0xb3263a);
@@ -389,9 +404,17 @@ export default class CenaJogo extends Phaser.Scene {
   animar(personagem, andando, direcao) {
     if (direcao) {
       const { x, y } = direcao;
-      if (Math.abs(x) >= Math.abs(y)) personagem.lado = 'lado';
-      else personagem.lado = y < 0 ? 'costas' : 'frente';
-      personagem.setFlipX(personagem.lado === 'lado' && x < 0);
+      let espelhado = false;
+      if (personagem === this.heroi) { // só ele tem desenho nas diagonais
+        personagem.setor = setorDe(x, y, personagem.setor);
+        ({ lado: personagem.lado, espelhado } = desenhoDoSetor(personagem.setor));
+      } else if (Math.abs(x) >= Math.abs(y)) {
+        personagem.lado = 'lado';
+        espelhado = x < 0;
+      } else {
+        personagem.lado = y < 0 ? 'costas' : 'frente';
+      }
+      personagem.setFlipX(espelhado);
     }
     const { x, y, ultimo } = personagem;
     const distancia = Math.hypot(x - ultimo.x, y - ultimo.y);

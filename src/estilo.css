@@ -42,8 +42,8 @@ html, body {
 #vida { --cor: linear-gradient(#e2606c 20%, var(--vermelho) 20% 75%, #7d1828 75%); }
 #vida.baixa { --cor: linear-gradient(#f2935f 20%, #d24f1c 20% 75%, #96340f 75%); }
 #vida-cheia { background: var(--cor); transition: transform .12s; }
-/* Atrás do coração a barra também tem cor, enquanto houver vida. */
-#vida:not([aria-valuenow="0"]) #vida-barra::before { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 13px; background: var(--cor); }
+/* Atrás do coração a barra tem sempre cor, até com a vida em 0: é parte do desenho, não da medida. */
+#vida-barra::before { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 13px; background: var(--cor); }
 /* O pedaço perdido fica claro por um instante e depois encolhe. */
 #vida-rastro { background: #f7dfa0; transition: transform .45s ease-out .25s; }
 #vida-texto { position: absolute; inset: 0 0 0 16px; text-align: center; text-shadow: 1px 1px 0 var(--escuro), -1px 1px 0 var(--escuro), 1px -1px 0 var(--escuro), -1px -1px 0 var(--escuro); }
