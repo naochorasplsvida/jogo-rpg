@@ -14,7 +14,7 @@ Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um
 | Atacar | Clique esquerdo do mouse (pode segurar) | Botão Atacar (pode segurar) |
 | Pausar e abrir as configurações | Esc ou botão no canto | Botão no canto direito |
 
-No PC, o golpe sai na direção do cursor. No celular, sai na direção em que o herói andou por último.
+No PC, o golpe sai na direção do cursor. No celular, o herói se vira para o goblin mais perto, até 4 quadrados, e só golpeia se a espada alcançar; se não, aparece "Muito longe". Sem nenhum por perto, o golpe sai na direção em que ele andou por último. A espada alcança 1,75 quadrado (28 px).
 
 ## Como abrir no seu computador
 

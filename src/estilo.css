@@ -33,12 +33,21 @@ html, body {
   gap: 12px;
   pointer-events: none;
 }
-#vida, #goblins { background: var(--escuro); color: #fff; height: 30px; line-height: 30px; }
-#vida { position: relative; width: 180px; padding: 4px; }
-#vida-cheia { height: 100%; background: var(--vermelho); transition: width .15s; }
-#vida.baixa #vida-cheia { background: #e8622c; }
-#vida-texto { position: absolute; inset: 0; text-align: center; font-size: 15px; }
-#goblins { padding: 0 10px; font-size: 15px; white-space: nowrap; }
+/* Mesma moldura das janelas: borda escura com um fio dourado por dentro. */
+#vida-barra, #goblins { height: 32px; border: 3px solid var(--escuro); box-shadow: inset 0 0 0 2px #c79a4b; background: var(--escuro); color: #fff; font-size: 15px; line-height: 26px; }
+#vida { position: relative; width: 184px; padding-left: 20px; }
+#coracao { position: absolute; top: -2px; left: 0; width: 39px; height: 36px; }
+#vida-barra { position: relative; }
+#vida-cheia, #vida-rastro { position: absolute; inset: 2px 2px 2px 14px; /* começa onde o coração termina */ transform-origin: left; }
+#vida { --cor: linear-gradient(#e2606c 20%, var(--vermelho) 20% 75%, #7d1828 75%); }
+#vida.baixa { --cor: linear-gradient(#f2935f 20%, #d24f1c 20% 75%, #96340f 75%); }
+#vida-cheia { background: var(--cor); transition: transform .12s; }
+/* Atrás do coração a barra também tem cor, enquanto houver vida. */
+#vida:not([aria-valuenow="0"]) #vida-barra::before { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 13px; background: var(--cor); }
+/* O pedaço perdido fica claro por um instante e depois encolhe. */
+#vida-rastro { background: #f7dfa0; transition: transform .45s ease-out .25s; }
+#vida-texto { position: absolute; inset: 0 0 0 16px; text-align: center; text-shadow: 1px 1px 0 var(--escuro), -1px 1px 0 var(--escuro), 1px -1px 0 var(--escuro), -1px -1px 0 var(--escuro); }
+#goblins { padding: 0 10px; white-space: nowrap; }
 
 #fps {
   position: fixed;
@@ -67,7 +76,7 @@ html, body {
 }
 #pausar i { display: block; width: 16px; height: 20px; margin: auto; border: solid #fff; border-width: 0 5px; }
 /* Em telas estreitas não cabem ao lado do contador: descem uma linha. */
-@media (max-width: 400px) { #fps, #pausar { top: calc(max(12px, env(safe-area-inset-top)) + 36px); } #diagnostico { margin-top: 36px; } }
+@media (max-width: 440px) { #fps, #pausar { top: calc(max(12px, env(safe-area-inset-top)) + 36px); } #diagnostico { margin-top: 36px; } }
 
 #diagnostico {
   position: fixed;
@@ -117,6 +126,7 @@ html, body {
   position: fixed;
   inset: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* as guias não alargam a caixa: rolam dentro dela */
   place-items: safe center; /* se não couber, rola a partir do topo */
   padding: 16px;
   overflow-y: auto;
@@ -167,15 +177,21 @@ kbd {
 .botao:hover { background: #96192c; }
 .botao.secundario { background: #4a3f5c; }
 .botao.secundario:hover { background: #3a3149; }
-.botao:focus-visible, .guias button:focus-visible, .opcao input:focus-visible { outline: 3px solid #c79a4b; outline-offset: 3px; }
+.botao:focus-visible, .opcao input:focus-visible { outline: 3px solid #c79a4b; outline-offset: 3px; }
 .botao:disabled { opacity: .55; cursor: default; }
 
 #configuracoes h1 { font-size: 32px; }
-.guias { display: flex; flex-wrap: wrap; margin: 16px 0 4px; border-bottom: 3px solid var(--escuro); }
-.guias button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+#configuracoes .caixa { width: min(480px, 100%); } /* cabe as três guias, mesmo com a letra larga do Android */
+/* Uma linha só: se não couberem, arrasta-se para o lado, e a borda some aos poucos onde há mais guias. */
+.guias { display: flex; overflow-x: auto; margin-top: 16px; scrollbar-width: none; touch-action: pan-x; }
+.guias::-webkit-scrollbar { display: none; }
+.guias.mais-depois { mask-image: linear-gradient(to left, transparent, #000 36px); }
+.guias.mais-antes { mask-image: linear-gradient(to right, transparent, #000 36px); }
+.guias.mais-antes.mais-depois { mask-image: linear-gradient(to right, transparent, #000 36px calc(100% - 36px), transparent); }
+.guias button { flex: none; white-space: nowrap; min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .guias button[aria-selected="true"] { background: var(--escuro); color: var(--papel); }
 /* As guias ocupam o mesmo espaço: trocar de uma para outra não muda o tamanho da caixa. */
-.paineis { display: grid; }
+.paineis { display: grid; border-top: 3px solid var(--escuro); }
 .paineis > div { grid-area: 1 / 1; }
 .paineis > [hidden] { display: block !important; visibility: hidden; }
 .opcao { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 12px 0; border-bottom: 1px solid rgb(26 20 35 / .25); text-align: left; cursor: pointer; }
@@ -200,13 +216,14 @@ kbd {
 #tamanhos input { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; accent-color: var(--vermelho); }
 .lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .lado-a-lado .botao { padding: 0 8px; }
-.guias button:focus-visible, #abrir-tamanhos:focus-visible, #tamanhos input:focus-visible { outline: 3px solid #c79a4b; }
+#abrir-tamanhos:focus-visible, #tamanhos input:focus-visible { outline: 3px solid #c79a4b; }
+.guias button:focus-visible { outline: 3px solid #c79a4b; outline-offset: -3px; } /* por dentro, para não ser cortado */
 @media (max-height: 440px) {
   .caixa { width: min(560px, 100%); padding: 12px 20px; }
   .caixa p { margin: 6px 0; }
   h1, #painel[data-tipo="inicio"] h1, #configuracoes h1 { font-size: 30px; }
   #painel[data-tipo="inicio"] .botoes { grid-template-columns: 1fr 1fr; width: min(440px, 100%); margin: 12px auto; }
-  .guias { margin: 6px 0 0; }
+  .guias { margin-top: 6px; }
   .paineis > div, .paineis > [hidden] { display: grid !important; align-content: start; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   #configuracoes .caixa { width: min(680px, 100%); }
   .opcao { padding: 6px 0; }

@@ -244,7 +244,7 @@ test('parede: 2 blocos abertos com o herói parado, 4 andando', async ({ page })
 test('goblin só abre a parede se estiver perseguindo ou perto', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
-  const atras = { x: 208, y: 174 };
+  const atras = { x: 208, y: 167 }; // encostado na parede
   const longe = { x: 208, y: 330 };
   await paredes(page, { heroi: longe, goblin: atras });
   await page.waitForTimeout(700);
@@ -387,7 +387,7 @@ test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) =
     const cena = jogo.scene.getScene('jogo');
     cena.atualizarGoblins = () => {};
     let atacar = false;
-    Object.assign(cena.entrada, { direcao: () => ({ x: 0, y: 0 }), mira: () => null, querAtacar: () => atacar });
+    Object.assign(cena.entrada, { direcao: () => ({ x: 0, y: 0 }), mira: () => null, querAtacar: () => atacar, toqueNovo: () => atacar });
     let tempo = performance.now();
     const resultado = [];
     for (const graus of [0, 45, 90, 135, 150, 170, 180, -178, -165, -150, -135, -115, -90, -45]) {
@@ -461,5 +461,40 @@ test('a velocidade é a mesma com FPS baixo, ao voltar ao jogo e sem foco', asyn
     expect(Math.abs(relogio - 1000), caso).toBeLessThan(1);
   }
   expect(salto).toBeLessThan(9); // meio quadrado
+  expect(erros).toEqual([]);
+});
+
+test('um goblin empurrado pelos outros não entra na parede nem na água', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const invasoes = await page.evaluate(() => {
+    const { jogo } = window;
+    const cena = jogo.scene.getScene('jogo');
+    jogo.loop.stop();
+    cena.atualizarGoblins = () => {};
+    let tempo = performance.now();
+    let quantas = 0;
+    // Três goblins em fila apertam o da ponta contra o obstáculo, nos quatro lados.
+    for (const [x, y, dx, dy] of [
+      [90, 100, -1, 0], [170, 100, 1, 0], [130, 86, 0, -1], [130, 170, 0, 1], // parede, por dentro
+      [362, 130, 1, 0], [450, 208, 0, -1], // água
+    ]) {
+      const fila = cena.goblins.slice(0, 3);
+      fila.forEach((g, i) => {
+        g.body.reset(x - dx * i * 11, y - dy * i * 9);
+        g.livre = { x: g.body.x, y: g.body.y };
+      });
+      for (let i = 0; i < 120; i++) {
+        fila.forEach((g, n) => g.setVelocity(n ? dx * 46 : -dx * 20, n ? dy * 46 : -dy * 20));
+        jogo.step(tempo += 16, 16);
+        const { body } = fila[0];
+        const dentro = [body.x + 0.1, body.right - 0.1].some((px) => [body.y + 0.1, body.bottom - 0.1]
+          .some((py) => cena.mapa.fechado(Math.floor(px / 16), Math.floor(py / 16))));
+        if (dentro) quantas++;
+      }
+    }
+    return quantas;
+  });
+  expect(invasoes).toBe(0);
   expect(erros).toEqual([]);
 });

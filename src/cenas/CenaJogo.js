@@ -5,15 +5,16 @@ import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { avancarPassos, criarPassos } from '../regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
-import { contornarTroncos, criarDesvio } from '../regras/movimento.js';
+import { contornarTroncos, criarDesvio, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
 import {
-  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, golpeAcerta, pensarGoblin, sofrerDano,
+  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano,
 } from '../regras/combate.js';
 
 const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
 const FOLGA = 5;
 const DURACAO_GOLPE = 150;
+const LONGE = { duracao: 900, repetir: 2000 }; // com o botão segurado, o aviso só volta depois de um tempo
 // Onde fica a mão direita do goblin em cada desenho, e para onde a arma aponta em repouso.
 const MAOS = {
   frente: { x: -3.5, y: 4, angulo: 2.2 },
@@ -36,6 +37,8 @@ export default class CenaJogo extends Phaser.Scene {
     this.direcao = { x: 0, y: 1 };
     this.proximoAtaque = 0;
     this.miraAte = 0;
+    this.longeAte = 0; // até quando o "Muito longe" fica sobre o herói
+    this.toqueAte = 0; // até quando vale um toque dado com o goblin quase ao alcance
     this.acaoAte = 0;
     this.entrada = this.registry.get('entrada');
     this.interface = this.registry.get('interface');
@@ -61,12 +64,16 @@ export default class CenaJogo extends Phaser.Scene {
       goblin.arma = this.add.image(0, 0, ARTE, goblin.nomeArma);
       goblin.arma.setOrigin(goblin.nomeArma === 'punho' ? 0.5 : 0.17, 0.5); // segura pelo cabo
       goblin.golpeAte = 0;
+      goblin.livre = { x: goblin.body.x, y: goblin.body.y }; // última posição fora de paredes
       return goblin;
     });
     this.physics.add.collider([this.heroi, ...this.goblins], this.obstaculos);
     this.physics.add.collider(this.goblins, this.goblins);
+    // Depois de todas as colisões: um goblin empurrado por outro não entra em parede, água ou borda.
+    this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_STEP, this.segurarGoblins, this);
 
     this.avisos = this.add.graphics().setDepth(10000);
+    this.longe = this.add.image(0, 0, ARTE, 'muito-longe').setOrigin(0.5, 1).setDepth(9999.5).setVisible(false);
     this.faiscas = this.add.particles(0, 0, ARTE, {
       frame: 'pixel',
       speed: { min: 25, max: 80 }, lifespan: 380, scale: { start: 1, end: 0 }, emitting: false,
@@ -173,7 +180,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (this.fase === 'jogando') {
       this.moverHeroi();
       if (this.agora >= this.proximoAtaque) {
-        if (this.entrada.querAtacar()) this.atacar();
+        if (this.entrada.querAtacar() || this.agora < this.toqueAte) this.atacar();
       } else if (this.proximoAtaque - this.agora > HEROI.toqueAntecipado) {
         this.entrada.ataqueFeito(); // cedo demais: este toque não fica guardado
       }
@@ -191,6 +198,16 @@ export default class CenaJogo extends Phaser.Scene {
     personagem.setVelocity(v.x, v.y);
   }
 
+  segurarGoblins() {
+    for (const goblin of this.goblins) {
+      const { body } = goblin;
+      const { x, y } = semInvadir(body.position, goblin.livre, body, this.mapa.fechado);
+      body.position.set(x, y);
+      body.updateCenter();
+      goblin.livre = { x, y };
+    }
+  }
+
   moverHeroi() {
     const { x, y } = this.entrada.direcao();
     this.mover(this.heroi, x * HEROI.velocidade, y * HEROI.velocidade);
@@ -201,24 +218,46 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   atacar() {
+    const toqueNovo = this.entrada.toqueNovo();
     this.entrada.ataqueFeito();
-    this.proximoAtaque = this.agora + HEROI.esperaAtaque;
     const origem = pes(this.heroi);
-    const mira = this.entrada.mira();
-    if (mira) {
-      const { x, y } = this.cameras.main.getWorldPoint(mira.x, mira.y);
-      this.direcao = { x: x - this.heroi.x, y: y - this.heroi.y };
+    const livre = (alvo) => caminhoLivre(this.mapa, origem, alvo);
+    const { direcao, longe } = this.mirar(origem, livre);
+    if (direcao) {
+      this.direcao = direcao;
       this.miraAte = this.agora + DURACAO_GOLPE;
       this.animar(this.heroi, this.heroi.body.velocity.lengthSq() > 0, this.direcao);
     }
+    if (longe) {
+      if (toqueNovo) this.toqueAte = this.agora + HEROI.toqueAntecipado;
+      if (toqueNovo || this.agora > this.longeAte + LONGE.repetir - LONGE.duracao) this.longeAte = this.agora + LONGE.duracao;
+      return; // sem golpe não há espera: ao chegar perto, já dá para atacar
+    }
+    this.longeAte = 0;
+    this.toqueAte = 0;
+    this.proximoAtaque = this.agora + HEROI.esperaAtaque;
     const angulo = Math.atan2(this.direcao.y, this.direcao.x);
     this.girarEspada(angulo);
 
     for (const goblin of [...this.goblins]) {
       const alvo = pes(goblin);
-      if (!golpeAcerta(origem, angulo, alvo, HEROI) || !caminhoLivre(this.mapa, origem, alvo)) continue;
+      if (!golpeAcerta(origem, angulo, alvo, HEROI) || !livre(alvo)) continue;
       if (sofrerDano(goblin.lutador, HEROI.dano, this.agora)) this.ferirGoblin(goblin, origem, alvo);
     }
+  }
+
+  // No mouse, o golpe vai para o cursor. No toque, para o goblin escolhido; se a espada não chega
+  // nele, o herói só se vira. Sem goblin por perto, golpeia para onde já estava virado.
+  mirar(origem, livre) {
+    const mira = this.entrada.mira();
+    if (mira) {
+      const { x, y } = this.cameras.main.getWorldPoint(mira.x, mira.y);
+      return { direcao: { x: x - this.heroi.x, y: y - this.heroi.y } };
+    }
+    const alvo = escolherAlvo(origem, this.entrada.direcao(), this.goblins.map(pes), livre);
+    if (!alvo) return {};
+    const direcao = { x: alvo.x - origem.x, y: alvo.y - origem.y };
+    return { direcao, longe: Math.hypot(direcao.x, direcao.y) > HEROI.alcance };
   }
 
   girarEspada(angulo) {
@@ -384,6 +423,12 @@ export default class CenaJogo extends Phaser.Scene {
 
     for (const goblin of this.goblins) this.posicionarArma(goblin);
     this.revelarEscondidos();
+
+    const restaAviso = this.fase === 'jogando' ? this.longeAte - this.agora : 0;
+    this.longe.setVisible(restaAviso > 0);
+    if (restaAviso > 0) {
+      this.longe.setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y) - 11).setAlpha(Math.min(1, restaAviso / 200));
+    }
 
     this.avisos.clear();
     const espera = (this.proximoAtaque - this.agora) / HEROI.esperaAtaque;

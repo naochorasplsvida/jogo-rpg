@@ -7,23 +7,31 @@ const PAINEIS = {
   inicio: { titulo: 'Jogo RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Jogar' },
   pausa: { titulo: 'Pausa', texto: 'A partida está parada. Nada acontece até você continuar.', botao: 'Continuar' },
   derrota: { titulo: 'Você caiu', texto: 'Recue quando aparecer o "!" sobre o goblin: é o aviso do golpe.', botao: 'Tentar de novo' },
-  vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados.', botao: 'Jogar de novo' },
+  vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados.', botao: 'Continuar jogando' },
 };
+
+const menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   const el = (id) => document.getElementById(id);
   const painel = el('painel');
   const botao = el('botao-painel');
+  const recomecar = el('recomecar');
   let espera = 0;
+  let restantes = 0; // goblins vivos
+  let vidaAtual = 0;
 
   // Tecla segurada não vira clique repetido.
-  botao.addEventListener('keydown', (evento) => { if (evento.repeat) evento.preventDefault(); });
-  botao.addEventListener('click', () => {
-    painel.hidden = true;
-    document.body.classList.remove('tela-inicial');
-    botao.blur();
-    aoConfirmar(painel.dataset.tipo);
-  });
+  for (const escolha of [botao, recomecar]) {
+    escolha.addEventListener('keydown', (evento) => { if (evento.repeat) evento.preventDefault(); });
+    escolha.addEventListener('click', () => {
+      painel.hidden = true;
+      document.body.classList.remove('tela-inicial');
+      escolha.blur();
+      const { tipo } = painel.dataset;
+      aoConfirmar(tipo, escolha === recomecar || tipo === 'derrota');
+    });
+  }
 
   // Tela de configurações: troca de lugar com o menu que a abriu, para o foco nunca ir para trás dela.
   const ajustes = el('configuracoes');
@@ -40,6 +48,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       guia.tabIndex = ativa ? 0 : -1; // no teclado, as setas trocam de guia
       el(guia.getAttribute('aria-controls')).hidden = !ativa;
     }
+    escolhida.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
   guias.forEach((guia, i) => {
     guia.addEventListener('click', () => escolherGuia(guia));
@@ -51,6 +60,29 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       outra.focus();
     });
   });
+  // No toque, o navegador já arrasta a faixa das guias; no mouse, é preciso fazer aqui.
+  const faixa = ajustes.querySelector('.guias');
+  const marcarBordas = () => {
+    const sobra = faixa.scrollWidth - faixa.clientWidth;
+    faixa.classList.toggle('mais-antes', faixa.scrollLeft > 1);
+    faixa.classList.toggle('mais-depois', faixa.scrollLeft < sobra - 1);
+  };
+  faixa.addEventListener('scroll', marcarBordas);
+  new ResizeObserver(marcarBordas).observe(faixa);
+  let arraste = null;
+  faixa.addEventListener('pointerdown', ({ pointerType, button, clientX }) => {
+    arraste = pointerType === 'mouse' && button === 0 ? { x: clientX, rolagem: faixa.scrollLeft, moveu: false } : null;
+  });
+  window.addEventListener('pointermove', ({ clientX }) => {
+    if (!arraste) return;
+    if (Math.abs(clientX - arraste.x) > 5) arraste.moveu = true;
+    if (arraste.moveu) faixa.scrollLeft = arraste.rolagem - (clientX - arraste.x);
+  });
+  // Soltar o arraste em cima de uma guia não a escolhe. O clique vem logo depois de soltar.
+  window.addEventListener('pointerup', () => { setTimeout(() => { arraste = null; }); });
+  window.addEventListener('pointercancel', () => { arraste = null; });
+  faixa.addEventListener('click', (evento) => { if (arraste?.moveu) evento.stopPropagation(); }, true);
+
   const mostrarAjustes = (aberta) => {
     ajustes.hidden = !aberta;
     painel.hidden = aberta;
@@ -134,10 +166,16 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       barra.setAttribute('aria-valuenow', vida);
       barra.setAttribute('aria-valuemax', maxima);
       barra.classList.toggle('baixa', vida <= maxima * 0.3);
-      el('vida-cheia').style.width = `${(vida / maxima) * 100}%`;
+      for (const parte of ['vida-cheia', 'vida-rastro']) el(parte).style.transform = `scaleX(${vida / maxima})`;
       el('vida-texto').textContent = `${vida} / ${maxima}`;
+      if (vida < vidaAtual && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
+        el('coracao').animate({ transform: ['scale(1)', 'scale(1.35)', 'scale(.9)', 'scale(1)'] }, 380);
+        el('vida-barra').animate({ transform: ['none', 'translateX(-4px)', 'translateX(3px)', 'translateX(-2px)', 'none'] }, 260);
+      }
+      vidaAtual = vida;
     },
-    mostrarGoblins(restantes) {
+    mostrarGoblins(quantos) {
+      restantes = quantos;
       el('goblins').textContent = `Goblins: ${restantes}`;
     },
     mostrarFps(fps) {
@@ -149,14 +187,16 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       el('titulo-painel').textContent = titulo;
       el('texto-painel').textContent = texto;
       botao.textContent = rotulo;
+      // Depois de vencer e continuar, a pausa é o caminho para começar outra partida.
+      recomecar.hidden = !(tipo === 'vitoria' || (tipo === 'pausa' && restantes === 0));
       painel.dataset.tipo = tipo;
       document.body.classList.toggle('tela-inicial', tipo === 'inicio');
       painel.hidden = false;
       const semEspera = tipo === 'inicio' || tipo === 'pausa';
-      botao.disabled = !semEspera;
+      botao.disabled = recomecar.disabled = !semEspera;
       clearTimeout(espera);
       espera = setTimeout(() => {
-        botao.disabled = false;
+        botao.disabled = recomecar.disabled = false;
         botao.focus();
       }, semEspera ? 0 : ESPERA_BOTAO);
     },

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALTURA_MURO, ARVORE, TILE, lerMapa } from '../src/regras/mapa.js';
-import { RAIO_TRONCO, contornarTroncos, criarDesvio } from '../src/regras/movimento.js';
+import { RAIO_TRONCO, contornarTroncos, criarDesvio, semInvadir } from '../src/regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import { PASSADA, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import {
-  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, golpeAcerta, pensarGoblin, sofrerDano,
+  GOBLIN, HEROI, atordoar, criarGoblin, criarLutador, escolherAlvo, golpeAcerta, pensarGoblin, sofrerDano,
 } from '../src/regras/combate.js';
 
 test('mapa: todo goblin alcança o herói e nenhum o vê no começo', () => {
@@ -230,4 +230,34 @@ test('passos: quem empurra uma parede para de mexer as pernas', () => {
   assert.notEqual(avancarPassos(passos, 0, true, 50), null); // uma falha curta não interrompe
   assert.equal(avancarPassos(passos, 0, true, 60), null);
   assert.equal(avancarPassos(passos, 5, false, 16), null);
+});
+
+test('mira do toque: o goblin mais perto até 4 quadrados, nunca atrás de um obstáculo', () => {
+  const origem = { x: 0, y: 0 };
+  const perto = { x: -40, y: 0 };
+  const medio = { x: 0, y: 50 };
+  const longe = { x: 65, y: 0 };
+  const sempre = () => true;
+  const parado = { x: 0, y: 0 };
+  assert.equal(escolherAlvo(origem, parado, [longe, medio, perto], sempre), perto);
+  assert.equal(escolherAlvo(origem, parado, [longe, medio, perto], (a) => a !== perto), medio);
+  assert.equal(escolherAlvo(origem, parado, [longe], sempre), undefined);
+  // Com dois ao alcance da espada, vale o que está para onde o jogador anda.
+  const colado = { x: -12, y: 0 };
+  const naFrente = { x: 25, y: 0 };
+  assert.equal(escolherAlvo(origem, { x: 1, y: 0 }, [colado, naFrente], sempre), naFrente);
+  assert.equal(escolherAlvo(origem, { x: 0, y: 1 }, [perto, medio], sempre), perto); // o da frente está longe da espada
+  assert.equal(HEROI.mira, 4 * 16);
+});
+
+test('empurrão: ninguém entra em muro ou borda; desliza ou fica na última posição boa', () => {
+  const { fechado } = lerMapa(['#####', '#H..#', '#...#', '#####']);
+  const corpo = { width: 10, height: 8 };
+  const mover = (x, y, livre = { x: 20, y: 20 }) => semInvadir({ x, y }, livre, corpo, fechado);
+  assert.deepEqual(mover(30, 24), { x: 30, y: 24 }); // chão livre
+  assert.deepEqual(mover(16, 16), { x: 16, y: 16 }); // encostado nos dois muros
+  assert.deepEqual(mover(22, 12), { x: 22, y: 20 }); // desliza ao longo do muro de cima
+  assert.deepEqual(mover(12, 24), { x: 20, y: 24 });
+  assert.deepEqual(mover(10, 10), { x: 20, y: 20 }); // canto: fica onde estava
+  assert.deepEqual(mover(-40, -40), { x: 20, y: 20 }); // fora do mapa
 });
