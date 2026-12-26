@@ -27,7 +27,7 @@ export function ganharXp(progresso, quanto) {
   return progresso.nivel - antes;
 }
 
-// O coração piora conforme a vida cai: 0 inteiro, 1 rachado, 2 costurado, 3 em pedaços, 4 partido.
+// O coração piora conforme a vida cai: 0 inteiro, 1 rachado, 2 costurado, 3 em duas metades, 4 partido.
 export function feridasDoCoracao(vida, maxima) {
   if (vida <= 0) return 4;
   if (vida >= maxima) return 0;

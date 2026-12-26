@@ -231,13 +231,13 @@ const LEVEL_UP = [
   'wwwww.wwwww...w...wwwww.wwwww.....www..ww...',
 ];
 const MAIS_UM = [ // com uma seta verde ao lado
-  '.......ww...a..',
-  '..w...www..aaa.',
-  '..w....ww.aaaaa',
-  'wwwww..ww..aaa.',
-  '..w....ww..aaa.',
-  '..w....ww..aaa.',
-  '......wwww.....',
+  '.......ww........a..',
+  '..w...www.......aaa.',
+  '..w....ww......aaaaa',
+  'wwwww..ww.......aaa.',
+  '..w....ww.......aaa.',
+  '..w....ww.......aaa.',
+  '......wwww..........',
 ];
 const FOGO = ['#ffe45c', '#ffd23f', '#ffb52e', '#ff9226', '#f56a24', '#e04526', '#c22a2a']; // uma cor por linha
 function pintarAviso(desenhos, nome, linhas, cores = []) {

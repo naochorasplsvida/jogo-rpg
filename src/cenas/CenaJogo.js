@@ -18,6 +18,8 @@ const FOLGA = 5;
 const DURACAO_GOLPE = 150;
 const SOLTAR_DIAGONAL = 80;
 const SUBIDA = { levelUp: 1400, maisUm: 1000 }; // quanto dura cada aviso ao subir de nível
+// Deitado, o "Level UP" fica no alto, entre o contador de goblins e o FPS (em px da página).
+const NO_ALTO = { centro: 46, esquerda: 300, direita: 140 };
 const LONGE = { duracao: 900, repetir: 2000 }; // com o botão segurado, o aviso só volta depois de um tempo
 // Onde fica a mão direita do goblin em cada desenho, e para onde a arma aponta em repouso.
 const MAOS = {
@@ -365,9 +367,13 @@ export default class CenaJogo extends Phaser.Scene {
     const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
     if (naTela) {
       const { width, height, zoom } = this.cameras.main;
+      const metade = this.levelUp.width * zoom; // o aviso tem o dobro do tamanho do mapa
+      const cabeNoAlto = width > height && width >= NO_ALTO.esquerda + metade * 2 + NO_ALTO.direita;
+      const x = cabeNoAlto ? Math.max(width / 2, NO_ALTO.esquerda + metade) : width / 2;
+      const y = cabeNoAlto ? NO_ALTO.centro : height * 0.26;
       const salto = calmo ? 1 : Phaser.Math.Easing.Back.Out(Math.min(1, passou / 250));
       this.levelUp
-        .setPosition(width / 2, height / 2 - (height * 0.24) / zoom)
+        .setPosition(width / 2 + (x - width / 2) / zoom, height / 2 + (y - height / 2) / zoom)
         .setScale(2 * salto).setAlpha(Math.min(1, (SUBIDA.levelUp - passou) / 250));
     } else if (sobreHeroi) {
       const parte = (passou - SUBIDA.levelUp) / SUBIDA.maisUm;

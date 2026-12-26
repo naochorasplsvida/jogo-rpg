@@ -335,7 +335,7 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
   await page.screenshot({ path: 'test-results/pc-inicio.png' });
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await jogar(page, { atacar: true, ate: (e) => e.goblins.length < 7 || e.fase === 'fim' });
-  await expect(page.locator('#goblins')).toHaveText('Goblins: 6');
+  await expect(page.locator('#goblins')).toHaveAccessibleName('Goblins: 6');
   await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' || e.goblins.some((g) => g.vida < 80) });
   await page.screenshot({ path: 'test-results/pc-combate.png' });
   await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' });

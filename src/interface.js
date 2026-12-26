@@ -1,6 +1,6 @@
 // Barra de vida, contador e painéis em HTML, por cima do jogo.
 import { PADRAO, TAMANHO } from './configuracoes.js';
-import { pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp } from './hud.js';
+import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNumero } from './hud.js';
 import { feridasDoCoracao } from './regras/progresso.js';
 
 const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
@@ -172,7 +172,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       barra.setAttribute('aria-valuemax', maxima);
       barra.classList.toggle('baixa', vida <= maxima * 0.3);
       for (const parte of ['vida-cheia', 'vida-rastro']) el(parte).style.transform = `scaleX(${vida / maxima})`;
-      el('vida-texto').textContent = `${vida} / ${maxima}`;
+      pintarNumero(el('vida-texto'), `${vida} / ${maxima}`);
       pintarCoracao(el('coracao'), feridasDoCoracao(vida, maxima));
       if (vida < vidaAtual && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
         el('coracao').animate({ transform: ['scale(1)', 'scale(1.35)', 'scale(.9)', 'scale(1)'] }, 380);
@@ -190,15 +190,15 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       const numero = el('nivel');
       if (numero.textContent === String(nivel)) return;
       const subiu = nivel > Number(numero.textContent) && numero.textContent;
-      numero.textContent = nivel;
-      numero.classList.toggle('longo', nivel > 99);
+      pintarNumero(numero, nivel, true);
       if (subiu && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
         numero.animate({ transform: ['scale(1)', 'scale(1.7)', 'scale(1)'] }, 400);
       }
     },
     mostrarGoblins(quantos) {
       restantes = quantos;
-      el('goblins').textContent = `Goblins: ${restantes}`;
+      el('goblins').setAttribute('aria-label', `Goblins: ${restantes}`);
+      pintarContador(el('contador'), restantes);
     },
     mostrarFps(fps) {
       el('fps').textContent = `${fps} FPS`;

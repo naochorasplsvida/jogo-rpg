@@ -23,10 +23,21 @@ const FERIDO = [
     'oeeeeecrrrrrrdo', 'oeeeessssrrrddo', '.oeeeeecrrrddo.', '..oeeessssddo..', '...oeeecrddo...',
     '....oeecddo....', '.....oeddo.....', '......odo......', '.......o.......',
   ],
-  [ // em pedaços
-    '..oooo...oooo..', '.oeeeeo.o..rro.', 'oewweeoo.orrrdo', 'oeweeo.orrccrdo', 'oeeeeeo.occrrdo',
-    'occeeeo.orrrrdo', 'oeecceo.orrrdo.', '.oeeeco.orrdo.r', '..oeeeo.orddo..', '.r.oeeo.oddo...',
-    '....oeo.odo..d.', '..e..oo.oo.....', '......o.o...r..', '...............',
+  [ // em duas metades
+    '.oooo.....oooo.',
+    'orrrro...orrrro',
+    'orwwrro.orrrrdo',
+    'orwrro..orrrrdo',
+    'orrrrro..orrrdo',
+    'orrrrro..orrrdo',
+    'orrrro..orrrddo',
+    '.orrrro.orrddo.',
+    '..orrro..oddo..',
+    '...orro.oddo...',
+    '....orro.oo....',
+    '.....oro.......',
+    '......oo.......',
+    '...............',
   ],
   [ // partido, sem vida
     '.oooo.....oooo.', 'oggggo...oggggo', 'ogggggo.oggggGo', 'oggggo..oggggGo', 'ogggggo..ogggGo',
@@ -110,4 +121,69 @@ export function pintarMolduraDoXp(tela) {
   disco(ponto, OURO.meio, 70, 7, 6);
   disco(ponto, '#b8501f', 70, 7, 5);
   disco(ponto, '#d9702b', 70, 6, 4);
+}
+
+// Números em pixels, uma linha de cada desenho por palavra.
+const ALGARISMOS = { // 4 x 7
+  '0': '.ww. w..w w..w w..w w..w w..w .ww.',
+  '1': '..w. .ww. ..w. ..w. ..w. ..w. .www',
+  '2': '.ww. w..w ...w ..w. .w.. w... wwww',
+  '3': 'www. ...w ...w .ww. ...w ...w www.',
+  '4': 'w..w w..w w..w wwww ...w ...w ...w',
+  '5': 'wwww w... www. ...w ...w w..w .ww.',
+  '6': '.ww. w... w... www. w..w w..w .ww.',
+  '7': 'wwww ...w ...w ..w. ..w. .w.. .w..',
+  '8': '.ww. w..w w..w .ww. w..w w..w .ww.',
+  '9': '.ww. w..w w..w .www ...w ...w .ww.',
+  '/': '...w ...w ..w. ..w. .w.. .w.. w...',
+  ' ': '. . . . . . .',
+};
+const ALGARISMOS_PEQUENOS = { // 3 x 5
+  '0': 'www w.w w.w w.w www',
+  '1': '.w. ww. .w. .w. www',
+  '2': 'www ..w www w.. www',
+  '3': 'www ..w .ww ..w www',
+  '4': 'w.w w.w www ..w ..w',
+  '5': 'www w.. www ..w www',
+  '6': 'www w.. www w.w www',
+  '7': 'www ..w ..w .w. .w.',
+  '8': 'www w.w www w.w www',
+  '9': 'www w.w www ..w www',
+};
+const ROSTO_GOBLIN = ['....gggg....', '...gggggg...', 'gggyyggyyggg', '.ggyoggoygg.', '..ggGGGGgg..', '...gwGGwg...'];
+const CORES_ROSTO = { g: '#7cb342', G: '#4b7d2b', y: '#ffd84d', o: PRETO, w: '#fff' };
+
+const emLetras = (texto, fonte) => [...texto].map((letra) => fonte[letra].split(' '));
+const largura = (letras) => letras.reduce((soma, [linha]) => soma + linha.length + 1, -1);
+
+function escrever(ponto, letras, esquerda, topo) {
+  for (const borda of [1, 0]) {
+    let x = esquerda;
+    for (const linhas of letras) {
+      linhas.forEach((linha, dy) => [...linha].forEach((cheio, dx) => {
+        if (cheio === 'w') ponto(borda ? PRETO : '#fff', x + dx - borda, topo + dy - borda, 1 + borda * 2, 1 + borda * 2);
+      }));
+      x += linhas[0].length + 1;
+    }
+  }
+}
+
+// Escreve no centro da tela, e só quando o valor muda. O texto também fica no elemento, para quem não vê o desenho.
+export function pintarNumero(tela, valor, pequeno = false) {
+  const texto = String(valor);
+  if (tela.textContent === texto) return;
+  tela.textContent = texto;
+  tela.getContext('2d').clearRect(0, 0, tela.width, tela.height);
+  const letras = emLetras(texto, pequeno ? ALGARISMOS_PEQUENOS : ALGARISMOS);
+  escrever(caneta(tela), letras, Math.ceil((tela.width - largura(letras)) / 2), (tela.height - letras[0].length) / 2);
+}
+
+export function pintarContador(tela, quantos) {
+  const letras = emLetras(String(quantos), ALGARISMOS);
+  tela.width = 17 + largura(letras) + 1; // mudar a largura também limpa a tela
+  const ponto = caneta(tela);
+  ROSTO_GOBLIN.forEach((linha, y) => [...linha].forEach((letra, x) => {
+    if (letra !== '.') ponto(CORES_ROSTO[letra], x, y + 2);
+  }));
+  escrever(ponto, letras, 17, 1);
 }
