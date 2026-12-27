@@ -546,9 +546,9 @@ test('os primeiros goblins e os novos nascem com as mutações escolhidas', asyn
   await page.getByRole('slider', { name: 'Ágil' }).fill('0');
   await page.getByRole('slider', { name: 'Firme' }).fill('0');
   await page.getByRole('slider', { name: 'Afiada' }).fill('0');
-  await expect(page.getByRole('slider', { name: 'Resistente' })).toHaveAttribute('aria-valuetext', '100%');
+  await expect(page.getByRole('slider', { name: 'Resistente' })).toHaveAttribute('aria-valuetext', '50 (100%)');
   await page.getByRole('slider', { name: 'Afiada' }).fill('50');
-  await expect(page.getByRole('slider', { name: 'Resistente' })).toHaveAttribute('aria-valuetext', '50%');
+  await expect(page.getByRole('slider', { name: 'Resistente' })).toHaveAttribute('aria-valuetext', '50 (50%)');
   await tocar(botao(page, 'Pronto'));
   await tocar(botao(page, 'Voltar'));
   await tocar(botao(page, 'Jogar'));
