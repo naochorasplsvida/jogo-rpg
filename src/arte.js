@@ -273,7 +273,7 @@ const CORES_PONTO_ABERTO = { w: '#ffffff', y: '#f0f0f4', o: '#c3c5cf' }; // já 
 // Menu do baú, em pixels do mapa: os espaços, a barra que enche ao desvendar e a frase.
 export const MENU_BAU = {
   largura: 80, altura: 43, casa: 20, passo: 24,
-  casas: { x: 6, y: 10 }, barra: { x: 6, y: 5, largura: 68, altura: 2 }, frase: 31,
+  casas: { x: 6, y: 10 }, barra: { x: 6, y: 5, largura: 68, altura: 2 }, frase: 30,
 };
 function pintarMenuDoBau(desenhos) {
   const { largura, altura, casa, barra } = MENU_BAU;
@@ -303,7 +303,7 @@ function pintarMenuDoBau(desenhos) {
   for (const [nome, frase] of Object.entries(FRASES_BAU)) pintarAviso(desenhos, `frase-${nome}`, escrever(frase));
 }
 const FRASES_BAU = { desvendar: 'SEGURE PARA VER', pegar: 'TOQUE PARA PEGAR', vazio: 'BAÚ VAZIO', cheio: 'INVENTÁRIO CHEIO' };
-// Letras de 5 pixels de altura; nas acentuadas, o acento ocupa mais duas linhas em cima.
+// Letras de 5 pixels de altura; nas acentuadas, o acento ocupa mais duas linhas em cima, com um vão.
 const LETRAS = {
   A: '.w./w.w/www/w.w/w.w', B: 'ww./w.w/ww./w.w/ww.', C: '.ww/w../w../w../.ww', E: 'www/w../ww./w../www',
   G: '.ww/w../w.w/w.w/.ww', H: 'w.w/w.w/www/w.w/w.w', I: 'w/w/w/w/w', N: 'w..w/ww.w/w.ww/w..w/w..w', O: 'www/w.w/w.w/w.w/www',
@@ -315,7 +315,7 @@ function escrever(texto) {
     const [base, acento] = letra.normalize('NFD');
     const linhas = LETRAS[base].split('/');
     const vazia = '.'.repeat(linhas[0].length);
-    return [acento ? '..w' : vazia, vazia, ...linhas];
+    return [...(acento ? ['..w', '.w.'] : [vazia, vazia]), vazia, ...linhas];
   });
   return letras[0].map((_, y) => letras.map((linhas) => linhas[y]).join('.'));
 }
