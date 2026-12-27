@@ -7,6 +7,7 @@ import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
+import { ARCO, criarFlecha, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha } from '../src/regras/arco.js';
 import { BAU, pontoVisivel } from '../src/regras/bau.js';
 import { AVISO, alturaDosAvisos } from '../src/regras/avisos.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
@@ -817,4 +818,43 @@ test('duas armas: trocar escolhe qual está em uso, e só ela dá bônus', () =>
   moverItem(p, 'arma2', 0);
   assert.equal(armaEmUso(p), 'arco');
   assert.equal(trocarArma(p), false);
+});
+
+test('arco: mais força dá mais dano, alcance e precisão, e deixa o herói mais lento até um limite', () => {
+  const tiro = (forca, parado, sorteio = 1) => criarFlecha({ x: 0, y: 0 }, 0, forca, parado, { dano: 20, critico: 0 }, sorteio);
+  const graus = (flecha) => Math.round(flecha.angulo * 180 / Math.PI);
+  assert.deepEqual([forcaDaCarga(0), forcaDaCarga(500), forcaDaCarga(5000)], [0, 0.5, 1]);
+  assert.deepEqual([lentidaoDaCarga(0), lentidaoDaCarga(0.5), lentidaoDaCarga(1)], [1, 0.75, 0.5]);
+  assert.deepEqual([tiro(0).dano, tiro(1).dano], [6, 27]);
+  assert.deepEqual([tiro(0).resta, tiro(1).resta], [48, 112]);
+  assert.deepEqual([tiro(0, false), tiro(1, false), tiro(0, true), tiro(1, true)].map(graus), [20, 10, 8, 4]);
+  assert.equal(graus(tiro(0, false, 0)), -20);
+  assert.equal(tiro(0, false, 0.5).angulo, 0);
+  assert.deepEqual([tiro(0.4).interrompe, tiro(0.5).interrompe], [false, true]);
+  assert.ok(ARCO.alcance[1] <= GOBLIN.visao);
+});
+
+test('flecha: acerta o primeiro goblin, para em muros e troncos, passa sobre a água e acaba no alcance', () => {
+  const mapa = mapaDaFlecha(lerMapa(['TTTTTTTTTT', 'T........T', 'TH..~~...T', 'T...##...T', 'T...T....T', 'T........T', 'TTTTTTTTTT']));
+  const voar = (y, alvos = [], x = 24) => {
+    const flecha = criarFlecha({ x, y }, 0, 1, true, { dano: 20, critico: 0 }, 0.5);
+    let fim = null;
+    for (let i = 0; i < 200 && fim === null; i++) fim = moverFlecha(flecha, 1 / 60, alvos, mapa);
+    return { fim, x: Math.round(flecha.x) };
+  };
+  assert.deepEqual(voar(24), { fim: 'fim', x: 136 });
+  assert.equal(voar(40).fim, 'fim'); // água
+  assert.equal(voar(56).fim, 'parede');
+  assert.equal(voar(72).fim, 'parede'); // tronco
+  assert.equal(voar(24, [{ x: 110, y: 24 }, { x: 70, y: 26 }]).fim, 1);
+  assert.equal(voar(24, [{ x: 70, y: 40 }]).fim, 'fim'); // passou ao lado
+  assert.equal(voar(56, [{ x: 104, y: 56 }]).fim, 'parede'); // atrás do muro
+});
+
+test('no arco, a mira automática vai mais longe e respeita a direção em que o jogador anda', () => {
+  const alvos = [{ x: 0, y: -60 }, { x: 100, y: 0 }];
+  const livre = () => true;
+  assert.equal(escolherAlvo({ x: 0, y: 0 }, { x: 0, y: 0 }, alvos, livre, ARCO.mira), alvos[0]);
+  assert.equal(escolherAlvo({ x: 0, y: 0 }, { x: 1, y: 0 }, alvos, livre, ARCO.mira), alvos[1]);
+  assert.equal(escolherAlvo({ x: 0, y: 0 }, { x: 0, y: 0 }, [alvos[1]], livre), undefined); // longe para a espada
 });

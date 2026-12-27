@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ARTE, MARGEM, carregarFolhas, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
 import { criarBau } from '../bau.js';
+import { ARCO, criarFlecha, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha } from '../regras/arco.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
@@ -23,6 +24,7 @@ import {
 
 const CORPO = { largura: 10, altura: 8, x: 3, y: 8 }; // só os pés colidem
 const FOLGA = 5;
+const PEITO = 4; // a flecha voa esta altura acima dos pés
 const DURACAO_GOLPE = 150;
 const SOLTAR_DIAGONAL = 80;
 const SUBIDA = { levelUp: 1400, maisUm: 1000 }; // quanto dura cada aviso ao subir de nível
@@ -65,6 +67,10 @@ export default class CenaJogo extends Phaser.Scene {
     this.tileDoHeroi = null;
     this.direcao = { x: 0, y: 1 };
     this.proximoAtaque = 0;
+    this.esperaAtual = HEROI.esperaAtaque; // de que tamanho é a espera em curso: muda com a arma
+    this.cargaDesde = null; // quando começou a puxar o arco
+    this.paradoDesde = 0; // null enquanto anda
+    this.flechas = [];
     this.tocandoSemParar = false; // o último golpe foi um toque dado assim que a espera acabou
     this.venceu = false; // depois da vitória, novos goblins aparecem e ela não se repete
     this.proximoGoblin = 0;
@@ -98,6 +104,9 @@ export default class CenaJogo extends Phaser.Scene {
 
     this.heroi = this.criarPersonagem('heroi', this.mapa.heroi);
     this.heroi.lutador = criarLutador(this.atributos.vidaMaxima);
+    this.mapaDaFlecha = mapaDaFlecha(this.mapa);
+    this.arco = this.add.image(0, 0, ARTE, 'arco-0').setVisible(false);
+    this.flechaNoArco = this.add.image(0, 0, ARTE, 'flecha').setVisible(false);
     this.espada = this.add.image(0, 0, ARTE, 'espada').setOrigin(0, 0.5).setVisible(false);
 
     this.goblins = this.mapa.goblins.map((posicao, i) => this.criarGoblin(posicao, PRIMEIROS[i % PRIMEIROS.length]));
@@ -163,6 +172,7 @@ export default class CenaJogo extends Phaser.Scene {
     // Os primeiros já estão no mapa antes do Jogar; sortear só agora respeita as chances recém-escolhidas.
     if (this.fase === 'espera') for (const goblin of this.goblins) this.mutar(goblin, sortearMutacoes(this.opcoes, Boolean(goblin.escudo)));
     this.fase = 'jogando';
+    this.cargaDesde = null; // o botão foi solto pela pausa, e não para atirar
     this.entrada.ligar();
   }
 
@@ -309,11 +319,14 @@ export default class CenaJogo extends Phaser.Scene {
       if (this.entrada.querTrocar()) this.trocarDeArma();
       if (this.agora < this.atordoamento.ate) {
         this.entrada.ataqueFeito(); // toques durante o atordoamento não ficam guardados
+      } else if (this.cargaDesde !== null) {
+        this.usarArco();
       } else if (this.agora >= this.proximoAtaque) {
         if (this.entrada.querAtacar() || this.agora < this.toqueAte) this.atacar();
       } else if (this.proximoAtaque - this.agora > HEROI.toqueAntecipado) {
         this.entrada.ataqueFeito(); // cedo demais: este toque não fica guardado
       }
+      if (this.fase === 'jogando') this.moverFlechas();
       if (this.fase === 'jogando') this.atualizarGoblins(); // um contra-golpe pode ter derrubado o herói
       this.nascerGoblins();
       this.atualizarSubida();
@@ -345,6 +358,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (!trocarArma(this.personagem)) return;
     this.toqueAte = 0;
     this.longeAte = 0;
+    this.cargaDesde = null;
     this.atualizarAtributos();
     this.mostrarItem(armaEmUso(this.personagem));
   }
@@ -388,14 +402,92 @@ export default class CenaJogo extends Phaser.Scene {
 
   moverHeroi() {
     const { x, y } = this.agora < this.atordoamento.ate ? { x: 0, y: 0 } : this.entrada.direcao();
-    this.mover(this.heroi, x * this.atributos.velocidade, y * this.atributos.velocidade);
+    const velocidade = this.atributos.velocidade * lentidaoDaCarga(this.forcaDoArco());
+    this.mover(this.heroi, x * velocidade, y * velocidade);
     const andando = Boolean(x || y);
+    this.paradoDesde = andando ? null : this.paradoDesde ?? this.agora;
     // Durante o golpe, o herói continua virado para onde mirou, mesmo andando.
     if (andando && this.agora >= this.miraAte && !this.soltandoDiagonal(x, y)) this.direcao = { x, y };
     this.animar(this.heroi, andando, this.direcao);
   }
 
+  forcaDoArco() {
+    return this.cargaDesde === null ? 0 : forcaDaCarga(this.agora - this.cargaDesde);
+  }
+
+  get firme() {
+    return this.paradoDesde !== null && this.agora - this.paradoDesde >= ARCO.tempoParado;
+  }
+
+  // Puxa enquanto o botão está seguro e atira ao soltar. Um toque rápido sai na hora, fraco.
+  usarArco() {
+    this.cargaDesde ??= this.agora;
+    this.entrada.ataqueFeito();
+    const { direcao } = this.mirarArco();
+    if (direcao) {
+      this.direcao = direcao;
+      this.miraAte = this.agora + DURACAO_GOLPE;
+      this.animar(this.heroi, this.heroi.body.velocity.lengthSq() > 0, direcao);
+    }
+    if (!this.entrada.segurando()) this.atirar();
+  }
+
+  // Como em `mirar`, mas até mais longe, e só vale o goblin que a flecha alcança em linha reta.
+  mirarArco() {
+    const origem = pes(this.heroi);
+    return this.mirar(origem, (alvo) => caminhoLivre(this.mapaDaFlecha, origem, alvo), ARCO.mira);
+  }
+
+  atirar() {
+    const angulo = Math.atan2(this.direcao.y, this.direcao.x);
+    const flecha = criarFlecha(pes(this.heroi), angulo, this.forcaDoArco(), this.firme, this.atributos);
+    flecha.imagem = this.add.image(0, 0, ARTE, 'flecha').setRotation(flecha.angulo);
+    this.posicionarFlecha(flecha);
+    this.flechas.push(flecha);
+    this.cargaDesde = null;
+    this.proximoAtaque = this.agora + ARCO.espera;
+    this.esperaAtual = ARCO.espera;
+  }
+
+  posicionarFlecha({ imagem, x, y }) {
+    imagem.setPosition(x, y - PEITO).setDepth(y);
+  }
+
+  moverFlechas() {
+    for (const flecha of [...this.flechas]) {
+      const fim = moverFlecha(flecha, this.passo / 1000, this.goblins.map(pes), this.mapaDaFlecha);
+      this.posicionarFlecha(flecha);
+      if (fim === null) continue;
+      this.flechas.splice(this.flechas.indexOf(flecha), 1);
+      if (typeof fim === 'number') {
+        flecha.imagem.destroy();
+        this.acertarFlecha(flecha, this.goblins[fim]);
+        if (this.fase !== 'jogando') return;
+      } else { // fica espetada, ou no chão, e some
+        this.tweens.add({ targets: flecha.imagem, alpha: 0, delay: 250, duration: 250, onComplete: () => flecha.imagem.destroy() });
+      }
+    }
+  }
+
+  // Vale a posição de onde a flecha saiu: o herói pode ter andado desde então.
+  acertarFlecha({ origem, interrompe, ...golpe }, goblin) {
+    const { lutador } = goblin;
+    const alvo = pes(goblin);
+    if (Math.hypot(alvo.x - origem.x, alvo.y - origem.y) <= ESCUDO.insistencia.distancia) perceberGolpe(lutador, this.agora);
+    const deFrente = estaDeFrente(lutador, Math.atan2(origem.y - alvo.y, origem.x - alvo.x), this.agora);
+    const reacao = reagir(lutador, this.agora, Math.random(), deFrente);
+    const { dano, critico } = sortearGolpe(golpe);
+    if (critico) this.mostrarCritico(goblin);
+    if (reacao === 'defende') this.aparar(goblin, dano, origem, alvo);
+    else if (sofrerDano(lutador, dano, this.agora)) this.ferirGoblin(goblin, origem, alvo, reacao === 'continua' || !interrompe);
+    if (lutador.estado === 'parado') lutador.estado = 'perseguindo'; // agora sabe de onde veio
+  }
+
   atacar() {
+    if (armaEmUso(this.personagem) === 'arco') {
+      this.usarArco();
+      return;
+    }
     const toqueNovo = this.entrada.toqueNovo();
     this.entrada.ataqueFeito();
     const origem = pes(this.heroi);
@@ -415,6 +507,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.toqueAte = 0;
     this.tocandoSemParar = toqueNovo && this.agora - this.proximoAtaque < CONTRA.folga;
     this.proximoAtaque = this.agora + HEROI.esperaAtaque;
+    this.esperaAtual = HEROI.esperaAtaque;
     const insiste = this.atacandoSemParar();
     const angulo = Math.atan2(this.direcao.y, this.direcao.x);
     this.girarEspada(angulo);
@@ -445,6 +538,7 @@ export default class CenaJogo extends Phaser.Scene {
 
   // Com o botão segurado, ou tocando de novo assim que cada espera acaba.
   atacandoSemParar() {
+    if (armaEmUso(this.personagem) === 'arco') return false; // só a espada é aparada de perto
     return this.entrada.segurando()
       || (this.tocandoSemParar && this.agora < this.proximoAtaque + CONTRA.folga);
   }
@@ -459,16 +553,16 @@ export default class CenaJogo extends Phaser.Scene {
 
   // No mouse, o golpe vai para o cursor. No toque, para o goblin escolhido; se a espada não chega
   // nele, o herói só se vira. Sem goblin por perto, golpeia para onde já estava virado.
-  mirar(origem, livre) {
+  mirar(origem, livre, arma = HEROI) {
     const mira = this.entrada.mira();
     if (mira) {
       const { x, y } = this.cameras.main.getWorldPoint(mira.x, mira.y);
       return { direcao: { x: x - this.heroi.x, y: y - this.heroi.y } };
     }
-    const alvo = escolherAlvo(origem, this.entrada.direcao(), this.goblins.map(pes), livre);
+    const alvo = escolherAlvo(origem, this.entrada.direcao(), this.goblins.map(pes), livre, arma);
     if (!alvo) return {};
     const direcao = { x: alvo.x - origem.x, y: alvo.y - origem.y };
-    return { direcao, longe: Math.hypot(direcao.x, direcao.y) > HEROI.alcance };
+    return { direcao, longe: Math.hypot(direcao.x, direcao.y) > arma.alcance };
   }
 
   girarEspada(angulo) {
@@ -767,6 +861,7 @@ export default class CenaJogo extends Phaser.Scene {
     const novo = atordoarHeroi(this.atordoamento, this.agora);
     if (novo === this.atordoamento) return;
     this.atordoamento = novo;
+    this.cargaDesde = null;
     this.longeAte = 0;
     this.toqueAte = 0;
   }
@@ -787,6 +882,7 @@ export default class CenaJogo extends Phaser.Scene {
   terminar(resultado) {
     this.venceu = resultado === 'vitoria';
     this.fase = 'fim';
+    this.cargaDesde = null;
     this.entrada.desligar();
     for (const personagem of [this.heroi, ...this.goblins]) {
       personagem.setVelocity(0, 0);
@@ -852,6 +948,8 @@ export default class CenaJogo extends Phaser.Scene {
       this.heroi.y + 2 + Math.sin(this.espada.rotation) * 7,
     ).setDepth(this.heroi.depth + (Math.sin(this.espada.rotation) < 0 ? -0.5 : 0.5));
 
+    this.desenharArco();
+
     for (const goblin of this.goblins) {
       this.posicionarArma(goblin);
       if (!goblin.escudo) continue;
@@ -875,13 +973,14 @@ export default class CenaJogo extends Phaser.Scene {
 
     this.desenharSubida();
     this.avisos.clear();
-    const espera = (this.proximoAtaque - this.agora) / HEROI.esperaAtaque;
+    const espera = (this.proximoAtaque - this.agora) / this.esperaAtual;
     if (espera > 0 && this.fase === 'jogando') {
       // Barrinha sob o herói: quando enche, dá para atacar de novo.
       const { x, y } = pes(this.heroi);
       this.avisos.fillStyle(0x1a1423).fillRect(Math.round(x) - 7, Math.round(y) + 7, 14, 3);
       this.avisos.fillStyle(0xf0c14b).fillRect(Math.round(x) - 6, Math.round(y) + 8, 12 * (1 - espera), 1);
     }
+    if (this.cargaDesde !== null) this.desenharForca();
     const comAviso = this.goblins.map((goblin) => {
       const { lutador } = goblin;
       const exclama = this.fase === 'jogando' && this.parteDoAviso(lutador) !== null;
@@ -915,6 +1014,36 @@ export default class CenaJogo extends Phaser.Scene {
         this.avisos.fillRect(ax + 1, ay + 6, 2, 2);
       }
     });
+  }
+
+  // Na mão só enquanto puxa: a corda vai com a força, e a flecha recua junto.
+  desenharArco() {
+    const puxando = this.cargaDesde !== null;
+    this.arco.setVisible(puxando);
+    this.flechaNoArco.setVisible(puxando);
+    if (!puxando) return;
+    const forca = this.forcaDoArco();
+    const angulo = Math.atan2(this.direcao.y, this.direcao.x);
+    const depth = this.heroi.depth + (Math.sin(angulo) < -0.3 ? -0.5 : 0.5);
+    const por = (imagem, distancia) => imagem
+      .setPosition(this.heroi.x + Math.cos(angulo) * distancia, this.heroi.y + 2 + Math.sin(angulo) * distancia)
+      .setRotation(angulo);
+    por(this.arco.setFrame(`arco-${Math.min(2, Math.floor(forca * 3))}`), 6).setDepth(depth);
+    por(this.flechaNoArco, 9 - forca * 4).setDepth(depth + 0.01);
+  }
+
+  // Sob o herói, no lugar da barrinha de espera. Branca na força máxima; as pontas azuis dizem que,
+  // parado, a mira está mais firme.
+  desenharForca() {
+    const { x, y } = pes(this.heroi);
+    const forca = this.forcaDoArco();
+    const esquerda = Math.round(x) - 11;
+    const topo = Math.round(y) + 6;
+    this.avisos.fillStyle(0x1a1423).fillRect(esquerda, topo, 22, 5);
+    this.avisos.fillStyle(forca < 1 ? 0xff9226 : 0xffffff).fillRect(esquerda + 1, topo + 1, Math.round(20 * forca), 3);
+    if (!this.firme) return;
+    this.avisos.fillStyle(0x1a1423).fillRect(esquerda - 3, topo - 1, 3, 7).fillRect(esquerda + 22, topo - 1, 3, 7);
+    this.avisos.fillStyle(0x6fc3ff).fillRect(esquerda - 2, topo, 2, 5).fillRect(esquerda + 22, topo, 2, 5);
   }
 
   // Com o goblin logo abaixo do herói, o "!" sobre a cabeça taparia o herói: vai para um dos lados dela,
