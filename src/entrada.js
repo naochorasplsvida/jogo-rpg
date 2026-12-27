@@ -25,6 +25,10 @@ export function criarEntrada({ zonaMover, botaoAtacar, botaoTrocar, opcoes }) {
   let ligada = false;
   let interagir = { tecla: false, toque: null }; // pedidos de abrir algo desde a última imagem
   let trocar = false; // pedido de trocar de arma desde a última imagem
+  let painel = null; // diz se um ponto da tela é de um menu desenhado pelo jogo
+  const noPainel = new Set(); // dedos (ou o mouse) que encostaram nele: não andam nem atacam até soltar
+  let dedoDoPainel = null;
+  let toquePainel = { apertou: null, ponto: null, soltou: null };
   const dedos = new Map(); // onde e quando cada dedo encostou no mapa
   let mousePressionado = false;
   let mira = null; // ponto da tela clicado; null quando o ataque vem do toque
@@ -47,6 +51,9 @@ export function criarEntrada({ zonaMover, botaoAtacar, botaoTrocar, opcoes }) {
     ataquePendente = false;
     interagir = { tecla: false, toque: null };
     trocar = false;
+    noPainel.clear();
+    dedoDoPainel = null;
+    toquePainel = { apertou: null, ponto: null, soltou: null };
     dedos.clear();
     soltarAlavanca();
     soltarAtaque();
@@ -63,6 +70,31 @@ export function criarEntrada({ zonaMover, botaoAtacar, botaoTrocar, opcoes }) {
   window.addEventListener('keyup', (evento) => teclas.delete(evento.code));
   window.addEventListener('blur', limpar);
   document.addEventListener('visibilitychange', limpar);
+
+  // Na captura, antes de todos os outros ouvintes: o que é do painel não chega à alavanca nem ao ataque.
+  window.addEventListener('pointerdown', (evento) => {
+    const { pointerId, button, target, clientX: x, clientY: y } = evento;
+    const noMapa = target === zonaMover || target instanceof HTMLCanvasElement;
+    if (!ligada || button !== 0 || !noMapa || !painel?.({ x, y })) return;
+    evento.stopPropagation();
+    noPainel.add(pointerId);
+    if (dedoDoPainel !== null) return; // um dedo por vez
+    dedoDoPainel = pointerId;
+    toquePainel.apertou = toquePainel.ponto = { x, y };
+  }, true);
+  for (const tipo of ['pointermove', 'pointerup', 'pointercancel']) {
+    window.addEventListener(tipo, (evento) => {
+      const { pointerId, clientX: x, clientY: y } = evento;
+      if (!noPainel.has(pointerId)) return;
+      evento.stopPropagation();
+      if (tipo !== 'pointermove') noPainel.delete(pointerId);
+      if (pointerId !== dedoDoPainel) return;
+      toquePainel.ponto = tipo === 'pointermove' ? { x, y } : null;
+      if (tipo === 'pointermove') return;
+      dedoDoPainel = null;
+      if (tipo === 'pointerup') toquePainel.soltou = { x, y };
+    }, true);
+  }
 
   // Lê os botões em todos os eventos: apertar o esquerdo com o direito já apertado
   // chega como pointermove, não como pointerdown.
@@ -169,6 +201,13 @@ export function criarEntrada({ zonaMover, botaoAtacar, botaoTrocar, opcoes }) {
       const pedidos = interagir;
       interagir = { tecla: false, toque: null };
       return pedidos;
+    },
+    definirPainel(contem) { painel = contem; },
+    // Onde o dedo está no painel, e onde encostou e soltou desde a última leitura.
+    dedoNoPainel() {
+      const lido = toquePainel;
+      toquePainel = { apertou: null, ponto: lido.ponto, soltou: null };
+      return lido;
     },
     querTrocar() {
       const pedido = trocar;

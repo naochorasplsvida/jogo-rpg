@@ -94,6 +94,10 @@ html, body {
 #abrir-personagem canvas { display: block; margin: auto; image-rendering: pixelated; }
 /* Há pontos para usar. */
 #abrir-personagem.com-pontos::after { content: ''; position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border: 2px solid var(--escuro); background: #4fd13b; }
+/* Item novo: redondo e do outro lado, para não depender só da cor. */
+.com-item-novo::before { content: ''; position: absolute; top: -5px; left: -5px; width: 14px; height: 14px; border: 2px solid var(--escuro); border-radius: 50%; background: #ffd84d; }
+.topo .com-item-novo { position: relative; }
+.topo .com-item-novo::before { top: 4px; left: 4px; width: 12px; height: 12px; }
 #pausar i { display: block; width: 16px; height: 20px; margin: auto; border: solid #fff; border-width: 0 5px; }
 /* Em telas estreitas não cabem ao lado do contador: descem uma linha. */
 @media (max-width: 500px) { #fps, #pausar, #abrir-personagem { top: calc(max(12px, env(safe-area-inset-top)) + 52px); } #diagnostico { margin-top: 52px; } }

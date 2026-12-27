@@ -8,7 +8,7 @@ import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos 
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
 import { ARCO, criarFlecha, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha } from '../src/regras/arco.js';
-import { BAU, pontoVisivel } from '../src/regras/bau.js';
+import { BAU, corDoPonto, criarConteudo, fraseDoMenu, pontoVisivel } from '../src/regras/bau.js';
 import { AVISO, alturaDosAvisos } from '../src/regras/avisos.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
 import {
@@ -16,7 +16,7 @@ import {
   sortearGolpe,
 } from '../src/regras/atributos.js';
 import {
-  ITENS, TAMANHO_MOCHILA, armaEmUso, armaReserva, destinoNatural, moverItem, trocarArma,
+  ITENS, TAMANHO_MOCHILA, armaEmUso, armaReserva, destinoNatural, guardarItem, moverItem, trocarArma,
 } from '../src/regras/itens.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
@@ -857,4 +857,32 @@ test('no arco, a mira automática vai mais longe e respeita a direção em que o
   assert.equal(escolherAlvo({ x: 0, y: 0 }, { x: 0, y: 0 }, alvos, livre, ARCO.mira), alvos[0]);
   assert.equal(escolherAlvo({ x: 0, y: 0 }, { x: 1, y: 0 }, alvos, livre, ARCO.mira), alvos[1]);
   assert.equal(escolherAlvo({ x: 0, y: 0 }, { x: 0, y: 0 }, [alvos[1]], livre), undefined); // longe para a espada
+});
+
+test('baú: um arco em um espaço sorteado, e o ponto muda de amarelo para branco até não sobrar item', () => {
+  for (const [sorteio, onde] of [[0, 0], [0.5, 1], [0.99, 2]]) {
+    assert.equal(criarConteudo(undefined, () => sorteio).findIndex(({ item }) => item === 'arco'), onde);
+  }
+  const espacos = criarConteudo(undefined, () => 0);
+  assert.equal(espacos.length, 3);
+  assert.equal(corDoPonto(espacos, false), 'amarelo');
+  assert.equal(corDoPonto(espacos, true), 'branco');
+  assert.equal(fraseDoMenu(espacos), 'desvendar');
+  espacos[0].visto = true;
+  assert.equal(fraseDoMenu(espacos), 'pegar');
+  espacos[0].item = null;
+  assert.equal(corDoPonto(espacos, true), null); // os vazios por desvendar não contam
+  assert.equal(fraseDoMenu(espacos), 'desvendar');
+  espacos.forEach((espaco) => { espaco.visto = true; });
+  assert.equal(fraseDoMenu(espacos), 'vazio');
+  assert.equal(corDoPonto(criarConteudo([]), true), null);
+});
+
+test('item novo vai para o primeiro lugar livre, e com a mochila cheia não entra', () => {
+  const p = criarPersonagem();
+  assert.equal(guardarItem(p, 'arco'), true);
+  assert.equal(p.mochila[4], 'arco');
+  p.mochila.fill('anel');
+  assert.equal(guardarItem(p, 'arco'), false);
+  assert.ok(!p.mochila.includes('arco'));
 });

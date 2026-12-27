@@ -15,8 +15,10 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   const el = (id) => document.getElementById(id);
   const janela = el('personagem');
   const abridor = el('abrir-personagem');
+  const guiaInventario = el('guia-inventario');
   let dados = null; // o personagem da partida
   let rascunho = criarRascunho();
+  let itemNovo = false; // chegou um item, e o inventário ainda não foi aberto
 
   abridor.prepend(criarIcone('heroi'));
   el('fechar-personagem').append(criarIcone('fechar'));
@@ -81,12 +83,24 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
     marcarPontos();
   }
 
-  // Quadradinho verde no botão enquanto houver pontos para usar.
+  // Quadradinho verde no botão enquanto houver pontos para usar; bolinha amarela com um item novo.
   function marcarPontos() {
     const livres = pontosLivres(dados);
     abridor.classList.toggle('com-pontos', livres > 0);
-    abridor.setAttribute('aria-label', livres ? `Personagem, ${livres} pontos para usar` : 'Personagem');
+    abridor.classList.toggle('com-item-novo', itemNovo);
+    guiaInventario.classList.toggle('com-item-novo', itemNovo);
+    const avisos = [livres && `${livres} pontos para usar`, itemNovo && 'item novo'].filter(Boolean);
+    abridor.setAttribute('aria-label', ['Personagem', ...avisos].join(', '));
   }
+
+  const verInventario = () => {
+    if (!itemNovo || guiaInventario.getAttribute('aria-selected') !== 'true') return;
+    itemNovo = false;
+    marcarPontos();
+  };
+  // Depois de `ligarGuias`, que já trocou a guia. Pelo teclado, a troca chega como foco.
+  guiaInventario.addEventListener('click', verInventario);
+  guiaInventario.addEventListener('focus', verInventario);
 
   el('confirmar-status').addEventListener('click', () => {
     if (!confirmarRascunho(dados, rascunho)) return;
@@ -106,6 +120,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
     mostrar();
     encostou = false;
     janela.hidden = false;
+    verInventario();
     janela.querySelector('[aria-selected="true"]').focus();
   };
   const fechar = () => {
@@ -135,10 +150,15 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
 
   return {
     marcarPontos,
+    marcarItemNovo() {
+      itemNovo = true;
+      marcarPontos();
+    },
     // Partida nova, personagem novo.
     recomecar(personagem) {
       dados = personagem;
       rascunho = criarRascunho();
+      itemNovo = false;
       inventario.recomecar(personagem);
       marcarPontos();
     },

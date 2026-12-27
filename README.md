@@ -12,10 +12,16 @@ Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um
 |---|---|---|
 | Andar | WASD ou setas | Arraste o dedo no lado esquerdo da tela |
 | Atacar | Clique esquerdo do mouse (pode segurar) | Botão Atacar (pode segurar) |
+| Trocar entre duas armas equipadas | Q | Botão redondo acima do Atacar |
+| Abrir o baú da Dungeon, de perto | E | Toque nele |
 | Pausar e abrir as configurações | Esc ou botão no canto | Botão no canto direito |
 | Abrir o menu do personagem (status e inventário) | I ou botão ao lado da pausa | Botão com o rosto do herói |
 
 No PC, o golpe sai na direção do cursor. No celular, o herói se vira para o goblin mais perto, até 4 quadrados, e só golpeia se a espada alcançar; se não, aparece "Muito longe". Sem nenhum por perto, o golpe sai na direção em que ele andou por último. A espada alcança 1,75 quadrado (28 px).
+
+**Arco:** está no baú da Dungeon, em um dos três espaços; os outros estão vazios. Segure um espaço para ver o que há nele e toque de novo para pegar. A partida não para enquanto isso, e o menu do baú some se você se afastar 2 quadrados. O ponto sobre o baú é amarelo se ele nunca foi aberto, branco se ainda há item e some quando não sobra nada. Uma bolinha amarela no botão do personagem avisa do item novo.
+
+Com o arco em uso, segure o ataque para puxar e solte para atirar. Mais força (até 1 segundo) dá mais dano, alcance e precisão, mas deixa o herói até 50% mais lento. Parado, a mira fica mais firme, e a barra de força ganha pontas azuis. No PC, a flecha vai para o cursor; no celular, para o goblin mais perto, até 7 quadrados. Com menos de metade da força, a flecha não interrompe o goblin. As flechas não acabam. O bônus de uma arma só vale enquanto ela está em uso.
 
 Trocar de aplicativo, de aba ou de janela pausa a partida.
 
@@ -40,13 +46,14 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade, tempos, escudo e o contra-golpe.
+- `src/regras/arco.js`: carga, dano, alcance, desvio, lentidão e espera do arco, e o voo da flecha.
 - `src/regras/nascimento.js`: goblins que aparecem depois da vitória: de quanto em quanto tempo, com quais armas e escudos, quantos e onde. As chances e o tempo também mudam em Configurações > Desenvolvimento.
 - `src/regras/mutacoes.js`: mutações dos goblins: o que cada uma muda, sorteio e XP a mais. As chances ficam em `nascimento.js`.
 - `src/regras/progresso.js`: XP por goblin, custo de cada nível, cura ao subir e quando o coração piora.
 - `src/regras/atributos.js`: pontos por nível e quanto cada status muda dano, vida, velocidade e crítico.
-- `src/regras/itens.js`: itens, bônus, espaços de equipamento e mochila.
+- `src/regras/itens.js`: itens, bônus, espaços de equipamento, mochila e qual das duas armas está em uso.
 - `src/regras/avisos.js`: altura da barra de vida e do "!" sobre os goblins.
-- `src/regras/bau.js`: a que distância o ponto amarelo do baú aparece e some, e de quão perto ele abre. O lugar do baú é a letra `B` em `mapa.js`.
+- `src/regras/bau.js`: a que distância o ponto amarelo do baú aparece e some, de quão perto ele abre, quais itens guarda e quanto tempo leva para desvendar. O lugar do baú é a letra `B` em `mapa.js`.
 - `src/regras/visao.js`: quem deixa paredes e árvores transparentes, e quantos blocos.
 - `src/regras/passos.js`: ritmo da animação de andar.
 - `src/regras/direcao.js`: qual desenho do herói vale para cada uma das 8 direções.

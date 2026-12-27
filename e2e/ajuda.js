@@ -103,13 +103,34 @@ export const irAoBau = (page, distancia) => page.evaluate((d) => {
 export const lerBau = (page) => page.evaluate(() => {
   const cena = window.jogo.scene.getScene('jogo');
   const achar = (nome) => cena.children.list.find((item) => item.frame?.name?.startsWith?.(nome));
-  const [bau, ponto] = [achar('bau-'), achar('ponto-interacao')];
+  const [bau, ponto] = [achar('bau-'), achar('ponto-')];
   const { worldView, zoom } = cena.cameras.main;
   return {
     aberto: bau.frame.name === 'bau-aberto',
     ponto: ponto.visible && ponto.alpha > 0.79,
     semPonto: !ponto.visible,
+    cor: ponto.frame.name.slice(6),
+    menu: cena.bau.menu.visible,
+    espacos: cena.bau.espacos.map(({ item, visto }, i) => ({
+      item, visto, x: (cena.bau.menu.x + 16 + 24 * i - worldView.x) * zoom, y: (cena.bau.menu.y + 20 - worldView.y) * zoom,
+    })),
     longe: cena.longe.visible,
     tela: { x: (bau.x - worldView.x) * zoom, y: (bau.y - 8 - worldView.y) * zoom },
   };
 });
+
+// Arco e espada equipados, com um goblin parado a 64 px à direita, em terreno aberto. Para o relógio.
+export async function equiparArco(page) {
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.atualizarGoblins = () => {}; // antes de aproximar, senão ele sai andando
+    cena.goblins.forEach((g, i) => g.body.reset(i ? 600 : cena.heroi.x + 64, i ? 40 : cena.heroi.y));
+    const { equipados, mochila } = cena.personagem;
+    Object.assign(equipados, { arma: 'arco', arma2: 'espada' });
+    mochila[0] = null;
+    cena.atualizarAtributos();
+  });
+  await pararRelogio(page);
+  await page.evaluate(() => { Math.random = () => 0.5; }); // sem desvio nem crítico
+  await avancar(page, 500);
+}

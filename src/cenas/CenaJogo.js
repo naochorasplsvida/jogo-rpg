@@ -8,7 +8,7 @@ import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../regras/passos.js';
 import { calcularAtributos, criarPersonagem, manterProporcao, sortearGolpe } from '../regras/atributos.js';
-import { armaEmUso, armaReserva, trocarArma } from '../regras/itens.js';
+import { armaEmUso, armaReserva, guardarItem, trocarArma } from '../regras/itens.js';
 import { danoDoGoblin, mutar, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../regras/mutacoes.js';
 import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
@@ -208,7 +208,8 @@ export default class CenaJogo extends Phaser.Scene {
       }
     }));
     this.ambiente = criarAmbiente(this, this.mapa, arvores, this.opcoes);
-    this.bau = criarBau(this, this.mapa.bau, this.opcoes);
+    this.bau = criarBau(this, this.mapa.bau, this.opcoes, (item) => this.receberItem(item));
+    this.entrada.definirPainel(this.bau.contem);
 
     // Camada invisível, usada só para as colisões.
     const dados = celulas.map((linha, y) => linha.map((_, x) => (fechado(x, y) ? 0 : -1)));
@@ -344,10 +345,10 @@ export default class CenaJogo extends Phaser.Scene {
     personagem.setVelocity(v.x, v.y);
   }
 
-  // Com a tecla E ou um toque no baú. De longe, com o ponto à vista, só avisa que falta chegar perto.
+  // Com a tecla E ou um toque no baú. A partida não para com o menu dele aberto. De longe, com o ponto à vista, só avisa que falta chegar perto.
   usarBau() {
     const origem = pes(this.heroi);
-    this.bau.atualizar(origem);
+    this.bau.atualizar(origem, this.entrada.dedoNoPainel());
     const { tecla, toque } = this.entrada.interacao();
     if (!tecla && !(toque && this.bau.tocado(toque))) return;
     if (this.bau.tentarAbrir(origem) === 'longe') this.longeAte = this.agora + LONGE.duracao;
@@ -376,6 +377,14 @@ export default class CenaJogo extends Phaser.Scene {
       targets: icone, parte: 1, alpha: { from: 1, to: 0 }, ease: 'Cubic.easeIn', duration: 700, onUpdate: seguir,
       onComplete: () => icone.destroy(),
     });
+  }
+
+  // Devolve false se não há lugar no inventário.
+  receberItem(item) {
+    if (!guardarItem(this.personagem, item)) return false;
+    this.menu.marcarItemNovo();
+    this.mostrarItem(item);
+    return true;
   }
 
   segurarGoblins() {

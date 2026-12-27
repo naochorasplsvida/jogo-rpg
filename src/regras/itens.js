@@ -26,6 +26,13 @@ export const ITENS = {
   capacete: { nome: 'Capacete', tipo: 'cabeca', bonus: { constituicao: 2 } },
   anel: { nome: 'Anel', tipo: 'anel', bonus: { sorte: 3 } },
 };
+// Põe um item novo no primeiro lugar livre da mochila. Devolve false se ela está cheia.
+export function guardarItem({ mochila }, item) {
+  const vazio = mochila.indexOf(null);
+  if (vazio < 0) return false;
+  mochila[vazio] = item;
+  return true;
+}
 export const iconeDe = (item) => ITENS[item].icone ?? ITENS[item].tipo;
 const INICIAIS = ['espada', 'escudoDeMadeira', 'capacete', 'anel'];
 
