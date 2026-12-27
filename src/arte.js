@@ -8,6 +8,11 @@ import goblinAndando from '../arte/goblin/goblin-32-andar.png';
 // na ordem dos setores de regras/direcao.js. As da esquerda não são usadas: o jogo espelha as da direita.
 const FOLHAS = { 'goblin-32': goblinParado, 'goblin-32-andar': goblinAndando };
 const LADO_FOLHA = 32;
+// A arte nova do goblin comum está guardada: o jogo usa a antiga, desenhada em código mais abaixo.
+// Para voltar a usar a nova, troque para true. No build de teste, ?goblin32 também a liga.
+const USAR_GOBLIN_32 = false;
+const comGoblin32 = () => USAR_GOBLIN_32
+  || (import.meta.env.MODE === 'teste' && new URLSearchParams(window.location.search).has('goblin32'));
 const DIRECAO_NA_FOLHA = { lado: 0, 'frente-lado': 1, frente: 2, costas: 6, 'costas-lado': 7 };
 
 export const CORES = {
@@ -200,64 +205,48 @@ const CORES_CAPIM = { g: '#4f8636', G: '#3f6f2c' };
 // vídeo a cada troca de textura; com uma só, o cenário e os personagens vão juntos no mesmo pedido.
 // Baú da Dungeon: fechado, aberto e o ponto que indica que dá para abrir.
 const BAU_FECHADO = [
-  '...kkkkkkkkkkkkkkkk...',
-  '..kLLLLLLLLLLLLLLLLk..',
-  '.kSMMMMMMMMMMMMMMMMSk.',
-  '.ksMMMMMMMMMMMMMMMMsk.',
-  'kSSmmmmmmmmmmmmmmmmSSk',
-  'kSsMMMMMMMMMMMMMMMMsSk',
-  'kSsMMMMMMMkkMMMMMMMsSk',
-  'kSSSSSSSSkyykSSSSSSSSk',
-  'kkkkkkkkkkyykkkkkkkkkk',
-  'kSsMMMMMMkYYkMMMMMMsSk',
-  'kSsMMMMMMMkkMMMMMMMsSk',
-  'kSsmmmmmmmmmmmmmmmmsSk',
-  'kSsMMMMMMMMMMMMMMMMsSk',
-  'kSsmmmmmmmmmmmmmmmmsSk',
-  'kSSSSSSSSSSSSSSSSSSSSk',
-  'kkkkkkkkkkkkkkkkkkkkkk',
+  '..kkkkkkkkkkkk..',
+  '.kLLLLLLLLLLLLk.',
+  '.kSMMMMMMMMMMSk.',
+  'kSSmmmmmmmmmmSSk',
+  'kSsMMMMMMMMMMsSk',
+  'kSSSSSkyykSSSSSk',
+  'kkkkkkkyykkkkkkk',
+  'kSsMMMkYYkMMMsSk',
+  'kSsMMMMkkMMMMsSk',
+  'kSsmmmmmmmmmmsSk',
+  'kSSSSSSSSSSSSSSk',
+  'kkkkkkkkkkkkkkkk',
 ];
 const BAU_ABERTO = [
-  '...kkkkkkkkkkkkkkkk...',
-  '..kSSSSSSSSSSSSSSSSk..',
-  '.kSsmmmmmmmmmmmmmmsSk.',
-  '.kSsnnnnnnnnnnnnnnsSk.',
-  '.kSsnnnnnnnnnnnnnnsSk.',
-  '.kSsmmmmmmmmmmmmmmsSk.',
-  '.kSSSSSSSSyySSSSSSSSk.',
-  'kkkkkkkkkkkkkkkkkkkkkk',
-  'ksseeeeeeeeeeeeeeeessk',
-  'kSseeeeeeeeeeeeeeeesSk',
-  'kSsnnnnnnnnnnnnnnnnsSk',
-  'kSSSSSSSSSSSSSSSSSSSSk',
-  'kkkkkkkkkkkkkkkkkkkkkk',
-  'kSsMMMMMMMkkMMMMMMMsSk',
-  'kSsMMMMMMMMMMMMMMMMsSk',
-  'kSsmmmmmmmmmmmmmmmmsSk',
-  'kSsMMMMMMMMMMMMMMMMsSk',
-  'kSsmmmmmmmmmmmmmmmmsSk',
-  'kSSSSSSSSSSSSSSSSSSSSk',
-  'kkkkkkkkkkkkkkkkkkkkkk',
+  '..kkkkkkkkkkkk..',
+  '.kSSSSSSSSSSSSk.',
+  '.kSsmmmmmmmmsSk.',
+  '.kSsnnnnnnnnsSk.',
+  '.kSSSSSyySSSSSk.',
+  'kkkkkkkkkkkkkkkk',
+  'ksseeeeeeeeeessk',
+  'kSsnnnnnnnnnnsSk',
+  'kSSSSSSSSSSSSSSk',
+  'kkkkkkkkkkkkkkkk',
+  'kSsMMMMkkMMMMsSk',
+  'kSsMMMMMMMMMMsSk',
+  'kSsmmmmmmmmmmsSk',
+  'kSSSSSSSSSSSSSSk',
+  'kkkkkkkkkkkkkkkk',
 ];
 const CORES_BAU = { k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', M: '#a8693f', m: '#6b3a2a', L: '#c98a57', n: '#43241a', e: '#241318', y: '#f0c14b', Y: '#a8692a' };
-const PONTO_INTERACAO = [
-  '..kkk..',
-  '.kwyyk.',
-  'kwyyyyk',
-  'kyyyyyk',
-  'kyyyyok',
-  '.kyook.',
-  '..kkk..',
-];
-const CORES_PONTO = { k: '#1a1423', w: '#fff3b0', y: '#ffd84d', o: '#dba53c' };
+const PONTO_INTERACAO = ['.yy.', 'ywyy', 'yyyo', '.oo.']; // sem contorno, para não chamar atenção
+const CORES_PONTO = { w: '#fff3b0', y: '#f5d565', o: '#d9b04a' };
 
 export const ARTE = 'arte';
 
 export function carregarFolhas(cena) {
+  if (!comGoblin32()) return;
   for (const [chave, url] of Object.entries(FOLHAS)) cena.load.image(chave, url);
 }
 
-// Troca o goblin comum pelo de 32 px. Sem as folhas (se não carregarem), fica o desenho em código.
+// Troca o goblin comum pelo de 32 px. Sem as folhas (desligadas ou se não carregarem), fica o desenho em código.
 function recortarGoblin(cena, desenhos) {
   if (!Object.keys(FOLHAS).every((chave) => cena.textures.exists(chave))) return;
   const recortar = (nome, folha, coluna, linha) => novaTela(desenhos, nome, LADO_FOLHA, LADO_FOLHA).drawImage(

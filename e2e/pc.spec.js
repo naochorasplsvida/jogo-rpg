@@ -592,12 +592,12 @@ test('a tecla E abre o baú só de perto, e o ponto amarelo aparece e some com a
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   expect((await lerBau(page)).semPonto).toBe(true);
-  await irAoBau(page, 100);
+  await irAoBau(page, 60);
   await expect.poll(async () => (await lerBau(page)).ponto).toBe(true);
   await page.keyboard.press('e');
   await expect.poll(async () => (await lerBau(page)).longe).toBe(true);
   expect((await lerBau(page)).aberto).toBe(false);
-  await irAoBau(page, 150);
+  await irAoBau(page, 90);
   await expect.poll(async () => (await lerBau(page)).semPonto).toBe(true);
   await irAoBau(page, 24);
   await expect.poll(async () => (await lerBau(page)).ponto).toBe(true);
@@ -633,8 +633,20 @@ test('no PC, as telas de configurações crescem e cabem sem rolar', async ({ pa
   expect(erros).toEqual([]);
 });
 
-test('o goblin comum usa os desenhos de 32 px nas oito direções, com o mesmo tamanho e corpo de antes', async ({ page }) => {
+test('o goblin comum usa a arte antiga, de 16 px', async ({ page }) => {
   const erros = await abrir(page);
+  const visto = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const [goblin] = cena.goblins;
+    cena.animar(goblin, false, { x: 1, y: 1 });
+    return [goblin.frame.name, goblin.frame.width, goblin.displayWidth, cena.textures.exists('goblin-32')];
+  });
+  expect(visto).toEqual(['goblin-lado-parado', 16, 16, false]);
+  expect(erros).toEqual([]);
+});
+
+test('a arte guardada do goblin comum, de 32 px, continua funcionando quando ligada', async ({ page }) => {
+  const erros = await abrir(page, { endereco: '/?goblin32' });
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await pararRelogio(page);
   const visto = await page.evaluate(() => {

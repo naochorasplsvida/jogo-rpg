@@ -2,11 +2,11 @@
 import { ARTE } from './arte.js';
 import { BAU, pontoVisivel } from './regras/bau.js';
 
-const PONTO = { altura: 19, subida: 8, entrar: 250, sair: 150, descida: 3 };
+const PONTO = { altura: 15, subida: 5, entrar: 250, sair: 150, descida: 2, opacidade: 0.8 };
 const TOQUE = { largura: 72, altura: 60, folga: 6 }; // mínimo, em px da página, e folga em volta do desenho
 
 export function criarBau(cena, { x, y }, opcoes) {
-  const sombra = cena.add.ellipse(x, y - 1, 24, 5, 0x14101c, 0.35).setDepth(0);
+  const sombra = cena.add.ellipse(x, y - 1, 18, 5, 0x14101c, 0.35).setDepth(0);
   const imagem = cena.add.image(x, y, ARTE, 'bau-fechado').setOrigin(0.5, 1).setDepth(y);
   const alto = y - PONTO.altura;
   const ponto = cena.add.image(x, alto, ARTE, 'ponto-interacao').setOrigin(0.5, 1).setDepth(9999).setAlpha(0).setVisible(false);
@@ -18,14 +18,14 @@ export function criarBau(cena, { x, y }, opcoes) {
     visivel = mostrar;
     cena.tweens.killTweensOf(ponto);
     if (opcoes.poucaAnimacao || cena.menosMovimento) {
-      ponto.setPosition(x, alto).setAlpha(1).setVisible(mostrar);
+      ponto.setPosition(x, alto).setAlpha(PONTO.opacidade).setVisible(mostrar);
       return;
     }
     if (mostrar && !ponto.visible) ponto.setPosition(x, alto + PONTO.subida).setAlpha(0).setVisible(true);
     cena.tweens.add({
       targets: ponto,
       y: mostrar ? alto : alto + PONTO.descida,
-      alpha: mostrar ? 1 : 0,
+      alpha: mostrar ? PONTO.opacidade : 0,
       duration: mostrar ? PONTO.entrar : PONTO.sair,
       ease: 'Cubic.easeOut',
       onComplete: () => ponto.setVisible(mostrar),
