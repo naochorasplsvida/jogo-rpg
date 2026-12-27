@@ -45,6 +45,7 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 - `src/regras/progresso.js`: XP por goblin, custo de cada nível, cura ao subir e quando o coração piora.
 - `src/regras/atributos.js`: pontos por nível e quanto cada status muda dano, vida, velocidade e crítico.
 - `src/regras/itens.js`: itens, bônus, espaços de equipamento e mochila.
+- `src/regras/avisos.js`: altura da barra de vida e do "!" sobre os goblins.
 - `src/regras/visao.js`: quem deixa paredes e árvores transparentes, e quantos blocos.
 - `src/regras/passos.js`: ritmo da animação de andar.
 - `src/regras/direcao.js`: qual desenho do herói vale para cada uma das 8 direções.
