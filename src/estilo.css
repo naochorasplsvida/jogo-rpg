@@ -9,7 +9,9 @@
 /* No PC, a HUD cresce com a janela. De meio em meio, cada pixel das molduras continua inteiro na tela. */
 @media (pointer: fine) and (min-width: 1200px) and (min-height: 640px) { :root { --hud: 1.5; } }
 @media (pointer: fine) and (min-width: 1700px) and (min-height: 960px) { :root { --hud: 2; } }
-@media (pointer: fine) and (min-width: 1600px) and (min-height: 800px) { .janela, #painel[data-tipo="pausa"] .caixa { zoom: 1.5; } }
+@media (pointer: fine) and (min-width: 1600px) and (min-height: 800px) {
+  .janela, #painel[data-tipo="pausa"] .caixa, #configuracoes .caixa, #nascimento .caixa { zoom: 1.5; }
+}
 @media (orientation: landscape) and (max-height: 600px) { :root { --atacar: calc(112px * var(--tamanho-atacar, 1)); } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -379,3 +381,10 @@ kbd {
 
 /* Em janelas baixas, a guia Controles não teria espaço para mais uma linha. */
 @media (max-height: 480px) { .so-tela-alta { display: none !important; } }
+
+/* No PC, com as janelas maiores, a tela dos goblins só cabe na altura se for mais larga. */
+@media (pointer: fine) and (min-width: 1600px) and (min-height: 800px) {
+  #nascimento .caixa { width: min(960px, 100%); }
+  .barras { grid-template-columns: repeat(4, 1fr); }
+  #aviso-nascimento { min-height: 1.3em; }
+}

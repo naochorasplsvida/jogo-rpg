@@ -124,9 +124,11 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   const aplicarNascimento = () => {
     const { valores } = configuracoes;
     for (const barra of ajustesDeGoblins) {
-      const valor = barra.name.startsWith('peso') ? parteDoPeso(valores, barra.name) : valores[barra.name];
-      const texto = `${valor}${barra.name === 'tempoGoblins' ? ' s' : '%'}`;
-      barra.value = valores[barra.name];
+      const valor = valores[barra.name];
+      let texto = `${valor}${barra.name === 'tempoGoblins' ? ' s' : '%'}`;
+      // O número acompanha a bolinha; a chance muda também quando se mexe nas outras mutações.
+      if (barra.name.startsWith('peso')) texto = `${valor} (${parteDoPeso(valores, barra.name)}%)`;
+      barra.value = valor;
       barra.setAttribute('aria-valuetext', texto);
       barra.previousElementSibling.textContent = texto;
     }

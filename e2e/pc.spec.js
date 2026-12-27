@@ -612,3 +612,23 @@ test('a tecla E abre o baú só de perto, e o ponto amarelo aparece e some com a
   expect(heroi.y).toBeGreaterThan(96);
   expect(erros).toEqual([]);
 });
+
+test('no PC, as telas de configurações crescem e cabem sem rolar', async ({ page }) => {
+  const erros = await abrir(page);
+  for (const tamanho of [{ width: 1600, height: 800 }, { width: 1920, height: 885 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(tamanho);
+    const medir = async (seletor) => {
+      const c = await page.locator(`${seletor} .caixa`).boundingBox();
+      expect(c.y >= 0 && c.y + c.height <= tamanho.height, `${seletor} em ${tamanho.width}x${tamanho.height}`).toBe(true);
+      return c.width;
+    };
+    await page.getByRole('button', { name: 'Configurações' }).click();
+    expect(await medir('#configuracoes')).toBeCloseTo(720, 0);
+    await page.getByRole('tab', { name: 'Desenvolvimento' }).click();
+    await page.locator('#abrir-nascimento').click();
+    expect(await medir('#nascimento')).toBeCloseTo(1440, 0);
+    await page.getByRole('button', { name: 'Pronto' }).click();
+    await page.getByRole('button', { name: 'Voltar' }).click();
+  }
+  expect(erros).toEqual([]);
+});
