@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ARTE, MARGEM, criarTexturas, pintarChao } from '../arte.js';
+import { ARTE, MARGEM, carregarFolhas, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
 import { criarBau } from '../bau.js';
 import { desenharSoNaVista } from '../vista.js';
@@ -33,11 +33,20 @@ const MAOS = {
   frente: { x: -3.5, y: 4, angulo: 2.2 },
   costas: { x: 3.5, y: 4, angulo: 0.9 },
   lado: { x: 0.5, y: 4, angulo: 0.25 },
+  'frente-lado': { x: -4, y: 4, angulo: 1.2 },
+  'costas-lado': { x: 2.5, y: 4, angulo: 0.5 },
 };
 // O escudo fica preso ao outro braço, sempre do lado para onde o goblin olha. Só de costas o corpo o cobre.
-const MAO_DO_ESCUDO = { frente: { x: 4, y: 3 }, costas: { x: -4, y: 2 }, lado: { x: 3, y: 3 } };
+const MAO_DO_ESCUDO = {
+  frente: { x: 4, y: 3 }, costas: { x: -4, y: 2 }, lado: { x: 3, y: 3 },
+  'frente-lado': { x: 4, y: 3 }, 'costas-lado': { x: -4, y: 2 },
+};
 // Defendendo, ele traz o escudo para a frente do corpo, sem tampar os dois olhos.
-const ESCUDO_EM_GUARDA = { frente: { x: 0.5, y: 4 }, costas: { x: -5, y: 1 }, lado: { x: 5, y: 1 } };
+const ESCUDO_EM_GUARDA = {
+  frente: { x: 0.5, y: 4 }, costas: { x: -5, y: 1 }, lado: { x: 5, y: 1 },
+  'frente-lado': { x: 3.5, y: 3 }, 'costas-lado': { x: 5, y: 0 },
+};
+const LARGURA_DESENHO = 16; // quanto um personagem ocupa no mapa; desenhos maiores são reduzidos para caber
 // Tempos da defesa: o escudo vai ao encontro da espada, é empurrado para trás e volta à guarda.
 const DEFESA = { encontro: 40, recuo: 130 };
 const INVESTIDA = { ida: 75, volta: 50 }; // velocidades do goblin sem arma ao socar
@@ -74,6 +83,10 @@ export default class CenaJogo extends Phaser.Scene {
     this.interface = this.registry.get('interface');
     this.opcoes = this.registry.get('configuracoes'); // muda junto com a tela de configurações
     this.menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  preload() {
+    carregarFolhas(this);
   }
 
   create() {
@@ -197,9 +210,24 @@ export default class CenaJogo extends Phaser.Scene {
     // A posição do mapa é a dos pés; o desenho fica acima dela.
     const personagem = this.physics.add.sprite(x, y - 4, ARTE, `${tipo}-frente-parado`);
     personagem.body.setSize(CORPO.largura, CORPO.altura, false).setOffset(CORPO.x, CORPO.y);
+    this.vestir(personagem, `${tipo}-frente-parado`);
     return Object.assign(personagem, {
       tipo, sombra, lado: 'frente', piscarAte: 0, desvio: criarDesvio(), passos: criarPassos(), ultimo: { x, y: y - 4 },
     });
+  }
+
+  // Um desenho com mais pixels ocupa o mesmo espaço no mapa, e o corpo da colisão não muda.
+  vestir(personagem, quadro) {
+    personagem.setFrame(quadro);
+    const escala = LARGURA_DESENHO / personagem.frame.width;
+    if (personagem.scaleX === escala) return;
+    personagem.setScale(escala);
+    personagem.body.setSize(CORPO.largura / escala, CORPO.altura / escala, false)
+      .setOffset(CORPO.x / escala, CORPO.y / escala).updateFromGameObject();
+  }
+
+  temDiagonais({ tipo }) {
+    return this.textures.get(ARTE).has(`${tipo}-frente-lado-parado`);
   }
 
   criarGoblin(posicao, { arma, escudo }, cacador = false) {
@@ -225,7 +253,8 @@ export default class CenaJogo extends Phaser.Scene {
     goblin.desenhoDoEscudo = mutacoes.includes('reforcado') ? 'escudo-reforcado' : 'escudo';
     goblin.escudo?.setFrame(`${goblin.desenhoDoEscudo}-0`);
     goblin.tipo = ['goblin', ...mutacoes.filter((nome) => nome !== 'reforcado')].join('-'); // esta só muda o escudo
-    goblin.setFrame(`${goblin.tipo}-${goblin.lado}-parado`);
+    if (!this.temDiagonais(goblin)) goblin.lado = goblin.lado.replace(/^(frente|costas)-lado$/, '$1');
+    this.vestir(goblin, `${goblin.tipo}-${goblin.lado}-parado`);
     if (goblin.nomeArma === 'punho') goblin.arma.setFrame(mutacoes.includes('resistente') ? 'punho-resistente' : 'punho');
   }
 
@@ -749,20 +778,21 @@ export default class CenaJogo extends Phaser.Scene {
     if (direcao) {
       const { x, y } = direcao;
       let espelhado = false;
-      if (personagem === this.heroi) { // só ele tem desenho nas diagonais
+      let olhado;
+      if (this.temDiagonais(personagem)) { // o herói e o goblin comum
         personagem.setor = setorDe(x, y, personagem.setor);
         ({ lado: personagem.lado, espelhado } = desenhoDoSetor(personagem.setor));
+        olhado = personagem.setor * (Math.PI / 4);
       } else if (Math.abs(x) >= Math.abs(y)) {
         personagem.lado = 'lado';
         espelhado = x < 0;
+        olhado = espelhado ? Math.PI : 0;
       } else {
         personagem.lado = y < 0 ? 'costas' : 'frente';
+        olhado = y < 0 ? -Math.PI / 2 : Math.PI / 2;
       }
       personagem.setFlipX(espelhado);
-      if (personagem !== this.heroi) {
-        const olhado = { frente: Math.PI / 2, costas: -Math.PI / 2, lado: espelhado ? Math.PI : 0 }[personagem.lado];
-        olhar(personagem.lutador, olhado, this.agora); // vale o lado que aparece na tela
-      }
+      if (personagem !== this.heroi) olhar(personagem.lutador, olhado, this.agora); // vale o lado que aparece na tela
     }
     const { x, y, ultimo } = personagem;
     const distancia = Math.hypot(x - ultimo.x, y - ultimo.y);
@@ -772,7 +802,7 @@ export default class CenaJogo extends Phaser.Scene {
     let quadro = avancarPassos(personagem.passos, distancia, andando, this.passo, passada);
     // Só duas poses: um pé na frente, depois o outro.
     if (this.opcoes.poucaAnimacao && quadro !== null) quadro = quadro < 4 ? 0 : 4;
-    personagem.setFrame(`${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
+    this.vestir(personagem, `${personagem.tipo}-${personagem.lado}-${quadro ?? 'parado'}`);
   }
 
   // Tudo que depende da posição atual: sombras, ordem de desenho, espada e avisos.
@@ -925,7 +955,7 @@ export default class CenaJogo extends Phaser.Scene {
         goblin.x + mao.x * (goblin.flipX ? -1 : 1) + (avanco && Math.cos(mira) * avanco),
         goblin.y + mao.y + (avanco && Math.sin(mira) * avanco),
       )
-      .setDepth(goblin.depth + (lado === 'costas' ? -0.05 : 0.05)); // a arma passa na frente dele
+      .setDepth(goblin.depth + (lado.startsWith('costas') ? -0.05 : 0.05)); // a arma passa na frente dele
   }
 
   revelarEscondidos() {

@@ -1,6 +1,14 @@
 // Arte provisória, desenhada em código para este projeto (sem arquivos de terceiros).
 // Cada letra dos desenhos é um pixel; "." é transparente.
 import { ALTURA_MURO, TILE } from './regras/mapa.js';
+import goblinParado from '../arte/goblin/goblin-32.png';
+import goblinAndando from '../arte/goblin/goblin-32-andar.png';
+
+// Desenhos feitos no Aseprite, em 32 px. Cada direção é uma coluna no parado e uma linha no andando,
+// na ordem dos setores de regras/direcao.js. As da esquerda não são usadas: o jogo espelha as da direita.
+const FOLHAS = { 'goblin-32': goblinParado, 'goblin-32-andar': goblinAndando };
+const LADO_FOLHA = 32;
+const DIRECAO_NA_FOLHA = { lado: 0, 'frente-lado': 1, frente: 2, costas: 6, 'costas-lado': 7 };
 
 export const CORES = {
   T: '#66717f', n: '#43241a', q: '#375c1f',
@@ -245,6 +253,23 @@ const CORES_PONTO = { k: '#1a1423', w: '#fff3b0', y: '#ffd84d', o: '#dba53c' };
 
 export const ARTE = 'arte';
 
+export function carregarFolhas(cena) {
+  for (const [chave, url] of Object.entries(FOLHAS)) cena.load.image(chave, url);
+}
+
+// Troca o goblin comum pelo de 32 px. Sem as folhas (se não carregarem), fica o desenho em código.
+function recortarGoblin(cena, desenhos) {
+  if (!Object.keys(FOLHAS).every((chave) => cena.textures.exists(chave))) return;
+  const recortar = (nome, folha, coluna, linha) => novaTela(desenhos, nome, LADO_FOLHA, LADO_FOLHA).drawImage(
+    cena.textures.get(folha).getSourceImage(),
+    coluna * LADO_FOLHA, linha * LADO_FOLHA, LADO_FOLHA, LADO_FOLHA, 0, 0, LADO_FOLHA, LADO_FOLHA,
+  );
+  for (const [lado, direcao] of Object.entries(DIRECAO_NA_FOLHA)) {
+    recortar(`goblin-${lado}-parado`, 'goblin-32', direcao, 0);
+    PASSADA.forEach((_, quadro) => recortar(`goblin-${lado}-${quadro}`, 'goblin-32-andar', quadro, direcao));
+  }
+}
+
 export function criarTexturas(cena, simples, tamanhoDirecional) {
   const desenhos = new Map(); // nome do desenho e sua tela, antes de juntar tudo
   const pernasDoGoblin = { S: 'g', m: 'G', T: 'G', n: 'q' };
@@ -265,6 +290,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
       PASSADA.forEach((pose, quadro) => pintar(desenhos, `${nome}-${lado}-${quadro}`, poses[pose], cores));
     }
   }
+  recortarGoblin(cena, desenhos);
   pintarArvore(desenhos, simples);
   pintarMuros(desenhos, simples);
   pintarContornos(desenhos);
