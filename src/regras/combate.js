@@ -109,6 +109,7 @@ export function criarGoblin({ escudo = false, cacador = false } = {}) {
     ate: 0,
     cacador,
     descanso: GOBLIN.descanso,
+    firmeza: 0, // chance de não perder o ataque ao ser atingido durante o "!"
     escudo: escudo ? ESCUDO.durabilidade : 0,
     escudoMaximo: escudo ? ESCUDO.durabilidade : 0,
     defendeEm: 0, // quando pode defender de novo
@@ -151,7 +152,13 @@ export function estaDeFrente(goblin, angulo, agora) {
 
 // O que ele faz com um golpe que o alcança: 'defende', 'continua' (leva o dano, mas o ataque dele sai)
 // ou 'erra' (leva o dano e é interrompido).
-export function reagir(goblin, agora, sorteio = Math.random(), deFrente = true) {
+export function reagir(goblin, agora, sorteio = Math.random(), deFrente = true, sorteioFirme = Math.random()) {
+  const reacao = usarEscudo(goblin, agora, sorteio, deFrente);
+  const firme = reacao === 'erra' && goblin.estado === 'preparando' && sorteioFirme < goblin.firmeza;
+  return firme ? 'continua' : reacao;
+}
+
+function usarEscudo(goblin, agora, sorteio, deFrente) {
   if (!goblin.escudo) return 'erra';
   if (goblin.estado === 'guarda') return deFrente ? 'defende' : 'erra';
   let reacao = 'erra';

@@ -7,6 +7,7 @@ export const MUTACOES = {
   resistente: { peso: 'pesoResistente', vida: 1.4 },
   reforcado: { peso: 'pesoReforcado', escudo: 1.5 }, // só para quem tem escudo
   agil: { peso: 'pesoAgil', velocidade: 1.25, descanso: 0.7 }, // o "!" e o contra-golpe não mudam
+  firme: { peso: 'pesoFirme', firmeza: 0.5 },
 };
 const NOMES = Object.keys(MUTACOES); // a ordem é a dos nomes dos desenhos
 const XP_A_MAIS = 5; // por mutação
@@ -21,6 +22,7 @@ export function mutar(lutador, mutacoes) {
   lutador.vida = lutador.vidaMaxima = Math.round(lutador.vidaMaxima * vezes(mutacoes, 'vida'));
   lutador.escudo = lutador.escudoMaximo = Math.round(lutador.escudoMaximo * vezes(mutacoes, 'escudo'));
   lutador.descanso *= vezes(mutacoes, 'descanso');
+  if (mutacoes.includes('firme')) lutador.firmeza = MUTACOES.firme.firmeza;
 }
 
 // A porcentagem de cada controle de peso no sorteio da primeira mutação. Com tudo em zero, ninguém tem mutação.
