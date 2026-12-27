@@ -124,7 +124,7 @@ html, body {
 #diagnostico[data-estado="pronto"] p { color: #a9dc6e; }
 #diagnostico button { width: 100%; min-height: 44px; border: 2px solid #fff; background: #4a3f5c; color: #fff; font: inherit; font-size: 16px; pointer-events: auto; touch-action: none; }
 
-#zona-mover, #atacar, .so-toque { display: none; }
+#zona-mover, #atacar, #trocar, .so-toque { display: none; }
 .toque .so-teclado { display: none; }
 .toque .so-toque { display: block; }
 /* As margens dizem onde o direcional descansa (CenaDirecional.js). */
@@ -148,6 +148,25 @@ html, body {
   will-change: transform;
 }
 #atacar.ativo { background: #7d1828; }
+/* Acima do Atacar, com a arma que vai entrar. Só aparece com duas equipadas. */
+.toque #trocar {
+  --lado: 68px;
+  display: grid;
+  place-items: center;
+  position: fixed;
+  right: calc(max(20px, env(safe-area-inset-right)) + (var(--atacar) - var(--lado)) / 2);
+  bottom: calc(max(36px, env(safe-area-inset-bottom)) + var(--atacar) + 14px);
+  width: var(--lado);
+  height: var(--lado);
+  padding: 0;
+  border: 3px solid var(--escuro);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #dba53c, inset 0 0 0 5px var(--escuro);
+  background: #4a3f5c;
+  touch-action: none;
+}
+.toque #trocar:active { background: #3a3149; }
+#trocar canvas { image-rendering: pixelated; pointer-events: none; }
 
 #painel, #configuracoes, #tamanhos, #nascimento {
   position: fixed;
@@ -261,11 +280,13 @@ kbd {
 .lados { display: flex; justify-content: space-between; gap: 10px 16px; }
 .lados h2 { margin: 0 0 4px; font-size: 16px; }
 #equipados, #mochila { display: grid; gap: 4px; }
-#equipados { grid-template-columns: repeat(4, var(--casa)); }
+#equipados { grid-template-columns: repeat(5, var(--casa)); }
 #mochila { grid-template-columns: repeat(5, var(--casa)); }
 .espaco > span { display: block; font-size: 14px; line-height: 18px; text-align: center; }
 .casa { position: relative; display: grid; place-items: center; width: var(--casa); height: var(--casa); padding: 0; border: 2px solid var(--escuro); box-shadow: inset 0 0 0 1px #6b5570; background: #2a1e30; touch-action: none; }
 .casa canvas { pointer-events: none; }
+/* Com duas armas, a que está em uso. */
+.espaco.em-uso > span { color: #ffd84d; font-weight: bold; }
 .espaco .casa { box-shadow: inset 0 0 0 2px #a8692a; }
 .espaco .vazia canvas { opacity: .35; filter: brightness(0) invert(.75); } /* silhueta do que vai ali */
 .casa.apagada { opacity: .7; }
@@ -273,7 +294,7 @@ kbd {
 .casa.escolhida, .casa.alvo { box-shadow: inset 0 0 0 3px #fff; }
 .casa.saindo canvas { opacity: .3; }
 .fantasma { position: fixed; z-index: 1; top: 0; left: 0; image-rendering: pixelated; pointer-events: none; will-change: transform; }
-#totais { grid-column: 3 / 5; display: grid; grid-template-columns: 1fr 1fr; place-content: start center; }
+#totais { grid-column: 2 / 6; display: grid; grid-template-columns: repeat(4, 1fr); place-content: start center; }
 .total { display: flex; align-items: center; justify-content: center; height: 38px; border: 2px solid transparent; }
 .total .numero { width: 36px; margin: 0 -6px; }
 .total canvas:first-child { width: 28px !important; height: 28px !important; }

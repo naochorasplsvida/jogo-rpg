@@ -13,6 +13,7 @@ const configuracoes = criarConfiguracoes();
 const entrada = criarEntrada({
   zonaMover: document.getElementById('zona-mover'),
   botaoAtacar: document.getElementById('atacar'),
+  botaoTrocar: document.getElementById('trocar'),
   opcoes: configuracoes.valores,
 });
 

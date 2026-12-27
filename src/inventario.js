@@ -3,7 +3,7 @@ import { pintarNumero } from './hud.js';
 import { criarIcone } from './icones.js';
 import { NOMES_STATUS, STATUS, totalDe } from './regras/atributos.js';
 import {
-  ESPACOS, ITENS, NOMES_ESPACOS, TAMANHO_MOCHILA, destinoNatural, impedimento, itemEm, moverItem,
+  ESPACOS, ITENS, NOMES_ESPACOS, TAMANHO_MOCHILA, armaReserva, destinoNatural, espacoEmUso, iconeDe, impedimento, itemEm, moverItem,
 } from './regras/itens.js';
 
 const INICIO_ARRASTE = 8; // px que o dedo anda antes de virar arraste
@@ -57,13 +57,14 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
       const espaco = ESPACOS[lugar];
       if (casa.dataset.item !== String(item)) {
         casa.dataset.item = item;
-        const icone = item ? ITENS[item].tipo : espaco?.tipo;
+        const icone = item ? iconeDe(item) : espaco?.tipo;
         casa.replaceChildren(...(icone ? [criarIcone(icone, 3)] : []));
         casa.setAttribute('aria-label', `${espaco?.nome ?? `Mochila ${lugar + 1}`}: ${item ? ITENS[item].nome : 'vazio'}`);
         casa.classList.toggle('vazia', !item);
       }
       const entreMochila = typeof lugar === 'number' && typeof escolhido === 'number'; // trocar pode, mas não se destaca
       const serve = escolhido !== null && !entreMochila && !impedimento(personagem, escolhido, lugar);
+      if (espaco) casa.parentElement.classList.toggle('em-uso', Boolean(armaReserva(personagem)) && lugar === espacoEmUso(personagem));
       casa.classList.toggle('escolhida', lugar === escolhido);
       casa.classList.toggle('serve', serve);
       casa.classList.toggle('apagada', escolhido !== null && !serve && lugar !== escolhido && Boolean(espaco));
@@ -89,7 +90,7 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
     mostrarTotais();
     const item = escolhido === null ? null : ITENS[itemEm(personagem, escolhido)];
     el('nome-item').textContent = item?.nome ?? '';
-    el('bonus-item').textContent = item ? descrever(item.bonus) : '';
+    el('bonus-item').textContent = item ? item.texto ?? descrever(item.bonus) : '';
     if (!item) avisar(DICA);
     else if (typeof escolhido === 'number') avisar('Toque no espaço verde');
     else if (personagem.mochila.includes(null)) avisar('Toque em um espaço vazio');
@@ -151,7 +152,7 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
     const { clientX, clientY } = evento;
     if (!arraste.fantasma) {
       if (Math.hypot(clientX - arraste.x, clientY - arraste.y) < INICIO_ARRASTE) return;
-      arraste.fantasma = criarIcone(ITENS[itemEm(personagem, arraste.lugar)].tipo, 3);
+      arraste.fantasma = criarIcone(iconeDe(itemEm(personagem, arraste.lugar)), 3);
       arraste.fantasma.className = 'fantasma';
       janela.append(arraste.fantasma);
       casas.get(arraste.lugar).classList.add('saindo');

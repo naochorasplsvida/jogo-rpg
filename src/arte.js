@@ -1,5 +1,7 @@
 // Arte provisória, desenhada em código para este projeto (sem arquivos de terceiros).
 // Cada letra dos desenhos é um pixel; "." é transparente.
+import { ICONES } from './icones.js';
+import { ITENS, iconeDe } from './regras/itens.js';
 import { ALTURA_MURO, TILE } from './regras/mapa.js';
 import goblinParado from '../arte/goblin/goblin-32.png';
 import goblinAndando from '../arte/goblin/goblin-32-andar.png';
@@ -17,7 +19,7 @@ const DIRECAO_NA_FOLHA = { lado: 0, 'frente-lado': 1, frente: 2, costas: 6, 'cos
 
 export const CORES = {
   T: '#66717f', n: '#43241a', q: '#375c1f',
-  k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
+  L: '#c98a57', k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
   f: '#eab98f', m: '#6b3a2a', M: '#a8693f', g: '#7cb342', G: '#4b7d2b', w: '#ffffff',
 };
 
@@ -171,6 +173,34 @@ const ESCUDOS_REFORCADOS = [
   ['...kkkk...', '..kssssk..', '.kswmMmSk.', 'kswMmMmmSk', 'ksMMmMmmSk', 'ksMMwsmmSk', 'ksMMmMmwSk', '.ksMmMwSk.', '..kSSSSk..', '...kkkk...'],
   ['...kk.k...', '..ksskSk..', '.kswmkmSk.', 'kswMkkmmSk', 'ksMMmkmmSk', 'kskMwkmmkk', 'ksMkmkkwSk', '.ksMkkwSk.', '..kSkSSk..', '...k.kk...'],
 ];
+// Arco do herói: corda solta, no meio e no fim. A flecha aponta para a direita, como ele.
+const ARCOS = [
+  [
+    '.................', '.................', '........k........', '.......kyk.......', '........wMk......',
+    '........wkMk.....', '........w.kMk....', '........w.kmk....', '........w.kmk....', '........w.kmk....',
+    '........w.kMk....', '........wkMk.....', '........wMk......', '.......kyk.......', '........k........',
+    '.................', '.................',
+  ],
+  [
+    '.................', '.................', '........k........', '.......kyk.......', '.......wkMk......',
+    '.......w.kMk.....', '......w...kMk....', '......w...kmk....', '.....w....kmk....', '......w...kmk....',
+    '......w...kMk....', '.......w.kMk.....', '.......wkMk......', '.......kyk.......', '........k........',
+    '.................', '.................',
+  ],
+  [
+    '.................', '.................', '.................', '.......kk........', '......kyMk.......',
+    '......wkkMk......', '....ww...kMk.....', '...w......kmk....', '..w.......kmk....', '...w......kmk....',
+    '....ww...kMk.....', '......wkkMk......', '......kyyk.......', '.......kk........', '.................',
+    '.................', '.................',
+  ],
+];
+const FLECHA = [
+  '.kk........k..',
+  'krrkkkkkkkksk.',
+  '.kwMMMMMMMMssk',
+  'krrkkkkkkkksk.',
+  '.kk........k..',
+];
 // Estrelas em volta da cabeça do herói atordoado, em dois quadros.
 const TONTO = [
   ['........y........', '.......ywy.......', '.y......y......y.', 'ywy...........ywy', '.y.............y.'],
@@ -284,6 +314,8 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarMuros(desenhos, simples);
   pintarContornos(desenhos);
   pintar(desenhos, 'espada', ESPADA);
+  pintarQuadros(desenhos, 'arco', ARCOS, CORES);
+  pintar(desenhos, 'flecha', FLECHA);
   pintar(desenhos, 'adaga', ADAGA);
   pintar(desenhos, 'faca', FACA);
   pintar(desenhos, 'punho', PUNHO);
@@ -297,6 +329,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintar(desenhos, 'bau-fechado', BAU_FECHADO, CORES_BAU);
   pintar(desenhos, 'bau-aberto', BAU_ABERTO, CORES_BAU);
   pintar(desenhos, 'ponto-interacao', PONTO_INTERACAO, CORES_PONTO);
+  for (const item of Object.keys(ITENS)) pintar(desenhos, `item-${item}`, ICONES[iconeDe(item)]);
   pintarQuadros(desenhos, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);

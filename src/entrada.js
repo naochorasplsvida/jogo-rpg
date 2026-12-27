@@ -4,6 +4,7 @@ const TECLAS = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 const TECLA_INTERAGIR = 'KeyE';
+const TECLA_TROCAR = 'KeyQ';
 const TOQUE_CURTO = { prazo: 400, distancia: 12 }; // mais que isso é arraste, e não um toque em algo do mapa
 const RAIO_ALAVANCA = 48; // até onde o pino vai, no tamanho normal
 const ZONA_MORTA = 0.18;
@@ -11,7 +12,7 @@ const ZONA_MORTA = 0.18;
 // continua de onde estava, em vez de nascer de novo embaixo dele.
 const RETOMADA = { prazo: 250, distancia: 60 };
 
-export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
+export function criarEntrada({ zonaMover, botaoAtacar, botaoTrocar, opcoes }) {
   const teclas = new Set();
   let toque = { x: 0, y: 0 };
   let dedoMover = null;
@@ -23,6 +24,7 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
   let ataquePendente = false; // guarda toques mais curtos que um quadro
   let ligada = false;
   let interagir = { tecla: false, toque: null }; // pedidos de abrir algo desde a última imagem
+  let trocar = false; // pedido de trocar de arma desde a última imagem
   const dedos = new Map(); // onde e quando cada dedo encostou no mapa
   let mousePressionado = false;
   let mira = null; // ponto da tela clicado; null quando o ataque vem do toque
@@ -44,6 +46,7 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
     mira = null;
     ataquePendente = false;
     interagir = { tecla: false, toque: null };
+    trocar = false;
     dedos.clear();
     soltarAlavanca();
     soltarAtaque();
@@ -52,6 +55,7 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
   window.addEventListener('keydown', (evento) => {
     if (!ligada || evento.ctrlKey || evento.metaKey || evento.altKey) return;
     if (evento.code === TECLA_INTERAGIR && !evento.repeat) interagir.tecla = true;
+    if (evento.code === TECLA_TROCAR && !evento.repeat) trocar = true;
     if (!TECLAS[evento.code]) return;
     evento.preventDefault(); // evita rolar a página
     teclas.add(evento.code);
@@ -131,6 +135,10 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
     mira = null;
     botaoAtacar.classList.add('ativo');
   });
+  botaoTrocar.addEventListener('pointerdown', (evento) => {
+    evento.preventDefault();
+    if (ligada) trocar = true;
+  });
   for (const fim of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     zonaMover.addEventListener(fim, (e) => { if (e.pointerId === dedoMover) soltarAlavanca(); });
     botaoAtacar.addEventListener(fim, (e) => { if (e.pointerId === dedoAtacar) soltarAtaque(); });
@@ -161,6 +169,11 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
       const pedidos = interagir;
       interagir = { tecla: false, toque: null };
       return pedidos;
+    },
+    querTrocar() {
+      const pedido = trocar;
+      trocar = false;
+      return pedido;
     },
     ataqueFeito() { ataquePendente = false; },
   };

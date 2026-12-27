@@ -14,7 +14,9 @@ import {
   STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
   sortearGolpe,
 } from '../src/regras/atributos.js';
-import { ITENS, TAMANHO_MOCHILA, destinoNatural, moverItem } from '../src/regras/itens.js';
+import {
+  ITENS, TAMANHO_MOCHILA, armaEmUso, armaReserva, destinoNatural, moverItem, trocarArma,
+} from '../src/regras/itens.js';
 import { criarProgresso, feridasDoCoracao, ganharXp, xpParaSubir } from '../src/regras/progresso.js';
 import {
   CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo, criarGoblin, criarLutador,
@@ -795,4 +797,24 @@ test('itens: dois no mesmo espaço trocam de lugar, e com a mochila cheia não d
   const outro = criarPersonagem({ nivel: 1, xp: 0, mochila: ['constructor', 'anel'], equipados: { arma: 'anel' } });
   assert.deepEqual([outro.mochila[0], outro.mochila[1], outro.equipados.arma], [null, 'anel', null]);
   for (const { tipo } of Object.values(ITENS)) assert.equal(typeof tipo, 'string');
+});
+
+test('duas armas: trocar escolhe qual está em uso, e só ela dá bônus', () => {
+  const p = criarPersonagem();
+  assert.equal(armaEmUso(p), null);
+  assert.equal(trocarArma(p), false);
+  assert.equal(moverItem(p, 0, 'arma2'), null);
+  assert.equal(armaEmUso(p), 'espada'); // sozinha, está em uso em qualquer espaço
+  assert.equal(armaReserva(p), null);
+  assert.equal(calcularAtributos(p).dano, 26);
+  p.mochila[0] = 'arco';
+  assert.equal(destinoNatural(p, 0), 'arma');
+  moverItem(p, 0, 'arma');
+  assert.deepEqual([armaEmUso(p), armaReserva(p), calcularAtributos(p).dano], ['arco', 'espada', 20]);
+  assert.equal(trocarArma(p), true);
+  assert.deepEqual([armaEmUso(p), armaReserva(p), calcularAtributos(p).dano], ['espada', 'arco', 26]);
+  assert.equal(armaEmUso(criarPersonagem(structuredClone(p))), 'espada'); // volta igual depois de guardado
+  moverItem(p, 'arma2', 0);
+  assert.equal(armaEmUso(p), 'arco');
+  assert.equal(trocarArma(p), false);
 });

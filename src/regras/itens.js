@@ -5,23 +5,28 @@ export const ESPACOS = {
   corpo: { nome: 'Corpo', tipo: 'corpo' },
   pernas: { nome: 'Pernas', tipo: 'pernas' },
   botas: { nome: 'Botas', tipo: 'botas' },
-  arma: { nome: 'Arma', tipo: 'arma' },
-  escudo: { nome: 'Escudo', tipo: 'escudo' },
   luvas: { nome: 'Luvas', tipo: 'luvas' },
+  arma: { nome: 'Arma', tipo: 'arma' },
+  arma2: { nome: '2ª arma', tipo: 'arma' },
+  escudo: { nome: 'Escudo', tipo: 'escudo' },
   amuleto: { nome: 'Amuleto', tipo: 'amuleto' },
   anel1: { nome: 'Anel', tipo: 'anel' },
   anel2: { nome: 'Anel', tipo: 'anel' },
 };
 export const NOMES_ESPACOS = Object.keys(ESPACOS);
 export const TAMANHO_MOCHILA = 20;
+const ARMAS = ['arma', 'arma2'];
 
-// `bonus` são pontos a mais em cada status enquanto o item está equipado.
+// `bonus` são pontos a mais em cada status enquanto o item está equipado; `icone`, quando não é o do tipo;
+// `texto`, o que aparece no lugar do bônus.
 export const ITENS = {
   espada: { nome: 'Espada', tipo: 'arma', bonus: { forca: 3 } },
+  arco: { nome: 'Arco', tipo: 'arma', icone: 'arco', bonus: {}, texto: 'Atira flechas' },
   escudoDeMadeira: { nome: 'Escudo de madeira', tipo: 'escudo', bonus: { constituicao: 3 } },
   capacete: { nome: 'Capacete', tipo: 'cabeca', bonus: { constituicao: 2 } },
   anel: { nome: 'Anel', tipo: 'anel', bonus: { sorte: 3 } },
 };
+export const iconeDe = (item) => ITENS[item].icone ?? ITENS[item].tipo;
 const INICIAIS = ['espada', 'escudoDeMadeira', 'capacete', 'anel'];
 
 const naMochila = (lugar) => typeof lugar === 'number';
@@ -35,11 +40,36 @@ export function criarItens(guardado) {
   return {
     mochila: Array.from({ length: TAMANHO_MOCHILA }, (_, i) => serve(mochila[i], i)),
     equipados: Object.fromEntries(NOMES_ESPACOS.map((nome) => [nome, serve(guardado?.equipados?.[nome], nome)])),
+    armaEscolhida: guardado?.armaEscolhida === 'arma2' ? 'arma2' : 'arma',
   };
 }
 
-export const bonusDe = ({ equipados }, status) => Object.values(equipados)
-  .reduce((soma, item) => soma + (ITENS[item]?.bonus[status] ?? 0), 0);
+// O espaço da arma em uso. Com uma arma só, é o dela, seja qual for a escolhida.
+export function espacoEmUso({ equipados, armaEscolhida }) {
+  const outro = ARMAS.find((nome) => nome !== armaEscolhida);
+  return !equipados[armaEscolhida] && equipados[outro] ? outro : armaEscolhida;
+}
+// Sem nenhuma equipada, é null, e o herói usa a espada sem bônus.
+export const armaEmUso = (personagem) => personagem.equipados[espacoEmUso(personagem)];
+// A arma que entra ao trocar, ou null se não há duas equipadas.
+export const armaReserva = (personagem) => {
+  const [primeira, segunda] = ARMAS.map((nome) => personagem.equipados[nome]);
+  if (!primeira || !segunda) return null;
+  return espacoEmUso(personagem) === 'arma' ? segunda : primeira;
+};
+export function trocarArma(personagem) {
+  if (!armaReserva(personagem)) return false;
+  personagem.armaEscolhida = espacoEmUso(personagem) === 'arma' ? 'arma2' : 'arma';
+  return true;
+}
+
+// O bônus de uma arma só vale enquanto ela está em uso.
+export function bonusDe(personagem, status) {
+  const emUso = espacoEmUso(personagem);
+  return Object.entries(personagem.equipados)
+    .filter(([espaco]) => !ARMAS.includes(espaco) || espaco === emUso)
+    .reduce((soma, [, item]) => soma + (ITENS[item]?.bonus[status] ?? 0), 0);
+}
 
 // Por que o item não pode ir de um lugar para o outro, ou null se pode.
 export function impedimento(personagem, de, para) {

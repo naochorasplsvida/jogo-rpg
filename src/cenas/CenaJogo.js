@@ -7,6 +7,7 @@ import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../regras/passos.js';
 import { calcularAtributos, criarPersonagem, manterProporcao, sortearGolpe } from '../regras/atributos.js';
+import { armaEmUso, armaReserva, trocarArma } from '../regras/itens.js';
 import { danoDoGoblin, mutar, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../regras/mutacoes.js';
 import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
@@ -121,6 +122,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (!this.scene.isActive('direcional')) this.scene.launch('direcional'); // continua ao recomeçar
     this.interface.mostrarVida(this.atributos.vidaMaxima, this.atributos.vidaMaxima);
     this.interface.mostrarGoblins(this.goblins.length);
+    this.interface.mostrarTroca(armaReserva(this.personagem));
     this.mostrarXp();
   }
 
@@ -153,6 +155,7 @@ export default class CenaJogo extends Phaser.Scene {
       manterProporcao(lutador, vidaMaxima);
     }
     this.interface.mostrarVida(lutador.vida, vidaMaxima);
+    this.interface.mostrarTroca(armaReserva(this.personagem));
   }
 
   comecar() {
@@ -303,6 +306,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (this.fase === 'jogando') {
       this.moverHeroi();
       this.usarBau();
+      if (this.entrada.querTrocar()) this.trocarDeArma();
       if (this.agora < this.atordoamento.ate) {
         this.entrada.ataqueFeito(); // toques durante o atordoamento não ficam guardados
       } else if (this.agora >= this.proximoAtaque) {
@@ -334,6 +338,30 @@ export default class CenaJogo extends Phaser.Scene {
     const { tecla, toque } = this.entrada.interacao();
     if (!tecla && !(toque && this.bau.tocado(toque))) return;
     if (this.bau.tentarAbrir(origem) === 'longe') this.longeAte = this.agora + LONGE.duracao;
+  }
+
+  // A espera do último golpe continua valendo: trocar não serve para atacar mais rápido.
+  trocarDeArma() {
+    if (!trocarArma(this.personagem)) return;
+    this.toqueAte = 0;
+    this.longeAte = 0;
+    this.atualizarAtributos();
+    this.mostrarItem(armaEmUso(this.personagem));
+  }
+
+  // O item sobe por um instante sobre o herói.
+  mostrarItem(item) {
+    this.itemMostrado?.destroy();
+    const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
+    const icone = this.add.image(0, -10, ARTE, `item-${item}`).setOrigin(0.5, 1).setDepth(9999.8);
+    this.itemMostrado = icone;
+    const seguir = () => icone.setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y - 10 - (calmo ? 0 : 5 * icone.parte)));
+    icone.parte = 0;
+    seguir();
+    this.tweens.add({
+      targets: icone, parte: 1, alpha: { from: 1, to: 0 }, ease: 'Cubic.easeIn', duration: 700, onUpdate: seguir,
+      onComplete: () => icone.destroy(),
+    });
   }
 
   segurarGoblins() {

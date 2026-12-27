@@ -1,7 +1,7 @@
 // Ícones do menu do personagem, 16 x 16, com as letras de CORES em arte.js.
 import { CORES } from './arte.js';
 
-const ICONES = {
+export const ICONES = {
   cabeca: [
     '.......rr.......', '......krrk......', '....kkkrrkkk....', '...kswssssSSk...',
     '..kswsssssssSk..', '..kswsssssssSk..', '..ksssssssssSk..', '..kkkkkkkkkkkk..',
@@ -37,6 +37,12 @@ const ICONES = {
     '........kwssk...', '.......kwssk....', '......kwssk.....', '.....kwssk......',
     '.kk.kwssk.......', '.kykwssk........', '..kyksk.........', '..kkyk..........',
     '.kmkkyk.........', 'kmmk.kk.........', 'kmk.............', '.k..............',
+  ],
+  arco: [
+    '................', '...kkkkk........', '..kMMMMMkk......', '...kskmmMMk.....',
+    '.....skkkmyk....', '......s..kyyk...', '.......s..kmMk..', '........s..kMk..',
+    '.........s.kmMk.', '..........skmMk.', '...........skMk.', '............sMk.',
+    '............kMk.', '.............k..', '................', '................',
   ],
   escudo: [
     '................', '.....kkkkkk.....', '...kkssssssk....', '..ksssmMMmssk...',
