@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { HEROI } from '../src/regras/combate.js';
-import { irAoBau, lerBau, abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo } from './ajuda.js';
+import { irAoBau, lerBau, abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo, pararRelogio } from './ajuda.js';
 
 // Segura exatamente as teclas pedidas, soltando as outras.
 function criarTeclado(page) {
@@ -630,5 +630,32 @@ test('no PC, as telas de configurações crescem e cabem sem rolar', async ({ pa
     await page.getByRole('button', { name: 'Pronto' }).click();
     await page.getByRole('button', { name: 'Voltar' }).click();
   }
+  expect(erros).toEqual([]);
+});
+
+test('o goblin comum usa os desenhos de 32 px nas oito direções, com o mesmo tamanho e corpo de antes', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await pararRelogio(page);
+  const visto = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const [goblin] = cena.goblins;
+    const medir = () => [goblin.frame.width, goblin.displayWidth, goblin.body.width, goblin.body.height, goblin.body.x - goblin.x, goblin.body.y - goblin.y];
+    const comum = medir();
+    const direcoes = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([x, y]) => {
+      cena.animar(goblin, false, { x, y });
+      return goblin.frame.name + (goblin.flipX ? ' espelhado' : '');
+    });
+    cena.mutar(goblin, ['agil']); // estava na diagonal, que este não tem
+    return { comum, direcoes, mutante: medir(), quadro: goblin.frame.name };
+  });
+  expect(visto.direcoes).toEqual([
+    'goblin-lado-parado', 'goblin-frente-lado-parado', 'goblin-frente-parado', 'goblin-frente-lado-parado espelhado',
+    'goblin-lado-parado espelhado', 'goblin-costas-lado-parado espelhado', 'goblin-costas-parado', 'goblin-costas-lado-parado',
+  ]);
+  expect(visto.comum.slice(0, 2)).toEqual([32, 16]);
+  expect(visto.mutante.slice(0, 2)).toEqual([16, 16]);
+  expect(visto.mutante.slice(2)).toEqual(visto.comum.slice(2));
+  expect(visto.quadro).toBe('goblin-agil-costas-parado');
   expect(erros).toEqual([]);
 });
