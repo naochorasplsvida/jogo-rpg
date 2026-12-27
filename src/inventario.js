@@ -157,7 +157,8 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
       casas.get(arraste.lugar).classList.add('saindo');
       escolher(arraste.lugar);
     }
-    arraste.fantasma.style.transform = `translate(${clientX - 24}px, ${clientY - arraste.acima - 24}px)`;
+    const zoom = Number(getComputedStyle(janela).zoom) || 1; // no PC a janela é ampliada, e o ícone está dentro dela
+    arraste.fantasma.style.transform = `translate(${clientX / zoom - 24}px, ${(clientY - arraste.acima) / zoom - 24}px)`;
     const alvo = alvoDo(arraste, evento);
     if (alvo === arraste.alvo) return;
     if (arraste.alvo !== undefined) casas.get(arraste.alvo).classList.remove('alvo');

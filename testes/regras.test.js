@@ -7,6 +7,7 @@ import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
+import { AVISO, alturaDosAvisos } from '../src/regras/avisos.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
 import {
   STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
@@ -551,6 +552,27 @@ test('tipos: o sorteio respeita as chances e os primeiros goblins já mostram to
   assert.equal(avisosDosAjustes({ ...padrao, tempoGoblins: 11 }).length, 1);
   assert.equal(Object.keys(contar(PRIMEIROS)).length, 4);
   assert.equal(PRIMEIROS.length, lerMapa().goblins.length);
+});
+
+test('avisos sobre os goblins: não encostam nos chifres nem uns nos outros', () => {
+  const chifres = 8; // do meio do goblin até a ponta deles
+  const so = alturaDosAvisos([{ x: 50, y: 50, largura: 20, exclama: true, chifres: true }])[0];
+  assert.ok(50 - chifres - (so + AVISO.barra) >= 2);
+  // Dois goblins encostados, em todas as posições em volta e com ou sem "!".
+  const caixa = ({ x, largura, exclama }, topo) => ({
+    x0: x - largura / 2, x1: x + largura / 2, fim: topo + AVISO.barra,
+    comeco: topo - (exclama ? AVISO.exclamacao.altura + AVISO.exclamacao.vao : 0),
+  });
+  for (let dx = -20; dx <= 20; dx++) {
+    for (let dy = -10; dy <= 10; dy++) {
+      for (const [e1, e2] of [[true, true], [true, false], [false, true], [false, false]]) {
+        const par = [{ x: 50, y: 50, largura: 20, exclama: e1, chifres: true }, { x: 50 + dx, y: 50 + dy, largura: 14, exclama: e2 }];
+        const [a, b] = alturaDosAvisos(par).map((topo, i) => caixa(par[i], topo));
+        assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.fim < b.comeco || b.fim < a.comeco, JSON.stringify({ dx, dy, e1, e2, a, b }));
+      }
+    }
+  }
+  assert.deepEqual(alturaDosAvisos([]), []);
 });
 
 test('Firme: em metade das vezes, apanhar no "!" não cancela o ataque', () => {

@@ -11,6 +11,7 @@ import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, pararNosGoblins, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
+import { AVISO, alturaDosAvisos } from '../regras/avisos.js';
 import { NASCIMENTO, escolherNascimento, sortearTipo } from '../regras/nascimento.js';
 import {
   CONTRA, ESCUDO, GOBLIN, HEROI, PRIMEIROS, SEM_ATORDOAR, aparar, atacaComEscudo, atordoar, atordoarHeroi, baterComEscudo,
@@ -23,7 +24,7 @@ const FOLGA = 5;
 const DURACAO_GOLPE = 150;
 const SOLTAR_DIAGONAL = 80;
 const SUBIDA = { levelUp: 1400, maisUm: 1000 }; // quanto dura cada aviso ao subir de nível
-// Deitado, o "Level UP" fica no alto, entre o contador de goblins e o FPS (em px da página).
+// Deitado, o "Level UP" fica no alto, entre o contador de goblins e o FPS (em px da página, com a HUD no tamanho normal).
 const NO_ALTO = { centro: 46, esquerda: 300, direita: 140 };
 const LONGE = { duracao: 900, repetir: 2000 }; // com o botão segurado, o aviso só volta depois de um tempo
 // Onde fica a mão direita do goblin em cada desenho, e para onde a arma aponta em repouso.
@@ -248,6 +249,7 @@ export default class CenaJogo extends Phaser.Scene {
   configurarCamera() {
     const camera = this.cameras.main;
     const ajustar = () => {
+      this.tamanhoDaHud = Number(getComputedStyle(document.documentElement).getPropertyValue('--hud')) || 1;
       const menorLado = Math.min(this.scale.width, this.scale.height);
       camera.setZoom(Math.max(2, Math.round(menorLado / (QUADRADOS_VISIVEIS * TILE))));
     };
@@ -433,8 +435,11 @@ export default class CenaJogo extends Phaser.Scene {
     this.soltarLascas(goblin.escudo, 6);
   }
 
-  mostrarCritico({ x, y }) {
-    const aviso = this.add.image(Math.round(x), Math.round(y) - 14, ARTE, 'critico').setOrigin(0.5, 1).setDepth(10000.5);
+  // Fica acima da barra de vida e do "!", e por baixo dos dois se subirem mais por causa de outro goblin.
+  mostrarCritico({ x, y, mutacoes, lutador }) {
+    const barra = mutacoes.includes('firme') ? AVISO.comChifres : AVISO.altura;
+    const exclama = lutador.estado === 'preparando' ? AVISO.exclamacao.altura + AVISO.exclamacao.vao : 0;
+    const aviso = this.add.image(Math.round(x), Math.round(y) - barra - exclama - 3, ARTE, 'critico').setOrigin(0.5, 1).setDepth(9999.7);
     const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
     this.tweens.add({
       targets: aviso, y: aviso.y - (calmo ? 0 : 8), alpha: { from: 1, to: 0 }, ease: 'Cubic.easeIn', duration: 700,
@@ -568,10 +573,11 @@ export default class CenaJogo extends Phaser.Scene {
     if (naTela) {
       const { width, height, zoom } = this.cameras.main;
       const metade = this.levelUp.width * zoom; // o aviso tem o dobro do tamanho do mapa
-      const cabeNoAlto = width > height && width >= NO_ALTO.esquerda + metade * 2 + NO_ALTO.direita;
-      const x = cabeNoAlto ? Math.max(width / 2, NO_ALTO.esquerda + metade) : width / 2;
+      const hud = this.tamanhoDaHud;
+      const cabeNoAlto = width > height && width >= (NO_ALTO.esquerda + NO_ALTO.direita) * hud + metade * 2;
+      const x = cabeNoAlto ? Math.max(width / 2, NO_ALTO.esquerda * hud + metade) : width / 2;
       // Em telas grandes o aviso cresce com o mapa: desce o bastante para não passar do topo, nem no salto.
-      const y = cabeNoAlto ? Math.max(NO_ALTO.centro, this.levelUp.height * zoom * 1.1 + 6) : height * 0.26;
+      const y = cabeNoAlto ? Math.max(NO_ALTO.centro * hud, this.levelUp.height * zoom * 1.1 + 6) : height * 0.26;
       const salto = calmo ? 1 : Phaser.Math.Easing.Back.Out(Math.min(1, passou / 250));
       this.levelUp
         .setPosition(width / 2 + (x - width / 2) / zoom, height / 2 + (y - height / 2) / zoom)
@@ -805,27 +811,39 @@ export default class CenaJogo extends Phaser.Scene {
       this.avisos.fillStyle(0x1a1423).fillRect(Math.round(x) - 7, Math.round(y) + 7, 14, 3);
       this.avisos.fillStyle(0xf0c14b).fillRect(Math.round(x) - 6, Math.round(y) + 8, 12 * (1 - espera), 1);
     }
-    for (const goblin of this.goblins) {
-      const { x, y, lutador } = goblin;
-      const largura = goblin.mutacoes.includes('resistente') ? 20 : 14;
-      const esquerda = Math.round(x) - largura / 2;
-      const topo = Math.round(y) - 11;
+    const comAviso = this.goblins.map((goblin) => {
+      const { lutador } = goblin;
+      const exclama = this.fase === 'jogando' && this.parteDoAviso(lutador) !== null;
+      const lado = exclama && lutador.contra !== null ? this.ladoDoAviso(goblin) : 0;
+      return {
+        x: Math.round(goblin.x), y: Math.round(goblin.y), lutador, exclama: exclama && !lado, noLado: lado,
+        largura: goblin.mutacoes.includes('resistente') ? 20 : 14, chifres: goblin.mutacoes.includes('firme'),
+      };
+    }).filter(({ lutador, exclama, noLado }) => lutador.vida < lutador.vidaMaxima || exclama || noLado);
+    const topos = alturaDosAvisos(comAviso);
+    comAviso.forEach(({ x, lutador, largura }, i) => {
+      const esquerda = x - largura / 2;
+      const topo = topos[i];
       if (lutador.vida < lutador.vidaMaxima) {
         this.avisos.fillStyle(0x1a1423).fillRect(esquerda, topo, largura, 3);
         this.avisos.fillStyle(0xd8404f);
         this.avisos.fillRect(esquerda + 1, topo + 1, ((largura - 2) * lutador.vida) / lutador.vidaMaxima, 1);
       }
-      if (this.parteDoAviso(lutador) !== null && this.fase === 'jogando') {
+    });
+    // Depois de todas as barras: nenhuma pode tapar o "!" de outro goblin.
+    comAviso.forEach(({ x, lutador, exclama, noLado, largura }, i) => {
+      const topo = topos[i];
+      if (exclama || noLado) {
         // Laranja no contra-golpe: não é o aviso de que dá para desviar.
         const contra = lutador.contra !== null;
-        const lado = contra ? this.ladoDoAviso(goblin) : 0;
-        const ax = Math.round(x) - 2 + lado * (largura / 2 + 4);
-        const ay = lado ? topo + 1 : topo - 9;
-        this.avisos.fillStyle(0x1a1423).fillRect(ax, ay, 4, 9);
+        const { largura: largo, altura, vao } = AVISO.exclamacao;
+        const ax = x - largo / 2 + noLado * (largura / 2 + 4);
+        const ay = noLado ? topo + 1 : topo - altura - vao;
+        this.avisos.fillStyle(0x1a1423).fillRect(ax, ay, largo, altura);
         this.avisos.fillStyle(contra ? 0xff7a2f : 0xffd84d).fillRect(ax + 1, ay + 1, 2, 4);
         this.avisos.fillRect(ax + 1, ay + 6, 2, 2);
       }
-    }
+    });
   }
 
   // Com o goblin logo abaixo do herói, o "!" sobre a cabeça taparia o herói: vai para um dos lados dela,
@@ -833,7 +851,7 @@ export default class CenaJogo extends Phaser.Scene {
   ladoDoAviso({ x, y, escudo }) {
     const dx = this.heroi.x - x;
     const dy = y - this.heroi.y;
-    if (Math.abs(dx) >= 10 || dy <= 0 || dy >= 29) return 0;
+    if (Math.abs(dx) >= 10 || dy <= 0 || dy >= 32) return 0;
     if (Math.abs(dx) > 3) return dx > 0 ? -1 : 1;
     return escudo?.x > x ? -1 : 1;
   }

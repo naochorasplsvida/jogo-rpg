@@ -4,7 +4,12 @@
   --vermelho: #b3263a;
   --borda: max(12px, env(safe-area-inset-left));
   --atacar: min(96px * var(--tamanho-atacar, 1), 38vw);
+  --hud: 1;
 }
+/* No PC, a HUD cresce com a janela. De meio em meio, cada pixel das molduras continua inteiro na tela. */
+@media (pointer: fine) and (min-width: 1200px) and (min-height: 640px) { :root { --hud: 1.5; } }
+@media (pointer: fine) and (min-width: 1700px) and (min-height: 960px) { :root { --hud: 2; } }
+@media (pointer: fine) and (min-width: 1600px) and (min-height: 800px) { .janela, #painel[data-tipo="pausa"] .caixa { zoom: 1.5; } }
 @media (orientation: landscape) and (max-height: 600px) { :root { --atacar: calc(112px * var(--tamanho-atacar, 1)); } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -23,6 +28,7 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 #jogo { position: fixed; inset: 0; cursor: crosshair; }
+#placar, #fps, #pausar, #abrir-personagem { zoom: var(--hud); } /* aumenta também a distância até a borda */
 
 #placar {
   position: fixed;
@@ -96,8 +102,10 @@ html, body {
 
 #diagnostico {
   position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 56px);
-  right: max(12px, env(safe-area-inset-right));
+  --zoom: min(var(--hud), 1.5); /* já é grande: em 2 taparia muito do mapa */
+  zoom: var(--zoom);
+  top: calc((max(12px, env(safe-area-inset-top)) + 56px) * var(--hud) / var(--zoom));
+  right: calc(max(12px, env(safe-area-inset-right)) * var(--hud) / var(--zoom));
   width: 236px;
   padding: 6px 8px;
   background: rgb(26 20 35 / .65);

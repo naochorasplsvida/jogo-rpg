@@ -543,3 +543,47 @@ test('muros em pé não têm linha clara entre os blocos, e a estrada encosta na
   });
   expect(r).toEqual({ emPe: false, ponta: true, deitado: true, grama: 0 });
 });
+
+test('a HUD cresce com a janela no PC, sem uma peça tapar a outra', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Configurações' }).click();
+  await page.getByRole('tab', { name: 'Desenvolvimento' }).click();
+  await page.locator('input[name="diagnostico"]').check();
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await page.getByRole('button', { name: 'Jogar' }).click();
+  for (const [width, height, vezes] of [[1920, 1080, 2], [1920, 843, 1.5], [1366, 650, 1.5], [1024, 600, 1]]) {
+    await page.setViewportSize({ width, height });
+    const caixas = await Promise.all(['#barras', '#goblins', '#fps', '#abrir-personagem', '#pausar', '#diagnostico']
+      .map((peca) => page.locator(peca).boundingBox()));
+    expect(caixas[4].width, `${width}x${height}`).toBeCloseTo(48 * vezes, 0);
+    expect((await page.locator('#vida').boundingBox()).width).toBeCloseTo(208 * vezes, 0);
+    caixas.forEach((a, i) => {
+      expect(a.x >= 0 && a.y >= 0 && a.x + a.width <= width && a.y + a.height <= height).toBe(true);
+      for (const b of caixas.slice(i + 1)) {
+        expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y,
+          `${width}x${height}`).toBe(true);
+      }
+    });
+  }
+  expect(erros).toEqual([]);
+});
+
+test('na janela ampliada do PC, o item arrastado segue o mouse e entra no lugar', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.setViewportSize({ width: 1920, height: 843 });
+  await page.getByRole('button', { name: 'Jogar' }).click();
+  await page.keyboard.press('i');
+  await page.getByRole('tab', { name: 'Inventário' }).click();
+  const janela = await page.locator('.janela').boundingBox();
+  expect(janela.width).toBeCloseTo(1080, 0);
+  expect(janela.y >= 0 && janela.y + janela.height <= 843).toBe(true);
+  const item = await page.locator('#mochila .casa:not(.vazia)').first().boundingBox();
+  await page.mouse.move(item.x + 20, item.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(700, 400, { steps: 4 });
+  const icone = await page.locator('.fantasma').boundingBox();
+  expect(icone.x + icone.width / 2).toBeCloseTo(700, 0);
+  expect(icone.y + icone.height / 2).toBeCloseTo(400, 0);
+  await page.mouse.up();
+  expect(erros).toEqual([]);
+});
