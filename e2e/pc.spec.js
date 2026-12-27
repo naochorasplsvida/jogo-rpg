@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { HEROI } from '../src/regras/combate.js';
-import { abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo } from './ajuda.js';
+import { irAoBau, lerBau, abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo } from './ajuda.js';
 
 // Segura exatamente as teclas pedidas, soltando as outras.
 function criarTeclado(page) {
@@ -585,5 +585,30 @@ test('na janela ampliada do PC, o item arrastado segue o mouse e entra no lugar'
   expect(icone.x + icone.width / 2).toBeCloseTo(700, 0);
   expect(icone.y + icone.height / 2).toBeCloseTo(400, 0);
   await page.mouse.up();
+  expect(erros).toEqual([]);
+});
+
+test('a tecla E abre o baú só de perto, e o ponto amarelo aparece e some com a distância', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  expect((await lerBau(page)).semPonto).toBe(true);
+  await irAoBau(page, 100);
+  await expect.poll(async () => (await lerBau(page)).ponto).toBe(true);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await lerBau(page)).longe).toBe(true);
+  expect((await lerBau(page)).aberto).toBe(false);
+  await irAoBau(page, 150);
+  await expect.poll(async () => (await lerBau(page)).semPonto).toBe(true);
+  await irAoBau(page, 24);
+  await expect.poll(async () => (await lerBau(page)).ponto).toBe(true);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await lerBau(page)).aberto).toBe(true);
+  await expect.poll(async () => (await lerBau(page)).semPonto).toBe(true);
+  // É sólido: andando para cima, o herói para nele.
+  await page.keyboard.down('w');
+  await page.waitForTimeout(600);
+  await page.keyboard.up('w');
+  const { heroi } = await lerEstado(page);
+  expect(heroi.y).toBeGreaterThan(96);
   expect(erros).toEqual([]);
 });

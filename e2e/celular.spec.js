@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { abrir, avancar, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, pararRelogio, rumo } from './ajuda.js';
+import { irAoBau, lerBau, abrir, avancar, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, pararRelogio, rumo } from './ajuda.js';
 
 test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   const erros = await abrir(page);
@@ -501,4 +501,31 @@ test('deitado, o "Level UP" fica no alto, sem cobrir a HUD nem o aviso de um gob
       expect(cobre, `${seletor} em ${tamanho.width}`).toBe(false);
     }
   }
+});
+
+test('tocar no baú de perto abre sem atacar nem andar; arrastar o dedo sobre ele não abre', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  await irAoBau(page, 24);
+  await expect.poll(async () => (await lerBau(page)).ponto).toBe(true);
+  await page.waitForTimeout(700); // a câmera chega
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const { tela } = await lerBau(page);
+  await tocar('touchStart', tela);
+  await tocar('touchMove', { x: tela.x, y: tela.y + 30 });
+  await tocar('touchEnd');
+  await page.waitForTimeout(150);
+  expect((await lerBau(page)).aberto).toBe(false);
+
+  await irAoBau(page, 24);
+  await page.waitForTimeout(700);
+  const alvo = (await lerBau(page)).tela;
+  const antes = await lerEstado(page);
+  await page.touchscreen.tap(alvo.x, alvo.y);
+  await expect.poll(async () => (await lerBau(page)).aberto).toBe(true);
+  const depois = await lerEstado(page);
+  expect(depois.golpeando).toBe(false);
+  expect([depois.heroi.x, depois.heroi.y]).toEqual([antes.heroi.x, antes.heroi.y]);
+  expect(erros).toEqual([]);
 });

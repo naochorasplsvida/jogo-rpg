@@ -3,6 +3,8 @@ const TECLAS = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
+const TECLA_INTERAGIR = 'KeyE';
+const TOQUE_CURTO = { prazo: 400, distancia: 12 }; // mais que isso é arraste, e não um toque em algo do mapa
 const RAIO_ALAVANCA = 48; // até onde o pino vai, no tamanho normal
 const ZONA_MORTA = 0.18;
 // O celular às vezes corta o toque no meio do movimento. Se o dedo volta logo e perto, a alavanca
@@ -20,6 +22,8 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
   let solta = null; // a alavanca que acabou de ser solta
   let ataquePendente = false; // guarda toques mais curtos que um quadro
   let ligada = false;
+  let interagir = { tecla: false, toque: null }; // pedidos de abrir algo desde a última imagem
+  const dedos = new Map(); // onde e quando cada dedo encostou no mapa
   let mousePressionado = false;
   let mira = null; // ponto da tela clicado; null quando o ataque vem do toque
 
@@ -39,12 +43,15 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
     mousePressionado = false;
     mira = null;
     ataquePendente = false;
+    interagir = { tecla: false, toque: null };
+    dedos.clear();
     soltarAlavanca();
     soltarAtaque();
   };
 
   window.addEventListener('keydown', (evento) => {
     if (!ligada || evento.ctrlKey || evento.metaKey || evento.altKey) return;
+    if (evento.code === TECLA_INTERAGIR && !evento.repeat) interagir.tecla = true;
     if (!TECLAS[evento.code]) return;
     evento.preventDefault(); // evita rolar a página
     teclas.add(evento.code);
@@ -65,6 +72,20 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
   for (const tipo of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
     window.addEventListener(tipo, lerMouse);
   }
+
+  // Um toque curto no mapa, sem arrastar, pode ser em um objeto. Quem sabe onde ele está é a cena.
+  // Vale também na área da alavanca: parado, o dedo ali não move o herói.
+  window.addEventListener('pointerdown', ({ pointerType, pointerId, target, clientX: x, clientY: y }) => {
+    const noMapa = target === zonaMover || target instanceof HTMLCanvasElement;
+    if (ligada && pointerType === 'touch' && noMapa) dedos.set(pointerId, { x, y, quando: performance.now() });
+  });
+  window.addEventListener('pointerup', ({ pointerId, clientX: x, clientY: y }) => {
+    const dedo = dedos.get(pointerId);
+    dedos.delete(pointerId);
+    if (!dedo || performance.now() - dedo.quando > TOQUE_CURTO.prazo) return;
+    if (Math.hypot(x - dedo.x, y - dedo.y) <= TOQUE_CURTO.distancia) interagir.toque = { x, y };
+  });
+  window.addEventListener('pointercancel', ({ pointerId }) => dedos.delete(pointerId));
 
   // A alavanca nasce onde o dedo encosta, na metade esquerda da tela. Aqui só se guardam as posições:
   // quem desenha é a CenaDirecional, sem mexer em nada da página.
@@ -135,6 +156,12 @@ export function criarEntrada({ zonaMover, botaoAtacar, opcoes }) {
     toqueNovo: () => ataquePendente, // falso quando o botão só continua segurado
     alavanca: () => ({ centro: origem ?? recemSolta()?.centro, pino }),
     mira: () => mira,
+    // Devolve os pedidos e os esquece: cada um vale uma vez.
+    interacao() {
+      const pedidos = interagir;
+      interagir = { tecla: false, toque: null };
+      return pedidos;
+    },
     ataqueFeito() { ataquePendente = false; },
   };
 }

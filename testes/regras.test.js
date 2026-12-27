@@ -7,6 +7,7 @@ import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
+import { BAU, pontoVisivel } from '../src/regras/bau.js';
 import { AVISO, alturaDosAvisos } from '../src/regras/avisos.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
 import {
@@ -31,6 +32,22 @@ test('mapa: todo goblin alcança o herói e nenhum o vê no começo', () => {
     const longe = Math.hypot(goblin.x - mapa.heroi.x, goblin.y - mapa.heroi.y);
     assert.ok(longe > GOBLIN.visao, `goblin perto demais em ${x},${y}`);
   }
+});
+
+test('baú: é sólido, dá para chegar até ele, e o ponto não pisca no limite', () => {
+  const mapa = lerMapa();
+  const { x, y } = mapa.bau.tile;
+  assert.ok(mapa.fechado(x, y));
+  assert.equal(mapa.celulas[y][x], '_'); // o chão continua desenhado embaixo dele
+  const distancias = calcularDistancias(mapa, mapa.heroi);
+  assert.ok(distancias[(y + 1) * mapa.largura + x] > 0);
+  assert.equal(distancias[y * mapa.largura + x], -1); // nenhum goblin anda nem nasce ali
+
+  const meio = (BAU.mostrarPonto + BAU.esconderPonto) / 2;
+  assert.equal(pontoVisivel(false, meio), false);
+  assert.equal(pontoVisivel(true, meio), true);
+  assert.equal(pontoVisivel(false, BAU.mostrarPonto), true);
+  assert.equal(pontoVisivel(true, BAU.esconderPonto + 1), false);
 });
 
 test('mapa: nenhuma árvore invade parede ou lago', () => {

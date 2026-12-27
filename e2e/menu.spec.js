@@ -862,7 +862,7 @@ test('sair do jogo pausa a partida, que só continua com um toque', async ({ pag
   const parado = () => page.evaluate(() => window.jogo.scene.isPaused('jogo'));
   await sair();
   await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
-  expect(await parado()).toBe(true);
+  await expect.poll(parado).toBe(true); // a pausa vale a partir da imagem seguinte
   await tocar(botao(page, 'Continuar'));
   await expect.poll(parado).toBe(false);
   await page.evaluate(() => window.dispatchEvent(new Event('blur'))); // outra janela por cima, no PC

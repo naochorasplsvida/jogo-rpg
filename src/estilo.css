@@ -376,3 +376,6 @@ kbd {
 @media (orientation: landscape) and (max-height: 500px) {
   #diagnostico { right: calc(max(20px, env(safe-area-inset-right)) + var(--atacar) + 12px); }
 }
+
+/* Em janelas baixas, a guia Controles não teria espaço para mais uma linha. */
+@media (max-height: 480px) { .so-tela-alta { display: none !important; } }
