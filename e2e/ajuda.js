@@ -90,3 +90,26 @@ export async function conferirToqueAntecipado(page, tocar) {
   expect(await avancar(page, 20)).toBe(3);
   expect(await avancar(page, 1000)).toBe(3);
 }
+
+// Deixa o herói a `distancia` pixels abaixo do baú, sem goblins por perto.
+export const irAoBau = (page, distancia) => page.evaluate((d) => {
+  const cena = window.jogo.scene.getScene('jogo');
+  cena.atualizarGoblins = () => {};
+  cena.goblins.forEach((g) => g.body.reset(600, 40));
+  const { x, y } = cena.mapa.bau;
+  cena.heroi.body.reset(x, y + d - 4);
+}, distancia);
+
+export const lerBau = (page) => page.evaluate(() => {
+  const cena = window.jogo.scene.getScene('jogo');
+  const achar = (nome) => cena.children.list.find((item) => item.frame?.name?.startsWith?.(nome));
+  const [bau, ponto] = [achar('bau-'), achar('ponto-interacao')];
+  const { worldView, zoom } = cena.cameras.main;
+  return {
+    aberto: bau.frame.name === 'bau-aberto',
+    ponto: ponto.visible && ponto.alpha === 1,
+    semPonto: !ponto.visible,
+    longe: cena.longe.visible,
+    tela: { x: (bau.x - worldView.x) * zoom, y: (bau.y - 8 - worldView.y) * zoom },
+  };
+});

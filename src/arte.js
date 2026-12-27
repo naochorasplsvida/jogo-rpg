@@ -190,6 +190,59 @@ const CORES_CAPIM = { g: '#4f8636', G: '#3f6f2c' };
 
 // Todos os desenhos pequenos ficam em uma só textura. No celular, o Phaser faz um pedido à placa de
 // vídeo a cada troca de textura; com uma só, o cenário e os personagens vão juntos no mesmo pedido.
+// Baú da Dungeon: fechado, aberto e o ponto que indica que dá para abrir.
+const BAU_FECHADO = [
+  '...kkkkkkkkkkkkkkkk...',
+  '..kLLLLLLLLLLLLLLLLk..',
+  '.kSMMMMMMMMMMMMMMMMSk.',
+  '.ksMMMMMMMMMMMMMMMMsk.',
+  'kSSmmmmmmmmmmmmmmmmSSk',
+  'kSsMMMMMMMMMMMMMMMMsSk',
+  'kSsMMMMMMMkkMMMMMMMsSk',
+  'kSSSSSSSSkyykSSSSSSSSk',
+  'kkkkkkkkkkyykkkkkkkkkk',
+  'kSsMMMMMMkYYkMMMMMMsSk',
+  'kSsMMMMMMMkkMMMMMMMsSk',
+  'kSsmmmmmmmmmmmmmmmmsSk',
+  'kSsMMMMMMMMMMMMMMMMsSk',
+  'kSsmmmmmmmmmmmmmmmmsSk',
+  'kSSSSSSSSSSSSSSSSSSSSk',
+  'kkkkkkkkkkkkkkkkkkkkkk',
+];
+const BAU_ABERTO = [
+  '...kkkkkkkkkkkkkkkk...',
+  '..kSSSSSSSSSSSSSSSSk..',
+  '.kSsmmmmmmmmmmmmmmsSk.',
+  '.kSsnnnnnnnnnnnnnnsSk.',
+  '.kSsnnnnnnnnnnnnnnsSk.',
+  '.kSsmmmmmmmmmmmmmmsSk.',
+  '.kSSSSSSSSyySSSSSSSSk.',
+  'kkkkkkkkkkkkkkkkkkkkkk',
+  'ksseeeeeeeeeeeeeeeessk',
+  'kSseeeeeeeeeeeeeeeesSk',
+  'kSsnnnnnnnnnnnnnnnnsSk',
+  'kSSSSSSSSSSSSSSSSSSSSk',
+  'kkkkkkkkkkkkkkkkkkkkkk',
+  'kSsMMMMMMMkkMMMMMMMsSk',
+  'kSsMMMMMMMMMMMMMMMMsSk',
+  'kSsmmmmmmmmmmmmmmmmsSk',
+  'kSsMMMMMMMMMMMMMMMMsSk',
+  'kSsmmmmmmmmmmmmmmmmsSk',
+  'kSSSSSSSSSSSSSSSSSSSSk',
+  'kkkkkkkkkkkkkkkkkkkkkk',
+];
+const CORES_BAU = { k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', M: '#a8693f', m: '#6b3a2a', L: '#c98a57', n: '#43241a', e: '#241318', y: '#f0c14b', Y: '#a8692a' };
+const PONTO_INTERACAO = [
+  '..kkk..',
+  '.kwyyk.',
+  'kwyyyyk',
+  'kyyyyyk',
+  'kyyyyok',
+  '.kyook.',
+  '..kkk..',
+];
+const CORES_PONTO = { k: '#1a1423', w: '#fff3b0', y: '#ffd84d', o: '#dba53c' };
+
 export const ARTE = 'arte';
 
 export function criarTexturas(cena, simples, tamanhoDirecional) {
@@ -226,6 +279,9 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarQuadros(desenhos, 'impacto', IMPACTO, CORES_TONTO);
   pintarQuadros(desenhos, 'destroco', DESTROCOS, CORES);
   pintarQuadros(desenhos, 'peixe', PEIXE, CORES_PEIXE);
+  pintar(desenhos, 'bau-fechado', BAU_FECHADO, CORES_BAU);
+  pintar(desenhos, 'bau-aberto', BAU_ABERTO, CORES_BAU);
+  pintar(desenhos, 'ponto-interacao', PONTO_INTERACAO, CORES_PONTO);
   pintarQuadros(desenhos, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);

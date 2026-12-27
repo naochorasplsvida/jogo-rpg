@@ -2,7 +2,7 @@
 // Para mudar o cenário, edite as linhas abaixo (todas com o mesmo comprimento).
 //   .  grama        ,  flores       =  caminho de terra   _  piso de pedra
 //   T  árvore       ~  água         #  muro
-//   H  onde o herói começa          G  onde nasce um goblin
+//   H  onde o herói começa          G  onde nasce um goblin       B  baú
 export const TILE = 16;
 
 // Tamanho dos desenhos, em pixels, a partir do pé. Passa do quadrado que eles ocupam no mapa.
@@ -15,7 +15,7 @@ export const DESENHO = [
   'T...............,......,.T.......,..T..T',
   'TT................T..T.......T..,..,..TT',
   'T....###########,......................T',
-  'TT...#_________#..T...G...,.....,......T',
+  'TT...#____B____#..T...G...,.....,......T',
   'T....#______G__#......,..~~~~~~~.,G.T.TT',
   'TT...#__#_______.,.,...~~~~~~~~~~~....TT',
   'TT...#______#___..T....~~~~~~~~~~~.....T',
@@ -50,17 +50,19 @@ export function lerMapa(desenho = DESENHO) {
   }
 
   let heroi = null;
+  let bau = null; // só um por mapa
   const goblins = [];
   const celulas = desenho.map((linha, y) => [...linha].map((letra, x) => {
-    if (letra !== 'H' && letra !== 'G') return letra;
+    if (letra !== 'H' && letra !== 'G' && letra !== 'B') return letra;
     const centro = centroDoTile(x, y);
     if (letra === 'H') heroi = centro;
+    else if (letra === 'B') bau = { x: centro.x, y: centro.y + 5, tile: { x, y } }; // a base do desenho
     else goblins.push(centro);
     return chaoAoRedor(desenho, x, y);
   }));
   if (!heroi) throw new Error('O mapa precisa de um H, onde o herói começa.');
 
-  const solido = (x, y) => SOLIDOS.has(celulas[y]?.[x] ?? '#');
+  const solido = (x, y) => SOLIDOS.has(celulas[y]?.[x] ?? '#') || (bau?.tile.x === x && bau.tile.y === y);
   // As árvores da borda formam uma parede contínua; as outras têm tronco redondo.
   const troncos = [];
   celulas.forEach((linha, y) => linha.forEach((letra, x) => {
@@ -68,17 +70,17 @@ export function lerMapa(desenho = DESENHO) {
     if (letra === 'T' && !naBorda) troncos.push({ ...centroDoTile(x, y), tile: { x, y } });
   }));
   const comTronco = new Set(troncos.map(({ tile }) => tile.y * largura + tile.x));
-  // Muro, água e borda ocupam o quadrado todo; uma árvore ocupa só o círculo do tronco.
+  // Muro, água, baú e borda ocupam o quadrado todo; uma árvore ocupa só o círculo do tronco.
   const tronco = (x, y) => x >= 0 && x < largura && comTronco.has(y * largura + x);
   const fechado = (x, y) => solido(x, y) && !tronco(x, y);
-  return { largura, altura, celulas, heroi, goblins, solido, fechado, troncos };
+  return { largura, altura, celulas, heroi, goblins, bau, solido, fechado, troncos };
 }
 
 export function centroDoTile(x, y) {
   return { x: (x + 0.5) * TILE, y: (y + 0.5) * TILE };
 }
 
-// H e G marcam uma posição, não um terreno: usa o terreno do vizinho.
+// H, G e B marcam uma posição, não um terreno: usa o terreno do vizinho.
 function chaoAoRedor(desenho, x, y) {
   const vizinhos = [desenho[y][x - 1], desenho[y][x + 1], desenho[y - 1]?.[x], desenho[y + 1]?.[x]];
   return vizinhos.find((letra) => letra === '=' || letra === '_') ?? '.';

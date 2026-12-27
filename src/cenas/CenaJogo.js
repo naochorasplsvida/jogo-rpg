@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ARTE, MARGEM, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
+import { criarBau } from '../bau.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
@@ -122,6 +123,7 @@ export default class CenaJogo extends Phaser.Scene {
   aplicarOpcoes() {
     this.pintarArte();
     this.ambiente.aplicarOpcoes();
+    this.bau.aplicarOpcoes();
     for (const { sombra } of [this.heroi, ...this.goblins]) sombra.setVisible(!this.opcoes.graficosSimples);
   }
 
@@ -180,6 +182,7 @@ export default class CenaJogo extends Phaser.Scene {
       }
     }));
     this.ambiente = criarAmbiente(this, this.mapa, arvores, this.opcoes);
+    this.bau = criarBau(this, this.mapa.bau, this.opcoes);
 
     // Camada invisível, usada só para as colisões.
     const dados = celulas.map((linha, y) => linha.map((_, x) => (fechado(x, y) ? 0 : -1)));
@@ -270,6 +273,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.agora += this.passo;
     if (this.fase === 'jogando') {
       this.moverHeroi();
+      this.usarBau();
       if (this.agora < this.atordoamento.ate) {
         this.entrada.ataqueFeito(); // toques durante o atordoamento não ficam guardados
       } else if (this.agora >= this.proximoAtaque) {
@@ -292,6 +296,15 @@ export default class CenaJogo extends Phaser.Scene {
     let v = contornarTroncos(center, { x, y }, this.mapa.troncos, dt, personagem.desvio);
     if (personagem === this.heroi) v = pararNosGoblins(center, v, this.goblins.map(({ body }) => body.center), dt);
     personagem.setVelocity(v.x, v.y);
+  }
+
+  // Com a tecla E ou um toque no baú. De longe, com o ponto à vista, só avisa que falta chegar perto.
+  usarBau() {
+    const origem = pes(this.heroi);
+    this.bau.atualizar(origem);
+    const { tecla, toque } = this.entrada.interacao();
+    if (!tecla && !(toque && this.bau.tocado(toque))) return;
+    if (this.bau.tentarAbrir(origem) === 'longe') this.longeAte = this.agora + LONGE.duracao;
   }
 
   segurarGoblins() {
