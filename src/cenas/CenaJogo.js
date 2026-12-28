@@ -1063,7 +1063,6 @@ export default class CenaJogo extends Phaser.Scene {
         const { altura, vao } = AVISO.exclamacao;
         const ax = x - AVISO.duvida.largura / 2;
         const ay = topo - altura - vao;
-        this.avisos.fillStyle(0x1a1423).fillRect(ax, ay, AVISO.duvida.largura, altura);
         this.avisos.fillStyle(0xbfe4ff);
         for (const [px, py, l, a] of [[2, 1, 2, 1], [1, 2, 1, 1], [4, 2, 1, 2], [3, 4, 1, 1], [2, 5, 1, 1], [2, 7, 1, 1]]) {
           this.avisos.fillRect(ax + px, ay + py, l, a);
