@@ -113,7 +113,8 @@ jogo.events.once(Phaser.Core.Events.READY, () => {
     jogo.step(jogo.loop.time, 0);
     jogo.pause();
   };
-  jogo.scale.on(Phaser.Scale.Events.RESIZE, redesenhar);
+  // Só depois que a câmera e o direcional se ajustaram ao tamanho novo.
+  jogo.scale.on(Phaser.Scale.Events.RESIZE, () => queueMicrotask(redesenhar));
   jogo.events.on(Phaser.Core.Events.VISIBLE, redesenhar);
   jogo.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, redesenhar);
 });

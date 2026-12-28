@@ -1121,7 +1121,7 @@ test('inventário: arrastar equipa e desequipa, e um arraste cortado devolve o i
   expect(await lerHeroi(page)).toMatchObject({ dano: 20 });
 });
 
-test('com o menu do personagem aberto, o mapa não é redesenhado à toa, e o fundo e o FPS continuam certos', async ({ page }) => {
+test('com o menu do personagem aberto, o mapa não é redesenhado à toa, e o fundo e o FPS continuam certos', async ({ page }, { project }) => {
   const erros = await abrirInventario(page);
   await page.evaluate(() => {
     window.desenhos = 0;
@@ -1141,8 +1141,18 @@ test('com o menu do personagem aberto, o mapa não é redesenhado à toa, e o fu
 
   // Mudar o tamanho da tela ou voltar de outra aba refaz o fundo, sem andar com a partida.
   const { width, height } = page.viewportSize();
-  await page.setViewportSize({ width: width - 40, height: height - 20 });
+  await page.setViewportSize({ width: height, height: width });
   await expect.poll(desenhos).toBeGreaterThan(0);
+  const girada = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const { worldView, midPoint, width: largura, height: altura } = cena.cameras.main;
+    const { x, y } = cena.heroi;
+    const { base } = window.jogo.scene.getScene('direcional');
+    return { x: x - midPoint.x, y: y - midPoint.y, dentro: worldView.contains(x, y), largura, altura, direcional: base.visible && base.y };
+  });
+  expect(girada).toMatchObject({ dentro: true, largura: height, altura: width });
+  expect(Math.abs(girada.x)).toBeLessThan(1);
+  if (project.name !== 'pc') expect(girada.direcional).toBe(width - 84);
   expect((await page.evaluate(() => window.cor)).slice(0, 3)).not.toEqual([0, 0, 0]);
   const antes = await desenhos();
   await page.evaluate(() => window.jogo.events.emit('visible'));
