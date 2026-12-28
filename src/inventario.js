@@ -8,6 +8,7 @@ import {
 
 const INICIO_ARRASTE = 8; // px que o dedo anda antes de virar arraste
 const ACIMA_DO_DEDO = 40; // no toque, o item fica à vista
+const SILHUETA = 'rgba(191, 191, 191, .35)'; // já no desenho: filtro e transparência no CSS custam caro no celular
 const DICA = 'Toque em um item ou arraste.';
 
 export function criarInventario({ janela, icones, criar, aoMudar }) {
@@ -58,7 +59,7 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
       if (casa.dataset.item !== String(item)) {
         casa.dataset.item = item;
         const icone = item ? iconeDe(item) : espaco?.tipo;
-        casa.replaceChildren(...(icone ? [criarIcone(icone, 3)] : []));
+        casa.replaceChildren(...(icone ? [criarIcone(icone, 3, item ? null : SILHUETA)] : []));
         casa.setAttribute('aria-label', `${espaco?.nome ?? `Mochila ${lugar + 1}`}: ${item ? ITENS[item].nome : 'vazio'}`);
         casa.classList.toggle('vazia', !item);
       }

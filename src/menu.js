@@ -50,14 +50,24 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   });
   el('lista-status').append(...linhas.map(({ linha }) => linha));
 
+  // Trocar um item só mexe no inventário. A vida e a guia Status, que estão cobertas, se atualizam uma vez,
+  // ao ver a guia Status ou ao fechar o menu.
+  let pendente = false;
+  const atualizar = () => {
+    if (!pendente) return;
+    pendente = false;
+    aoMudar();
+    mostrarStatus();
+  };
+  const guiaStatus = el('guia-status');
+  guiaStatus.addEventListener('click', atualizar);
+  guiaStatus.addEventListener('focus', atualizar);
+
   const inventario = criarInventario({
     janela,
     icones: ICONE_DO_STATUS,
     criar,
-    aoMudar() {
-      aoMudar();
-      mostrarStatus();
-    },
+    aoMudar() { pendente = true; },
   });
 
   function mostrarStatus() {
@@ -127,6 +137,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
     if (janela.hidden) return;
     janela.hidden = true;
     inventario.fechar();
+    atualizar();
     document.activeElement?.blur();
     aoFechar();
   };
@@ -159,6 +170,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
       dados = personagem;
       rascunho = criarRascunho();
       itemNovo = false;
+      pendente = false;
       inventario.recomecar(personagem);
       marcarPontos();
     },

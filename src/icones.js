@@ -94,7 +94,7 @@ export const ICONES = {
 export const contextoLeve = (tela) => tela.getContext('2d', { willReadFrequently: true });
 
 // Cada ponto do desenho ocupa `escala` pixels da página.
-export function criarIcone(nome, escala = 2) {
+export function criarIcone(nome, escala = 2, corUnica = null) {
   const tela = document.createElement('canvas');
   tela.width = tela.height = 16;
   tela.style.width = tela.style.height = `${16 * escala}px`;
@@ -102,7 +102,7 @@ export function criarIcone(nome, escala = 2) {
   const ctx = contextoLeve(tela);
   ICONES[nome].forEach((linha, y) => [...linha].forEach((letra, x) => {
     if (letra === '.') return;
-    ctx.fillStyle = CORES[letra];
+    ctx.fillStyle = corUnica ?? CORES[letra];
     ctx.fillRect(x, y, 1, 1);
   }));
   return tela;
