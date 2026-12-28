@@ -3,6 +3,7 @@ import { PADRAO, TAMANHO } from './configuracoes.js';
 import { ligarGuias } from './guias.js';
 import { criarIcone } from './icones.js';
 import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNumero } from './hud.js';
+import { podeTravar } from './orientacao.js';
 import { parteDoPeso } from './regras/mutacoes.js';
 import { AJUSTES, avisosDosAjustes, chanceSemArma } from './regras/nascimento.js';
 import { ITENS, iconeDe } from './regras/itens.js';
@@ -86,6 +87,10 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     opcao.checked = configuracoes.valores[opcao.name];
     opcao.addEventListener('change', () => configuracoes.mudar(opcao.name, opcao.checked));
   }
+  const orientacao = ajustes.querySelector('select');
+  orientacao.value = configuracoes.valores.orientacao;
+  orientacao.addEventListener('change', () => configuracoes.mudar('orientacao', orientacao.value));
+  el('opcao-orientacao').hidden = !podeTravar();
   configuracoes.aoMudar(aplicarVisiveis);
   aplicarVisiveis();
   abrir.addEventListener('click', () => mostrarAjustes(true));
@@ -195,7 +200,15 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   if (window.matchMedia('(pointer: coarse)').matches) usarToque();
   else window.addEventListener('pointerdown', aoTocar);
 
+  let fimDoAviso = 0;
   return {
+    // Um recado curto, que some sozinho.
+    avisar(texto) {
+      clearTimeout(fimDoAviso);
+      el('aviso').hidden = false;
+      el('aviso').textContent = texto;
+      fimDoAviso = setTimeout(() => { el('aviso').hidden = true; }, 4000);
+    },
     usaToque: () => toque,
     ajustandoTamanho: () => !tamanhos.hidden,
     mostrarVida(vida, maxima) {

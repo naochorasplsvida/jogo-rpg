@@ -8,6 +8,7 @@ import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
 import { criarInterface } from './interface.js';
 import { criarMenu } from './menu.js';
+import { criarOrientacao } from './orientacao.js';
 
 const configuracoes = criarConfiguracoes();
 const entrada = criarEntrada({
@@ -30,6 +31,7 @@ function pausar() {
 const interfaceDoJogo = criarInterface({
   configuracoes,
   aoConfirmar(tipo, recomecar) {
+    orientacao.aplicar();
     const cena = jogo.scene.getScene('jogo');
     pausado = false;
     if (recomecar) {
@@ -44,6 +46,8 @@ const interfaceDoJogo = criarInterface({
 });
 // Quem troca de aplicativo, de aba ou de janela volta para o jogo pausado, e só continua quando quiser.
 const pausarComPainel = () => { if (pausar()) interfaceDoJogo.mostrarPainel('pausa'); };
+// Sem a tela cheia, a tela pode girar no meio da luta.
+const orientacao = criarOrientacao(configuracoes, interfaceDoJogo.avisar, pausarComPainel);
 window.addEventListener('blur', pausarComPainel);
 window.addEventListener('pagehide', pausarComPainel);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausarComPainel(); });

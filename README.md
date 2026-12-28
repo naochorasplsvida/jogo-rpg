@@ -47,6 +47,7 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade, tempos, escudo e o contra-golpe.
 - `src/regras/arco.js`: carga, dano, alcance, desvio, lentidão, espera, perfuração e sangramento do arco, e o voo da flecha.
+- `src/orientacao.js`: trava a tela na vertical ou na horizontal, em tela cheia, conforme Configurações > Gráficos (só em celulares e tablets que permitem).
 - `src/regras/busca.js`: o goblin sem o herói à vista: quanto tempo se lembra dele, até onde procura, como passeia e como avisa os outros.
 - `src/regras/nascimento.js`: goblins que aparecem depois da vitória: de quanto em quanto tempo, com quais armas e escudos, quantos e onde. As chances e o tempo também mudam em Configurações > Desenvolvimento.
 - `src/regras/mutacoes.js`: mutações dos goblins: o que cada uma muda, sorteio e XP a mais. As chances ficam em `nascimento.js`.

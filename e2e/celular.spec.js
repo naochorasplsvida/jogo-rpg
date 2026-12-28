@@ -579,3 +579,65 @@ test('no toque: segurar um espaço do baú não anda, e o arco mira sozinho e se
   expect(await page.evaluate(() => window.jogo.scene.getScene('jogo').atributos.dano)).toBe(26);
   expect(erros).toEqual([]);
 });
+
+test('orientação: trava em tela cheia ao jogar, volta a pedir em Continuar e avisa se o navegador recusar', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.pedidos = [];
+    let cheia = null;
+    const mudou = () => document.dispatchEvent(new Event('fullscreenchange'));
+    Object.defineProperty(document, 'fullscreenEnabled', { get: () => true });
+    Object.defineProperty(document, 'fullscreenElement', { get: () => cheia });
+    Element.prototype.requestFullscreen = async function pedir() { window.pedidos.push('cheia'); cheia = this; mudou(); };
+    document.exitFullscreen = async () => { window.pedidos.push('sair'); cheia = null; mudou(); };
+    window.sairDaTelaCheia = () => { cheia = null; mudou(); };
+    ScreenOrientation.prototype.lock = async (tipo) => {
+      window.pedidos.push(tipo);
+      if (window.recusar) throw new DOMException('', 'NotSupportedError');
+    };
+    ScreenOrientation.prototype.unlock = () => { window.pedidos.push('soltar'); };
+  });
+  const erros = await abrir(page);
+  const pedidos = () => page.evaluate(() => window.pedidos.splice(0));
+  const botao = (nome) => page.getByRole('button', { name: nome, exact: true });
+  const escolher = async (nome) => {
+    await botao('Configurações').tap();
+    await page.getByLabel('Orientação da tela').selectOption(nome);
+    await botao('Voltar').tap();
+  };
+  const pausar = () => page.locator('#pausar').tap();
+  await botao('Jogar').tap();
+  await pausar();
+  expect(await pedidos()).toEqual([]); // o padrão segue o sistema
+
+  await escolher('Horizontal');
+  await page.setViewportSize({ width: 1197, height: 485 }); // a janela inteira cabe no celular deitado
+  await botao('Configurações').tap();
+  const janela = await page.locator('#configuracoes .caixa').boundingBox();
+  expect(janela.y).toBeGreaterThanOrEqual(0);
+  expect(janela.y + janela.height).toBeLessThanOrEqual(485);
+  await page.screenshot({ path: 'test-results/orientacao.png' });
+  await botao('Voltar').tap();
+  await botao('Continuar').tap();
+  await expect.poll(pedidos).toEqual(['cheia', 'landscape']);
+  await page.evaluate(() => window.sairDaTelaCheia()); // o gesto de voltar do celular pausa o jogo
+  await expect(botao('Continuar')).toBeVisible();
+  expect(await page.evaluate(() => window.jogo.scene.isPaused('jogo'))).toBe(true);
+  await botao('Continuar').tap();
+  await expect.poll(pedidos).toEqual(['cheia', 'landscape']);
+
+  await pausar();
+  await escolher('Seguir o sistema');
+  expect(await pedidos()).toEqual(['soltar', 'sair']);
+  await escolher('Vertical');
+  await page.evaluate(() => { window.recusar = true; });
+  await botao('Continuar').tap();
+  await expect(page.locator('#aviso')).toHaveText('Este navegador não deixou travar a tela.');
+  await expect(botao('Continuar')).toBeHidden(); // o jogo é que saiu da tela cheia: não pausa
+  expect(await pedidos()).toEqual(['cheia', 'portrait', 'soltar', 'sair']);
+  await expect(page.locator('#aviso')).toBeHidden({ timeout: 6000 });
+
+  await page.reload();
+  await botao('Configurações').tap();
+  await expect(page.getByLabel('Orientação da tela')).toHaveValue('vertical'); // fica guardada
+  expect(erros).toEqual([]);
+});
