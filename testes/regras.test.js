@@ -789,7 +789,7 @@ test('goblins passeiam sem travar: os primeiros perto de onde nasceram, os outro
   });
 });
 
-test('goblin com pista vai até ela, segue até 8 blocos na direção do herói e volta a passear perto de casa', () => {
+test('goblin com pista vai até ela, segue até 5 blocos na direção do herói e volta a passear perto de casa', () => {
   const mapa = lerMapa();
   for (const casa of mapa.goblins) {
     for (const rumo of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }, { x: Math.SQRT1_2, y: -Math.SQRT1_2 }]) {
