@@ -637,6 +637,8 @@ export default class CenaJogo extends Phaser.Scene {
   // O braço vai e volta sem se soltar do ombro.
   desenharSoco() {
     const socando = this.agora < this.socoAte;
+    // Se a partida acabou no meio do soco, ninguém mais anima o herói: o braço volta ao corpo aqui.
+    if (this.braco.visible && !socando && this.fase === 'fim') this.animar(this.heroi, false);
     this.braco.setVisible(socando);
     if (!socando) return;
     const { x, y, lado, flipX, depth } = this.heroi;
