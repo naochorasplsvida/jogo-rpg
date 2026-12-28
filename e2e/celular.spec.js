@@ -568,7 +568,7 @@ test('no toque: segurar um espaço do baú não anda, e o arco mira sozinho e se
   await avancar(page, 1100);
   await tocar('touchEnd');
   await avancar(page, 700);
-  expect(await page.evaluate(() => window.jogo.scene.getScene('jogo').goblins[0].lutador.vida)).toBe(53);
+  expect(await page.evaluate(() => window.jogo.scene.getScene('jogo').goblins[0].lutador.vida)).toBe(49);
   await trocar.tap();
   await avancar(page, 20);
   await expect(trocar).toHaveAttribute('aria-label', 'Trocar para Arco');

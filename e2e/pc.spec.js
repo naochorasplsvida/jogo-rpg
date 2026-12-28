@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { ARCO } from '../src/regras/arco.js';
 import { HEROI } from '../src/regras/combate.js';
 import { avancar, equiparArco, irAoBau, lerBau, abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo, pararRelogio } from './ajuda.js';
 
@@ -699,7 +700,7 @@ test('arco: segurar carrega e deixa lento, soltar atira no cursor, e Q troca par
   expect(voando).toMatchObject({ flechas: 1, arco: false, forca: 0 });
   expect(Math.abs(voando.angulo)).toBeLessThan(0.1);
   await avancar(page, 600);
-  expect(await ler()).toMatchObject({ flechas: 0, vida: 53, dano: 20 }); // 27 de dano, e o goblin parado acordou
+  expect(await ler()).toMatchObject({ flechas: 0, vida: 49, dano: 20 }); // 31 de dano, e o goblin parado acordou
   expect((await ler()).estado).not.toBe('parado');
 
   // Um clique rápido sai fraco; a pausa com o botão seguro não atira.
@@ -721,6 +722,43 @@ test('arco: segurar carrega e deixa lento, soltar atira no cursor, e Q troca par
   await page.mouse.click(alvo.x, alvo.y);
   await avancar(page, 20);
   expect((await lerEstado(page)).golpeando).toBe(true);
+  expect(erros).toEqual([]);
+});
+
+test('flecha: sangra quem acerta no corpo, e gasta 30% a mais do escudo que a defende', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await equiparArco(page);
+  const atingir = (sorteio, comEscudo) => page.evaluate(([valor, escudo]) => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const goblin = cena.goblins.find((g) => Boolean(g.escudo) === escudo);
+    goblin.lutador.estado = escudo ? 'guarda' : 'parado';
+    goblin.lutador.ate = Infinity;
+    if (escudo) cena.animar(goblin, false, { x: cena.heroi.x - goblin.x, y: cena.heroi.y - goblin.y });
+    window.alvo = goblin;
+    Math.random = () => valor;
+    cena.acertarFlecha({ origem: { x: cena.heroi.x, y: cena.heroi.y + 4 }, dano: 20, critico: 0, interrompe: true }, goblin);
+    Math.random = () => 0.5;
+  }, [sorteio, comEscudo]);
+  const ler = () => page.evaluate(() => ({ vida: window.alvo.lutador.vida, escudo: window.alvo.lutador.escudo, sangra: Boolean(window.alvo.lutador.sangra) }));
+  await atingir(0.9, false);
+  expect(await ler()).toMatchObject({ vida: 60, sangra: false });
+  await atingir(0.1, false);
+  expect(await ler()).toMatchObject({ vida: 40, sangra: true });
+  await avancar(page, 1100);
+  expect((await ler()).vida).toBe(40 - ARCO.sangramento.dano);
+  await avancar(page, ARCO.sangramento.duracao);
+  expect(await ler()).toMatchObject({ vida: 40 - ARCO.sangramento.dano * 3, sangra: false });
+  await avancar(page, 500); // o que estava virado há pouco não defende
+  await page.evaluate(() => { const c = window.jogo.scene.getScene('jogo'); const g = c.goblins.find((q) => q.escudo); c.animar(g, false, { x: c.heroi.x - g.x, y: c.heroi.y - g.y }); });
+  await avancar(page, 600);
+  await atingir(0.1, true);
+  expect(await ler()).toMatchObject({ vida: 80, escudo: 130 - 26, sangra: false });
+  // A gota que tira o resto da vida derrota.
+  await atingir(0.1, false);
+  await page.evaluate(() => { window.alvo.lutador.vida = 1; window.antes = window.jogo.scene.getScene('jogo').goblins.length; });
+  await avancar(page, 1100);
+  expect(await page.evaluate(() => window.antes - window.jogo.scene.getScene('jogo').goblins.length)).toBe(1);
   expect(erros).toEqual([]);
 });
 

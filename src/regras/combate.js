@@ -117,6 +117,7 @@ export function criarGoblin({ escudo = false, cacador = false } = {}) {
     ultimoVisto: -Infinity,
     olhares: [{ angulo: Math.PI / 2, ate: Infinity }], // para onde olha e para onde olhou há pouco
     contra: null, // o contra-golpe que está por vir
+    sangra: null, // enquanto sangra por uma flecha (ver arco.js)
     contraEm: 0, // quando pode contra-golpear de novo
   };
 }

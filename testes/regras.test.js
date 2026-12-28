@@ -7,7 +7,9 @@ import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
-import { ARCO, criarFlecha, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha } from '../src/regras/arco.js';
+import {
+  ARCO, criarFlecha, danoNoEscudo, fazerSangrar, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha, sangrar,
+} from '../src/regras/arco.js';
 import { BAU, corDoPonto, criarConteudo, fraseDoMenu, pontoVisivel } from '../src/regras/bau.js';
 import { AVISO, alturaDosAvisos } from '../src/regras/avisos.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
@@ -825,7 +827,7 @@ test('arco: mais força dá mais dano, alcance e precisão, e deixa o herói mai
   const graus = (flecha) => Math.round(flecha.angulo * 180 / Math.PI);
   assert.deepEqual([forcaDaCarga(0), forcaDaCarga(500), forcaDaCarga(5000)], [0, 0.5, 1]);
   assert.deepEqual([lentidaoDaCarga(0), lentidaoDaCarga(0.5), lentidaoDaCarga(1)], [1, 0.75, 0.5]);
-  assert.deepEqual([tiro(0).dano, tiro(1).dano], [6, 27]);
+  assert.deepEqual([tiro(0).dano, tiro(1).dano], [6, 31]);
   assert.deepEqual([tiro(0).resta, tiro(1).resta], [48, 112]);
   assert.deepEqual([tiro(0, false), tiro(1, false), tiro(0, true), tiro(1, true)].map(graus), [20, 10, 8, 4]);
   assert.equal(graus(tiro(0, false, 0)), -20);
@@ -885,4 +887,22 @@ test('item novo vai para o primeiro lugar livre, e com a mochila cheia não entr
   p.mochila.fill('anel');
   assert.equal(guardarItem(p, 'arco'), false);
   assert.ok(!p.mochila.includes('arco'));
+});
+
+test('flecha: perfura o escudo e pode fazer sangrar, e outro sangramento renova sem somar', () => {
+  const { chance, duracao, intervalo, dano } = ARCO.sangramento;
+  assert.equal(danoNoEscudo(20), 26);
+  const goblin = criarGoblin();
+  assert.equal(fazerSangrar(goblin, 0, chance), false);
+  assert.equal(sangrar(goblin, 5000), 0);
+  assert.equal(fazerSangrar(goblin, 0, 0), true);
+  assert.equal(sangrar(goblin, intervalo - 1), 0);
+  assert.equal(sangrar(goblin, intervalo), dano);
+  assert.equal(sangrar(goblin, intervalo), 0);
+  assert.equal(sangrar(goblin, duracao + 9999), dano * (duracao / intervalo - 1)); // uma travada não dá gotas a mais
+  assert.equal(goblin.sangra, null);
+  fazerSangrar(goblin, 0, 0);
+  fazerSangrar(goblin, intervalo / 2, 0);
+  assert.equal(sangrar(goblin, intervalo), dano); // não atrasou nem dobrou
+  assert.equal(sangrar({ ...goblin, vida: 0, sangra: null }, 9999), 0);
 });
