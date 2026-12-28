@@ -20,7 +20,7 @@ const DIRECAO_NA_FOLHA = { lado: 0, 'frente-lado': 1, frente: 2, costas: 6, 'cos
 export const CORES = {
   T: '#66717f', n: '#43241a', q: '#375c1f',
   L: '#c98a57', k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
-  f: '#eab98f', m: '#6b3a2a', M: '#a8693f', g: '#7cb342', G: '#4b7d2b', w: '#ffffff',
+  f: '#eab98f', F: '#c98f68', m: '#6b3a2a', M: '#a8693f', g: '#7cb342', G: '#4b7d2b', w: '#ffffff',
 };
 
 const HEROI = {
@@ -56,6 +56,29 @@ const HEROI = {
     '....krrrrrbk....',
   ],
 };
+
+// Socando, o braço do golpe sai do corpo e vira um desenho à parte, que gira para a mira. Primeiro o da
+// direita do desenho, depois o da esquerda. De lado, o segundo é o que o corpo já escondia.
+const LINHAS_DO_SOCO = [
+  {
+    frente: { 9: '..kSkbbyybbk....', 10: '..kfkbbbbbbk....' },
+    costas: { 9: '..kSkrrrrrrk....', 10: '..kfkrrrrrrk....' },
+    lado: { 9: '....kbbbbbbk....', 10: '....kbbbbbbk....', 11: '....kmmmmmyk....' },
+    'frente-lado': { 9: '..kSSkbbyybk....', 10: '..kffkbbbbbk....' },
+    'costas-lado': { 9: '..kSkrrrrrbk....', 10: '..kfkrrrrrbk....' },
+  },
+  {
+    frente: { 9: '....kbbyybbkSk..', 10: '....kbbbbbbkfk..' },
+    costas: { 9: '....krrrrrrkSk..', 10: '....krrrrrrkfk..' },
+    lado: {},
+    'frente-lado': { 9: '....kbbbyybkSk..', 10: '....kbbbbbbkfk..' },
+    'costas-lado': { 9: '....krrrrrbkSk..', 10: '....krrrrrbkfk..' },
+  },
+];
+const HEROI_SOCANDO = LINHAS_DO_SOCO.map((trocas) => Object.fromEntries(Object.entries(HEROI).map(([lado, corpo]) => (
+  [lado, corpo.map((linha, y) => trocas[lado][y] ?? linha)]
+))));
+const BRACO = ['kkkkkkk.', 'kSSkfffk', 'kSSkffFk', 'kkkkkkk.'];
 
 const CABECA_GOBLIN = ['................', '................', '.....kkkkkk.....', '....kggggggk....'];
 const GOBLIN = {
@@ -345,6 +368,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   const pernasDoGoblin = { S: 'g', m: 'G', T: 'G', n: 'q' };
   for (const [nome, corpos, trocaPernas, cores] of [
     ['heroi', HEROI, {}, CORES],
+    ...HEROI_SOCANDO.map((corpos, mao) => [`heroi-soco-${mao}`, corpos, {}, CORES]),
     ['goblin', GOBLIN, pernasDoGoblin, CORES],
     ...GOBLINS_MUTANTES.map(({ nome, faixa, resistente, firme }) => [
       `goblin-${nome}`, comSinais(...(faixa ? ['faixa'] : []), ...(resistente ? ['resistente'] : []), ...(firme ? ['firme'] : [])),
@@ -365,6 +389,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarMuros(desenhos, simples);
   pintarContornos(desenhos);
   pintar(desenhos, 'espada', ESPADA);
+  pintar(desenhos, 'braco', BRACO);
   pintarQuadros(desenhos, 'arco', ARCOS, CORES);
   pintar(desenhos, 'flecha', FLECHA);
   pintar(desenhos, 'adaga', ADAGA);

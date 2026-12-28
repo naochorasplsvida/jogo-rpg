@@ -26,7 +26,7 @@ export const lerEstado = (page) => page.evaluate(() => {
     fase: cena.fase,
     vida: cena.heroi.lutador.vida,
     heroi: { ...pes(cena.heroi), tela: tela(cena.heroi) },
-    golpeando: cena.espada.visible,
+    golpeando: cena.espada.visible || cena.braco.visible,
     esperando: cena.agora < cena.proximoAtaque, // ainda não dá para atacar de novo
     virado: `${cena.heroi.lado}${cena.heroi.flipX ? '-esquerda' : ''}`,
     goblins: cena.goblins.map((g) => ({ ...pes(g), tela: tela(g), vida: g.lutador.vida, estado: g.lutador.estado })),
@@ -125,9 +125,7 @@ export async function equiparArco(page) {
     const cena = window.jogo.scene.getScene('jogo');
     cena.atualizarGoblins = () => {}; // antes de aproximar, senão ele sai andando
     cena.goblins.forEach((g, i) => g.body.reset(i ? 600 : cena.heroi.x + 64, i ? 40 : cena.heroi.y));
-    const { equipados, mochila } = cena.personagem;
-    Object.assign(equipados, { arma: 'arco', arma2: 'espada' });
-    mochila[0] = null;
+    Object.assign(cena.personagem.equipados, { arma: 'arco', arma2: 'espada' });
     cena.atualizarAtributos();
   });
   await pararRelogio(page);

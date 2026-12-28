@@ -5,6 +5,7 @@ export const HEROI = {
   vida: 100,
   velocidade: 82,
   dano: 20,
+  danoDoSoco: 16, // sem nenhuma arma equipada
   critico: 0.05, // chance sem nenhum ponto em Sorte
   danoCritico: 2, // quantas vezes o dano normal
   alcance: 28,
