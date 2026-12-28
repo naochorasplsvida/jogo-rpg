@@ -109,7 +109,7 @@ export function criarAmbiente(cena, mapa, arvores, opcoes) {
   const aguas = [];
   if (lago) {
     for (const [chave, camada] of [['agua', -0.9], ['ondas', -0.75]]) {
-      aguas.push(cena.add.sprite(lago.esquerda, lago.topo, `${chave}-0`).setOrigin(0).setDepth(camada).play(chave));
+      aguas.push(desenharSoNaVista(cena.add.sprite(lago.esquerda, lago.topo, `${chave}-0`).setOrigin(0).setDepth(camada).play(chave)));
     }
   }
   const peixe = lago && criarPeixe(cena, lago);
@@ -125,6 +125,10 @@ export function criarAmbiente(cena, mapa, arvores, opcoes) {
     emitting: false,
   }).setDepth(9000);
   let proximaFolha = 0;
+  let lagoNaTela = true;
+  const animarAgua = () => {
+    for (const agua of aguas) agua.anims[opcoes.poucaAnimacao || !lagoNaTela ? 'pause' : 'resume']();
+  };
 
   const aplicarOpcoes = () => {
     if (opcoes.graficosSimples) {
@@ -133,7 +137,7 @@ export function criarAmbiente(cena, mapa, arvores, opcoes) {
     } else if (!capins.length) {
       capins = plantarCapim(cena, mapa);
     }
-    for (const agua of aguas) agua.anims[opcoes.poucaAnimacao ? 'pause' : 'resume']();
+    animarAgua();
     if (opcoes.poucaAnimacao) for (const { x, copa } of arvores) copa.x = x;
   };
   aplicarOpcoes();
@@ -142,9 +146,18 @@ export function criarAmbiente(cena, mapa, arvores, opcoes) {
     aplicarOpcoes,
     peixe: peixe?.sprite,
     atualizar(agora, delta) {
-      peixe?.nadar(agora, delta, opcoes.poucaAnimacao);
-      if (opcoes.poucaAnimacao) return; // sem vento: árvores e capim parados, nenhuma folha voando
       const vista = cena.cameras.main.worldView;
+      if (lago) { // fora da tela, a água e o peixe esperam
+        const margem = 24;
+        const naTela = lago.esquerda < vista.right + margem && lago.esquerda + lago.largura > vista.x - margem
+          && lago.topo < vista.bottom + margem && lago.topo + lago.altura > vista.y - margem;
+        if (naTela !== lagoNaTela) {
+          lagoNaTela = naTela;
+          animarAgua();
+        }
+        if (naTela) peixe?.nadar(agora, delta, opcoes.poucaAnimacao);
+      }
+      if (opcoes.poucaAnimacao) return; // sem vento: árvores e capim parados, nenhuma folha voando
       const perto = ({ x, y }) => x > vista.x - 30 && x < vista.right + 30 && y > vista.y - 10 && y < vista.bottom + 60;
       for (const arvore of arvores) {
         if (perto(arvore)) arvore.copa.x = arvore.x + vento(arvore.x, arvore.y, agora) * 3 - 1;
@@ -195,6 +208,7 @@ function criarPeixe(cena, lago) {
   const posicao = sortearDestino(null);
   if (!posicao) return null; // lago raso demais
   let destino = sortearDestino(posicao);
+  let relogio = 0; // só anda com o lago na tela: ao reaparecer, o peixe continua de onde estava
   let proximoSalto = 3500;
   let inicioSalto = -Infinity;
   let estavaNoAr = false;
@@ -209,6 +223,7 @@ function criarPeixe(cena, lago) {
   return {
     sprite,
     nadar(agora, delta, calmo) {
+      relogio += delta;
       const dx = destino.x - posicao.x;
       const dy = destino.y - posicao.y;
       const falta = Math.hypot(dx, dy);
@@ -222,12 +237,12 @@ function criarPeixe(cena, lago) {
       }
       const x = esquerda + posicao.x;
       const y = topo + posicao.y;
-      if (!calmo && agora >= proximoSalto) {
-        proximoSalto = agora + 5000 + Math.random() * 4000;
-        inicioSalto = agora;
+      if (!calmo && relogio >= proximoSalto) {
+        proximoSalto = relogio + 5000 + Math.random() * 4000;
+        inicioSalto = relogio;
         respingo.explode(7, x, y);
       }
-      const salto = (agora - inicioSalto) / SALTO;
+      const salto = (relogio - inicioSalto) / SALTO;
       const noAr = salto < 1;
       if (!noAr && estavaNoAr) respingo.explode(7, x, y); // caiu de volta
       estavaNoAr = noAr;

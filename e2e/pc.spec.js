@@ -130,11 +130,50 @@ test('o cenário se mexe e alguns goblins têm adaga ou faca', async ({ page }) 
   expect(antes.armas.filter((a) => a === 'adaga').length).toBeGreaterThan(0);
   expect(antes.armas.filter((a) => a === 'faca').length).toBeGreaterThan(0);
   expect(antes.armas).toContain('punho');
-  await expect.poll(async () => (await ler()).agua).not.toBe(antes.agua);
+  // O lago está fora da tela: só as árvores se mexem.
   await page.waitForTimeout(500);
-  const depois = await ler();
-  expect(depois.peixe).not.toEqual(antes.peixe);
-  expect(depois.copas).not.toBe(antes.copas);
+  const longe = await ler();
+  expect([longe.agua, longe.peixe]).toEqual([antes.agua, antes.peixe]);
+  expect(longe.copas).not.toBe(antes.copas);
+  const irPara = (x, y) => page.evaluate((lugar) => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.heroi.body.reset(...lugar);
+    cena.cameras.main.centerOn(...lugar);
+  }, [x, y]);
+  await irPara(460, 220); // na margem
+  await expect.poll(async () => (await ler()).agua).not.toBe(antes.agua);
+  await expect.poll(async () => (await ler()).peixe).not.toEqual(antes.peixe);
+  await irPara(120, 380);
+  await page.waitForTimeout(100);
+  const parado = await ler();
+  await page.waitForTimeout(400);
+  const ainda = await ler();
+  expect([ainda.agua, ainda.peixe]).toEqual([parado.agua, parado.peixe]);
+
+  // Depois de muito tempo longe, o peixe continua de onde estava, sem pular só porque o lago reapareceu.
+  const camadas = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    cena.atualizarGoblins = () => {};
+    let tempo = performance.now();
+    const passar = (ms, x, y) => {
+      cena.heroi.body.reset(x, y);
+      cena.cameras.main.centerOn(x, y);
+      const vistas = new Set();
+      for (let i = 0; i < ms / 16; i++) {
+        jogo.step(tempo += 16, 16);
+        vistas.add(cena.ambiente.peixe.depth);
+      }
+      return [...vistas];
+    };
+    // Na margem até acabar um salto; longe por 12 s, mais que o maior intervalo entre dois; e de volta.
+    for (let i = 0; i < 1000 && !passar(16, 460, 220).includes(-0.72); i++);
+    passar(1000, 460, 220);
+    passar(12000, 120, 380);
+    return passar(1000, 460, 220);
+  });
+  expect(camadas).toEqual([-0.8]); // no salto seria -0.72
   expect(erros).toEqual([]);
 });
 
