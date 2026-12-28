@@ -827,7 +827,7 @@ test('arco: mais força dá mais dano, alcance e precisão, e deixa o herói mai
   const graus = (flecha) => Math.round(flecha.angulo * 180 / Math.PI);
   assert.deepEqual([forcaDaCarga(0), forcaDaCarga(500), forcaDaCarga(5000)], [0, 0.5, 1]);
   assert.deepEqual([lentidaoDaCarga(0), lentidaoDaCarga(0.5), lentidaoDaCarga(1)], [1, 0.75, 0.5]);
-  assert.deepEqual([tiro(0).dano, tiro(1).dano], [6, 31]);
+  assert.deepEqual([tiro(0).dano, tiro(1).dano], [6, 34]);
   assert.deepEqual([tiro(0).resta, tiro(1).resta], [48, 112]);
   assert.deepEqual([tiro(0, false), tiro(1, false), tiro(0, true), tiro(1, true)].map(graus), [20, 10, 8, 4]);
   assert.equal(graus(tiro(0, false, 0)), -20);

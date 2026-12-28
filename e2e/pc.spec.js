@@ -700,7 +700,7 @@ test('arco: segurar carrega e deixa lento, soltar atira no cursor, e Q troca par
   expect(voando).toMatchObject({ flechas: 1, arco: false, forca: 0 });
   expect(Math.abs(voando.angulo)).toBeLessThan(0.1);
   await avancar(page, 600);
-  expect(await ler()).toMatchObject({ flechas: 0, vida: 49, dano: 20 }); // 31 de dano, e o goblin parado acordou
+  expect(await ler()).toMatchObject({ flechas: 0, vida: 46, dano: 20 }); // 34 de dano, e o goblin parado acordou
   expect((await ler()).estado).not.toBe('parado');
 
   // Um clique rápido sai fraco; a pausa com o botão seguro não atira.
