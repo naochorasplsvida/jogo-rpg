@@ -27,6 +27,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
   let espera = 0;
   let venceu = false; // nesta partida
   let vidaAtual = 0;
+  let maximaAtual = null;
 
   pintarMolduraDaVida(el('vida-moldura'));
   pintarMolduraDoXp(el('xp-moldura'));
@@ -199,17 +200,21 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     ajustandoTamanho: () => !tamanhos.hidden,
     mostrarVida(vida, maxima) {
       const barra = el('vida');
+      // Equipar ou pôr pontos muda a vida máxima: isso não é dano, e a barra só se ajusta, sem animação.
+      const mudouMaxima = maxima !== maximaAtual;
+      barra.classList.toggle('sem-animar', mudouMaxima);
       barra.setAttribute('aria-valuenow', vida);
       barra.setAttribute('aria-valuemax', maxima);
       barra.classList.toggle('baixa', vida <= maxima * 0.3);
       for (const parte of ['vida-cheia', 'vida-rastro']) el(parte).style.transform = `scaleX(${vida / maxima})`;
       pintarNumero(el('vida-texto'), `${vida} / ${maxima}`);
       pintarCoracao(el('coracao'), feridasDoCoracao(vida, maxima));
-      if (vida < vidaAtual && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
+      if (vida < vidaAtual && !mudouMaxima && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
         el('coracao').animate({ transform: ['scale(1)', 'scale(1.35)', 'scale(.9)', 'scale(1)'] }, 380);
         el('vida').animate({ transform: ['none', 'translateX(-4px)', 'translateX(3px)', 'translateX(-2px)', 'none'] }, 260);
       }
       vidaAtual = vida;
+      maximaAtual = maxima;
     },
     // `parte` vai de 0 a 1: quanto do nível já foi feito.
     mostrarXp(nivel, parte) {

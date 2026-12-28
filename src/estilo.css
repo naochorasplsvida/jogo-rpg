@@ -53,6 +53,7 @@ html, body {
 #vida-cheia { background: var(--cor); transition: transform .12s; }
 /* O pedaço perdido fica claro por um instante e depois encolhe. */
 #vida-rastro { background: #f7dfa0; transition: transform .45s ease-out .25s; }
+.sem-animar #vida-cheia, .sem-animar #vida-rastro { transition: none; }
 #placar #vida-texto { left: 54px; top: 22px; width: 134px; height: 18px; }
 #placar #coracao { left: 16px; top: 20px; width: 30px; height: 28px; }
 #xp { width: 156px; height: 30px; margin: -12px 0 0 56px; }
