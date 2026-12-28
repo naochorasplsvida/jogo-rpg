@@ -1219,3 +1219,40 @@ test('arremesso: quem só corre recebe a faca; o goblin a busca, e um golpe no a
   });
   expect(erros).toEqual([]);
 });
+
+test('arremesso do escudo: tira 10 sem atordoar, deixa sem defesa e volta com a mesma durabilidade', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    let tempo = performance.now();
+    const correr = (parar) => {
+      for (let i = 0; i < 700 && !parar(); i++) jogo.headlessStep(tempo += 16, 16);
+      return parar();
+    };
+    const goblin = cena.goblins.find(({ nomeArma, escudo }) => nomeArma === 'punho' && escudo);
+    for (const outro of cena.goblins) if (outro !== goblin) outro.body.reset(560, 60);
+    const chao = 23.5 * 16;
+    cena.heroi.body.reset(80, chao);
+    goblin.body.reset(56, chao);
+    Object.assign(goblin.lutador, { estado: 'perseguindo', viuEm: cena.agora, escudo: 40 });
+    let andar = { x: 1, y: 0 };
+    cena.entrada.direcao = () => andar;
+    Math.random = () => 0; // vai buscar
+    const voou = correr(() => cena.arremessos.length === 1);
+    const sem = { imagem: goblin.escudo, durabilidade: goblin.lutador.escudo };
+    correr(() => cena.heroi.lutador.vida < 115);
+    const vida = cena.heroi.lutador.vida;
+    const atordoado = cena.agora < cena.atordoamento.ate;
+    andar = { x: 0, y: 0 };
+    cena.opcoes.heroiInvisivel = true;
+    const pegou = correr(() => goblin.lutador.escudo > 0);
+    return { voou, sem, vida, atordoado, pegou, durabilidade: goblin.lutador.escudo, desenho: goblin.escudo?.frame.name, noChao: cena.arremessos.length };
+  });
+  expect(visto).toEqual({
+    voou: true, sem: { imagem: null, durabilidade: 0 }, vida: 105, atordoado: false, pegou: true, durabilidade: 40, desenho: 'escudo-1', noChao: 0,
+  });
+  expect(erros).toEqual([]);
+});

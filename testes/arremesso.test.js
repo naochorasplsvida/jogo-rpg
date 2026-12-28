@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ARREMESSO, buscarArma, cancelarArremesso, chaoLivre, criarArremesso, decidirBusca, mirarArremesso, perceberFuga, podeArremessar,
+  ARREMESSO, buscarArma, cancelarArremesso, chaoLivre, criarArremesso, decidirBusca, mirarArremesso, oQueArremessa, perceberFuga, podeArremessar,
   seguirArremesso,
 } from '../src/regras/arremesso.js';
 import { mapaDaFlecha, moverFlecha } from '../src/regras/arco.js';
@@ -96,4 +96,20 @@ test('arremesso: 75% vão buscar; com o herói perto lutam, e desistem depois de
   aqui = { x: lugar.x - 5, y: lugar.y };
   assert.equal(passo(30), 'pegou');
   assert.equal(passo(desiste), 'desistiu');
+});
+
+test('arremesso: primeiro a arma, depois o escudo com metade da durabilidade ou menos', () => {
+  const goblin = Object.assign(criarGoblin({ escudo: true }), { estado: 'perseguindo' });
+  assert.equal(oQueArremessa(goblin, 'faca'), 'faca');
+  assert.equal(oQueArremessa(goblin, 'punho'), null); // escudo ainda inteiro
+  goblin.escudo = goblin.escudoMaximo / 2 + 1;
+  assert.equal(oQueArremessa(goblin, 'punho'), null);
+  goblin.escudo = goblin.escudoMaximo / 2;
+  assert.equal(oQueArremessa(goblin, 'punho'), 'escudo');
+  assert.equal(oQueArremessa(goblin, 'adaga'), 'adaga');
+  goblin.escudo = 0; // quebrado, ou já arremessado
+  assert.equal(oQueArremessa(goblin, 'punho'), null);
+  goblin.escudo = 20;
+  decidirBusca(goblin, { x: 0, y: 0 }, 0, 0);
+  assert.equal(oQueArremessa(goblin, 'punho'), null); // antes vai buscar a arma
 });

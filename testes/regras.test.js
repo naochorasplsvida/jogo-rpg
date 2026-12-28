@@ -326,7 +326,7 @@ test('direção: oito desenhos, com folga para não ficar trocando entre dois vi
 
 test('goblin: com arma tira mais vida do que sem', () => {
   for (const arma of GOBLIN.armas) assert.ok(GOBLIN.dano[arma] > 0, arma);
-  assert.deepEqual(GOBLIN.dano, { punho: 10, adaga: 20, faca: 25 });
+  assert.deepEqual(GOBLIN.dano, { punho: 10, adaga: 20, faca: 25, escudo: 10 });
 });
 
 test('XP: cada nível custa mais, a sobra continua e não há limite', () => {

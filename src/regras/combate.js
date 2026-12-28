@@ -19,7 +19,8 @@ export const HEROI = {
 export const GOBLIN = {
   vida: 80,
   velocidade: 46,
-  dano: { punho: 10, adaga: 20, faca: 25 }, // conforme a arma, também no contra-golpe; o ataque normal com o escudo vale um soco
+  // Conforme a arma, também no contra-golpe; o ataque normal com o escudo vale um soco. `escudo` é o arremessado.
+  dano: { punho: 10, adaga: 20, faca: 25, escudo: 10 },
   visao: 112,
   desiste: 192, // distância em que perde o herói (12 quadrados)
   distanciaAtaque: 18,

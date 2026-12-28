@@ -1,4 +1,5 @@
-// O goblin armado arremessa a arma em quem só corre, ou corre atacando, e depois vai buscá-la ou a abandona.
+// O goblin arremessa a arma, ou o escudo já gasto, em quem só corre ou corre atacando. Depois vai buscar o que
+// arremessou ou o abandona.
 // Tempos em milissegundos, distâncias em pixels do mapa (1 quadrado = 16).
 import { cienteDoHeroi, criarRota, seguirRota } from './busca.js';
 import { TILE, centroDoTile } from './mapa.js';
@@ -17,6 +18,7 @@ export const ARREMESSO = {
   desiste: 8000, // tempo tentando chegar até a arma
   luta: 2.5 * TILE, // com o herói a esta distância, luta com socos em vez de ir buscar
   pega: 12,
+  escudo: 0.5, // só o arremessa com esta parte da durabilidade, ou menos
   some: 3000, // quanto a arma abandonada fica no chão
 };
 
@@ -28,6 +30,13 @@ export function perceberFuga(goblin, { distancia, ve, alvo, rumo }, origem, agor
     goblin.fogeDesde ??= agora;
     goblin.fugiuEm = agora;
   } else if (agora - goblin.fugiuEm > ARREMESSO.folga) goblin.fogeDesde = null;
+}
+
+// O que ele tem para arremessar agora: primeiro a arma, depois o escudo já gasto. Quem está buscando algo espera.
+export function oQueArremessa({ escudo, escudoMaximo, buscaArma }, arma) {
+  if (buscaArma) return null;
+  if (arma !== 'punho') return arma;
+  return escudo > 0 && escudo <= escudoMaximo * ARREMESSO.escudo ? 'escudo' : null;
 }
 
 export function podeArremessar(goblin, { distancia, ve }, agora) {
