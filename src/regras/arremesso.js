@@ -12,7 +12,8 @@ export const ARREMESSO = {
   distancia: { menor: 3 * TILE, maior: 5.5 * TILE },
   velocidade: 260, // por segundo, como a flecha
   alcance: 16 * TILE, // o herói continua correndo durante o aviso: menos que isso não o alcança
-  entreGoblins: 5000, // de um arremesso até o de qualquer outro goblin
+  // De um arremesso até qualquer outro, sorteado a cada vez: em média, uns 2 por minuto, sem ritmo fixo.
+  entreGoblins: { menor: 5000, maior: 40000 },
   espera: 8000, // até o mesmo goblin poder arremessar de novo
   chanceDeBuscar: 0.75,
   desiste: 8000, // tempo tentando chegar até a arma
@@ -43,6 +44,11 @@ export function podeArremessar(goblin, { distancia, ve }, agora) {
   const { fuga, distancia: { menor, maior } } = ARREMESSO;
   return goblin.estado === 'perseguindo' && ve && distancia >= menor && distancia <= maior
     && goblin.fogeDesde !== null && agora - goblin.fogeDesde >= fuga && agora >= goblin.arremessaEm;
+}
+
+export function sortearIntervalo(sorteio = Math.random()) {
+  const { menor, maior } = ARREMESSO.entreGoblins;
+  return menor + (maior - menor) * sorteio;
 }
 
 export function mirarArremesso(goblin, agora) {

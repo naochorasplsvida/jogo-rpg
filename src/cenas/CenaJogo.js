@@ -7,7 +7,7 @@ import {
 } from '../regras/arco.js';
 import {
   ARREMESSO, buscarArma, cancelarArremesso, chaoLivre, criarArremesso, decidirBusca, mirarArremesso, oQueArremessa, perceberFuga, podeArremessar,
-  seguirArremesso,
+  seguirArremesso, sortearIntervalo,
 } from '../regras/arremesso.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
@@ -527,7 +527,7 @@ export default class CenaJogo extends Phaser.Scene {
     objeto.imagem = this.add.image(0, 0, ARTE, escudo ? goblin.escudo.frame.name : arma).setRotation(escudo ? 0 : objeto.angulo);
     this.posicionarFlecha(objeto);
     this.arremessos.push(objeto);
-    this.proximoArremesso = this.agora + ARREMESSO.entreGoblins;
+    this.proximoArremesso = this.agora + sortearIntervalo();
     if (escudo) {
       lutador.escudo = 0;
       goblin.escudo.destroy();
