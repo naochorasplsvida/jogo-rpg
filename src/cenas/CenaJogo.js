@@ -999,7 +999,10 @@ export default class CenaJogo extends Phaser.Scene {
 
   // Sem direção, o personagem continua virado para onde estava.
   animar(personagem, andando, direcao) {
-    if (personagem === this.heroi) personagem.tipo = this.agora < this.socoAte ? `heroi-soco-${this.maoDoSoco}` : 'heroi';
+    if (personagem === this.heroi) {
+      const corpo = this.agora < this.socoAte ? `heroi-soco-${this.maoDoSoco}` : 'heroi';
+      personagem.tipo = this.personagem.equipados.cabeca ? corpo : `${corpo}-sem-capacete`;
+    }
     if (direcao) {
       const { x, y } = direcao;
       let espelhado = false;
