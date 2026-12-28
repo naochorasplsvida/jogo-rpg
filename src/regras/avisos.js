@@ -3,6 +3,7 @@ export const AVISO = {
   altura: 11, // do meio do goblin até o alto da barra
   comChifres: 14, // deixa um vão até a ponta deles
   barra: 3,
+  duvida: { largura: 6 }, // o "?" tem a altura do "!"
   exclamacao: { largura: 4, altura: 9, vao: 1 }, // o vão até a barra
   maximo: 20, // quanto pode subir para sair de cima dos avisos de outro goblin
 };
