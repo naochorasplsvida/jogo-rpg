@@ -103,7 +103,7 @@ export function escolherAlvo(origem, rumo, alvos, livre, arma = HEROI) {
   return naFrente || proximos[0];
 }
 
-// `casa` é em volta de onde ele passeia até ver o herói; sem ela, passeia pelo mapa todo.
+// `casa` é em volta de onde ele passeia; sem ela, passeia pelo mapa todo.
 export function criarGoblin({ escudo = false, casa = null } = {}) {
   return {
     ...criarLutador(GOBLIN.vida),

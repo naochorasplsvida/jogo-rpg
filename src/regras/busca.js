@@ -10,7 +10,7 @@ export const BUSCA = {
   passeio: {
     velocidade: 0.6, // vezes a de sempre
     descanso: { menor: 500, maior: 1500 },
-    pertoDeCasa: 8 * TILE, // os primeiros, até verem o herói
+    pertoDeCasa: 8 * TILE, // os primeiros; depois de procurar o herói, voltam para lá
     alcance: 12 * TILE, // de um descanso ao outro, para quem anda pelo mapa todo
     passos: 24, // caminho mais longo que isso: escolhe outro lugar
   },
@@ -87,7 +87,6 @@ function escolherRota(goblin, mapa, origem, agora, sorteio) {
       if (goblin.rota) pista.adiante = 0;
       return true;
     }
-    goblin.casa = null; // daqui em diante, passeia por qualquer lado
     passear(goblin, agora, sorteio);
     return false;
   }
@@ -98,7 +97,8 @@ function escolherRota(goblin, mapa, origem, agora, sorteio) {
   const distancia = Math.sqrt(sorteio()) * (goblin.casa ? pertoDeCasa : alcance);
   const { x, y } = tileEm({ x: centro.x + Math.cos(angulo) * distancia, y: centro.y + Math.sin(angulo) * distancia });
   if (mapa.solido(x, y)) return false; // sorteia outro na próxima imagem
-  goblin.rota = criarRota(mapa, centroDoTile(x, y), origem, passos, agora);
+  const voltando = goblin.casa && Math.hypot(centro.x - origem.x, centro.y - origem.y) > pertoDeCasa;
+  goblin.rota = criarRota(mapa, centroDoTile(x, y), origem, voltando ? Infinity : passos, agora);
   return true;
 }
 

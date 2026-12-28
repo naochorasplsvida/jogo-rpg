@@ -789,7 +789,7 @@ test('goblins passeiam sem travar: os primeiros perto de onde nasceram, os outro
   });
 });
 
-test('goblin com pista vai até ela, segue até 8 blocos na direção do herói e depois passeia', () => {
+test('goblin com pista vai até ela, segue até 8 blocos na direção do herói e volta a passear perto de casa', () => {
   const mapa = lerMapa();
   for (const casa of mapa.goblins) {
     for (const rumo of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }, { x: Math.SQRT1_2, y: -Math.SQRT1_2 }]) {
@@ -799,14 +799,18 @@ test('goblin com pista vai até ela, segue até 8 blocos na direção do herói 
       const ponto = { ...casa };
       let maisPerto = Infinity;
       let seguiu = 0;
-      andarBuscando(mapa, goblin, ponto, 40, sortear(3), () => {
+      let voltou = false;
+      andarBuscando(mapa, goblin, ponto, 90, sortear(3), () => {
+        const deCasa = Math.hypot(ponto.x - casa.x, ponto.y - casa.y);
+        if (goblin.estado === 'parado' && deCasa <= BUSCA.passeio.pertoDeCasa) voltou = true;
         const distancia = Math.hypot(ponto.x - alvo.x, ponto.y - alvo.y);
         maisPerto = Math.min(maisPerto, distancia);
         if (goblin.estado === 'procurando' && maisPerto <= BUSCA.chegou) seguiu = Math.max(seguiu, (ponto.x - alvo.x) * rumo.x + (ponto.y - alvo.y) * rumo.y);
       });
       assert.ok(maisPerto <= BUSCA.chegou, 'não chegou ao último lugar visto');
       assert.ok(seguiu > 3 * TILE && seguiu < 9.5 * TILE, `seguiu ${seguiu / TILE} blocos`);
-      assert.deepEqual([goblin.estado, goblin.casa], ['parado', null]);
+      assert.equal(goblin.estado, 'parado');
+      assert.ok(voltou, 'não voltou para perto de casa');
     }
   }
 });
