@@ -128,6 +128,10 @@ export function criarGoblin({ escudo = false, casa = null } = {}) {
     contra: null, // o contra-golpe que está por vir
     sangra: null, // enquanto sangra por uma flecha (ver arco.js)
     contraEm: 0, // quando pode contra-golpear de novo
+    fogeDesde: null, // desde quando o herói se afasta dele (ver arremesso.js)
+    fugiuEm: -Infinity,
+    arremessaEm: 0, // quando pode arremessar a arma de novo
+    buscaArma: null, // a arma arremessada que vai buscar
   };
 }
 
@@ -276,6 +280,8 @@ export function pensarGoblin(goblin, { distancia, ve, alvo, rumo }, agora) {
       goblin.estado = 'descansando';
       goblin.ate = agora + goblin.descanso;
       return true;
+    case 'mirando': // um arremesso (ver arremesso.js)
+      return false;
     default: // descansando, atordoado ou em guarda
       if (agora >= goblin.ate) goblin.estado = goblin.pista ? 'procurando' : 'perseguindo';
       return false;

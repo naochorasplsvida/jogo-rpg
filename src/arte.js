@@ -355,6 +355,7 @@ function pintarMenuDoBau(desenhos) {
 const FRASES_BAU = { desvendar: 'SEGURE PARA VER', pegar: 'TOQUE PARA PEGAR', vazio: 'BAÚ VAZIO', cheio: 'INVENTÁRIO CHEIO' };
 const PALAVRAS = {
   invisivel: 'INVISÍVEL', passeando: 'PASSEANDO', procurando: 'PROCURANDO', perseguindo: 'PERSEGUINDO', confuso: 'CONFUSO',
+  arma: 'BUSCANDO ARMA',
 };
 // Letras de 5 pixels de altura; nas acentuadas, o acento ocupa mais duas linhas em cima, com um vão.
 const LETRAS = {

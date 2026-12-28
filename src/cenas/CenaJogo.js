@@ -5,6 +5,10 @@ import { criarBau } from '../bau.js';
 import {
   ARCO, criarFlecha, danoNoEscudo, fazerSangrar, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha, sangrar,
 } from '../regras/arco.js';
+import {
+  ARREMESSO, buscarArma, cancelarArremesso, chaoLivre, criarArremesso, decidirBusca, mirarArremesso, perceberFuga, podeArremessar,
+  seguirArremesso,
+} from '../regras/arremesso.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
@@ -69,8 +73,9 @@ const LARGURA_DESENHO = 16; // quanto um personagem ocupa no mapa; desenhos maio
 // Tempos da defesa: o escudo vai ao encontro da espada, é empurrado para trás e volta à guarda.
 const DEFESA = { encontro: 40, recuo: 130 };
 const INVESTIDA = { ida: 75, volta: 50 }; // velocidades do goblin sem arma ao socar
+const GIRO_DO_ARREMESSO = Math.PI * 5; // por segundo
 const LINHA_DO_AVISO = 600; // quanto dura a linha entre dois goblins, com a visão deles à mostra
-const CORES_DA_ATIVIDADE = { passeando: 0xffffff, procurando: 0x7fd4ff, perseguindo: 0xff7a5c, confuso: 0xd9a6ff };
+const CORES_DA_ATIVIDADE = { passeando: 0xffffff, procurando: 0x7fd4ff, perseguindo: 0xff7a5c, confuso: 0xd9a6ff, arma: 0xffd84d };
 const QUADRADOS_VISIVEIS = 12; // no lado menor da tela
 
 export default class CenaJogo extends Phaser.Scene {
@@ -89,6 +94,8 @@ export default class CenaJogo extends Phaser.Scene {
     this.cargaDesde = null; // quando começou a puxar o arco
     this.paradoDesde = 0; // null enquanto anda
     this.flechas = [];
+    this.arremessos = []; // armas dos goblins voando ou no chão
+    this.proximoArremesso = 0; // o intervalo vale para o grupo todo
     this.chamados = []; // quem avisou quem, para mostrar
     this.tocandoSemParar = false; // o último golpe foi um toque dado assim que a espera acabou
     this.venceu = false; // depois da vitória, novos goblins aparecem e ela não se repete
@@ -269,17 +276,23 @@ export default class CenaJogo extends Phaser.Scene {
     const goblin = this.criarPersonagem('goblin', posicao);
     goblin.lutador = criarGoblin({ escudo, casa });
     goblin.empurrao = { x: 0, y: 0, ate: 0 };
-    goblin.nomeArma = arma;
+    goblin.mutacoes = [];
     goblin.arma = this.add.image(0, 0, ARTE, arma);
-    goblin.arma.setOrigin(arma === 'punho' ? 0.5 : 0.17, 0.5); // segura pelo cabo
+    this.armar(goblin, arma);
     goblin.escudo = escudo ? this.add.image(0, 0, ARTE, 'escudo-0') : null;
     goblin.golpeDeEscudo = false; // se o ataque atual é com o escudo
     goblin.defesaAte = 0; // até quando o escudo fica erguido
     goblin.golpeAte = 0;
     goblin.livre = { x: goblin.body.x, y: goblin.body.y }; // última posição fora de paredes
-    goblin.mutacoes = [];
     goblin.desenhoDoEscudo = 'escudo';
     return goblin;
+  }
+
+  armar(goblin, arma) {
+    const punho = arma === 'punho';
+    goblin.nomeArma = arma;
+    goblin.arma.setFrame(punho && goblin.mutacoes.includes('resistente') ? 'punho-resistente' : arma)
+      .setOrigin(punho ? 0.5 : 0.17, 0.5); // segura pelo cabo
   }
 
   mutar(goblin, mutacoes) {
@@ -290,7 +303,7 @@ export default class CenaJogo extends Phaser.Scene {
     goblin.tipo = ['goblin', ...mutacoes.filter((nome) => nome !== 'reforcado')].join('-'); // esta só muda o escudo
     if (!this.temDiagonais(goblin)) goblin.lado = goblin.lado.replace(/^(frente|costas)-lado$/, '$1');
     this.vestir(goblin, `${goblin.tipo}-${goblin.lado}-parado`);
-    if (goblin.nomeArma === 'punho') goblin.arma.setFrame(mutacoes.includes('resistente') ? 'punho-resistente' : 'punho');
+    this.armar(goblin, goblin.nomeArma);
   }
 
   // Depois da vitória: um goblin de cada vez, longe do herói e fora da tela. Ele vai procurar perto de onde
@@ -352,6 +365,7 @@ export default class CenaJogo extends Phaser.Scene {
         this.entrada.ataqueFeito(); // cedo demais: este toque não fica guardado
       }
       if (this.fase === 'jogando') this.moverFlechas();
+      if (this.fase === 'jogando') this.moverArremessos();
       if (this.fase === 'jogando') this.sangrarGoblins();
       if (this.fase === 'jogando') this.atualizarGoblins(); // um contra-golpe pode ter derrubado o herói
       this.nascerGoblins();
@@ -501,6 +515,59 @@ export default class CenaJogo extends Phaser.Scene {
         this.tweens.add({ targets: flecha.imagem, alpha: 0, delay: 250, duration: 250, onComplete: () => flecha.imagem.destroy() });
       }
     }
+  }
+
+  arremessar(goblin, origem, alvo) {
+    const arma = goblin.nomeArma;
+    const objeto = criarArremesso(origem, alvo, danoDoGoblin(arma, goblin.mutacoes));
+    Object.assign(objeto, { arma, dono: goblin, voando: true, someEm: Infinity });
+    objeto.imagem = this.add.image(0, 0, ARTE, arma).setRotation(objeto.angulo);
+    this.posicionarFlecha(objeto);
+    this.arremessos.push(objeto);
+    this.proximoArremesso = this.agora + ARREMESSO.entreGoblins;
+    this.armar(goblin, 'punho');
+    goblin.golpeDeEscudo = false;
+    goblin.golpeAte = this.agora + GOBLIN.golpe;
+  }
+
+  moverArremessos() {
+    for (const objeto of [...this.arremessos]) {
+      const { imagem, dono } = objeto;
+      if (objeto.voando) {
+        const fim = moverFlecha(objeto, this.passo / 1000, [pes(this.heroi)], this.mapaDaFlecha);
+        if (!this.opcoes.poucaAnimacao && !this.menosMovimento) imagem.rotation += (this.passo / 1000) * GIRO_DO_ARREMESSO;
+        this.posicionarFlecha(objeto);
+        if (fim === null) continue;
+        this.cairNoChao(objeto);
+        if (fim === 0) this.ferirHeroi(objeto.dano);
+        if (this.fase !== 'jogando') return;
+      }
+      if (objeto.someEm === Infinity && dono.lutador.buscaArma?.lugar !== objeto.lugar) objeto.someEm = this.agora + ARREMESSO.some;
+      const resta = objeto.someEm - this.agora;
+      imagem.setAlpha(Math.min(1, Math.max(0, resta / 500)));
+      if (resta <= 0) this.tirarDoChao(objeto);
+    }
+  }
+
+  // O dono decide aqui se vai buscar. Quem morreu ou desistiu a deixa no chão, e ela some.
+  cairNoChao(objeto) {
+    const { imagem, dono } = objeto;
+    objeto.voando = false;
+    objeto.lugar = chaoLivre(this.mapa, objeto);
+    imagem.setPosition(objeto.lugar.x, objeto.lugar.y).setAngle(20).setDepth(objeto.lugar.y - 6);
+    if (dono.lutador.vida > 0) decidirBusca(dono.lutador, objeto.lugar, this.agora);
+  }
+
+  tirarDoChao(objeto) {
+    objeto.imagem.destroy();
+    this.arremessos.splice(this.arremessos.indexOf(objeto), 1);
+  }
+
+  pegarDoChao(goblin) {
+    const objeto = this.arremessos.find(({ lugar }) => lugar && lugar === goblin.lutador.buscaArma.lugar);
+    goblin.lutador.buscaArma = null;
+    this.armar(goblin, objeto.arma);
+    this.tirarDoChao(objeto);
   }
 
   // Não empurra nem interrompe o goblin: só tira vida.
@@ -680,7 +747,7 @@ export default class CenaJogo extends Phaser.Scene {
   // Fica acima da barra de vida e do "!", e por baixo dos dois se subirem mais por causa de outro goblin.
   mostrarCritico({ x, y, mutacoes, lutador }) {
     const barra = mutacoes.includes('firme') ? AVISO.comChifres : AVISO.altura;
-    const exclama = lutador.estado === 'preparando' ? AVISO.exclamacao.altura + AVISO.exclamacao.vao : 0;
+    const exclama = this.parteDoAviso(lutador) !== null ? AVISO.exclamacao.altura + AVISO.exclamacao.vao : 0;
     const aviso = this.add.image(Math.round(x), Math.round(y) - barra - exclama - 3, ARTE, 'critico').setOrigin(0.5, 1).setDepth(9999.7);
     const calmo = this.opcoes.poucaAnimacao || this.menosMovimento;
     this.tweens.add({
@@ -754,6 +821,7 @@ export default class CenaJogo extends Phaser.Scene {
       return;
     }
     goblin.piscarAte = this.agora + 90;
+    cancelarArremesso(goblin.lutador);
     if (firme) return;
     atordoar(goblin.lutador, this.agora);
     const distancia = Math.hypot(alvo.x - origem.x, alvo.y - origem.y) || 1;
@@ -775,6 +843,7 @@ export default class CenaJogo extends Phaser.Scene {
       targets: goblin, alpha: 0, angle: 90, duration: 350, onComplete: () => goblin.destroy(),
     });
     goblin.palavra?.destroy();
+    goblin.lutador.buscaArma = null;
     if (!this.opcoes.heroiInvisivel) this.ganharXp(xpDoGoblin(goblin.mutacoes));
     if (this.goblins.length === 0 && this.subidaDesde === null && !this.venceu) this.terminar('vitoria');
   }
@@ -858,6 +927,10 @@ export default class CenaJogo extends Phaser.Scene {
       if (goblin.lutador.estado === 'preparando' && antes !== 'preparando') {
         goblin.golpeDeEscudo = atacaComEscudo(goblin.lutador, goblin.nomeArma !== 'punho');
       }
+      perceberFuga(goblin.lutador, visao, origem, this.agora);
+      if (seguirArremesso(goblin.lutador, visao.ve, this.agora)) this.arremessar(goblin, origem, alvo);
+      else if (goblin.nomeArma !== 'punho' && this.agora >= this.proximoArremesso && podeArremessar(goblin.lutador, visao, this.agora)
+        && !this.goblins.some(({ lutador }) => lutador.estado === 'mirando')) mirarArremesso(goblin.lutador, this.agora);
       const jaAvisou = goblin.lutador.contra?.avisou;
       const perto = visao.ve && visao.distancia <= HEROI.alcance;
       const contraGolpeou = seguirContraGolpe(goblin.lutador, { insiste: this.atacandoSemParar(), perto }, this.agora);
@@ -881,7 +954,7 @@ export default class CenaJogo extends Phaser.Scene {
           if (ouviu && this.opcoes.mostrarVisao) this.chamados.push({ de: goblin, para: outro, ate: this.agora + LINHA_DO_AVISO });
         }
       }
-      this.moverGoblin(goblin, origem, alvo);
+      this.moverGoblin(goblin, origem, alvo, visao);
     }
   }
 
@@ -894,11 +967,12 @@ export default class CenaJogo extends Phaser.Scene {
   // Quanto já passou do "!", de 0 a 1, no ataque normal ou no contra-golpe. Devolve null sem "!".
   parteDoAviso({ estado, ate, contra }) {
     if (estado === 'preparando') return Math.min(1, 1 - (ate - this.agora) / GOBLIN.preparo);
+    if (estado === 'mirando') return Math.min(1, 1 - (ate - this.agora) / ARREMESSO.aviso);
     if (contra?.avisou) return Phaser.Math.Clamp(1 - (contra.ate - this.agora) / CONTRA.aviso, 0, 1);
     return null;
   }
 
-  moverGoblin(goblin, origem, alvo) {
+  moverGoblin(goblin, origem, alvo, { distancia: ateHeroi, ve } = {}) {
     if (this.agora < goblin.empurrao.ate) {
       goblin.golpeAte = 0; // levar um golpe interrompe o ataque
       this.mover(goblin, goblin.empurrao.x, goblin.empurrao.y);
@@ -913,7 +987,7 @@ export default class CenaJogo extends Phaser.Scene {
       this.animar(goblin, longe, frente);
       return;
     }
-    if (goblin.lutador.estado === 'preparando' || this.agora < goblin.golpeAte) {
+    if (['preparando', 'mirando'].includes(goblin.lutador.estado) || this.agora < goblin.golpeAte) {
       const frente = { x: Math.cos(goblin.mira), y: Math.sin(goblin.mira) };
       let avanco = 0;
       if (goblin.nomeArma === 'punho' && this.agora < goblin.golpeAte) {
@@ -931,10 +1005,19 @@ export default class CenaJogo extends Phaser.Scene {
     }
     let destino = null;
     const ciente = cienteDoHeroi(goblin.lutador);
-    if (!ciente) {
-      const { ponto, calculou } = buscar(
-        goblin.lutador, { mapa: this.mapa, origem, folga: FOLGA, podeCalcular: this.podeCalcular }, this.agora,
-      );
+    const caminho = { mapa: this.mapa, origem, folga: FOLGA, podeCalcular: this.podeCalcular };
+    let busca = null;
+    if (goblin.lutador.buscaArma && ['perseguindo', 'procurando', 'parado'].includes(goblin.lutador.estado)) {
+      busca = buscarArma(goblin.lutador, { ...caminho, distancia: ateHeroi, ve }, this.agora);
+      if (busca === 'pegou') this.pegarDoChao(goblin);
+      if (busca === 'desistiu') goblin.lutador.buscaArma = null;
+    }
+    const indo = Boolean(busca?.ponto !== undefined && goblin.lutador.buscaArma);
+    if (indo) {
+      destino = busca.ponto;
+      if (busca.calculou) this.podeCalcular = false;
+    } else if (!ciente) {
+      const { ponto, calculou } = buscar(goblin.lutador, caminho, this.agora);
       destino = ponto;
       if (calculou) this.podeCalcular = false;
     } else if (emGuarda || goblin.lutador.estado === 'perseguindo') {
@@ -950,9 +1033,9 @@ export default class CenaJogo extends Phaser.Scene {
       this.animar(goblin, false);
       return;
     }
-    if (!ciente) goblin.mira = Math.atan2(dy, dx); // olha para onde anda
+    if (!ciente || indo) goblin.mira = Math.atan2(dy, dx); // olha para onde anda
     const velocidade = velocidadeDoGoblin(goblin.mutacoes) * (this.defendendo(goblin) ? ESCUDO.velocidade : 1)
-      * (goblin.lutador.estado === 'parado' ? BUSCA.passeio.velocidade : 1);
+      * (goblin.lutador.estado === 'parado' && !indo ? BUSCA.passeio.velocidade : 1);
     this.mover(goblin, (dx / distancia) * velocidade, (dy / distancia) * velocidade);
     this.animar(goblin, true, { x: dx, y: dy });
   }

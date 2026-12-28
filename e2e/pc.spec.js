@@ -1148,3 +1148,74 @@ test('a barra de força fica abaixo do arco e da flecha em todos os ângulos, se
   expect(medidas.barras).toBe(1);
   expect(medidas.menor).toBeGreaterThanOrEqual(0);
 });
+
+test('arremesso: quem só corre recebe a faca; o goblin a busca, e um golpe no aviso cancela', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    let tempo = performance.now();
+    const passar = () => jogo.headlessStep(tempo += 16, 16);
+    // Corre até `parar()` ou um limite de tempo.
+    const correr = (parar) => {
+      for (let i = 0; i < 700 && !parar(); i++) passar();
+      return parar();
+    };
+    cena.opcoes.mostrarVisao = true;
+    for (const outro of cena.goblins.slice(1)) outro.body.reset(560, 60);
+    const goblin = cena.goblins.find(({ nomeArma }) => nomeArma === 'faca');
+    const [primeiro] = cena.goblins;
+    if (goblin !== primeiro) primeiro.body.reset(560, 90);
+    const chao = 23.5 * 16;
+    const largada = () => {
+      cena.heroi.body.reset(80, chao);
+      goblin.body.reset(56, chao);
+      Object.assign(goblin.lutador, { estado: 'perseguindo', viuEm: cena.agora, fogeDesde: null, arremessaEm: 0 });
+      cena.proximoArremesso = 0;
+      cena.heroi.lutador.vida = 115;
+      passar();
+    };
+    let andar = { x: 1, y: 0 };
+    cena.entrada.direcao = () => andar;
+    Math.random = () => 0.5; // vai buscar
+
+    largada();
+    const mirou = correr(() => goblin.lutador.estado === 'mirando');
+    const exclama = cena.parteDoAviso(goblin.lutador) !== null;
+    const voou = correr(() => cena.arremessos.length === 1);
+    const semArma = goblin.nomeArma;
+    const acertou = correr(() => cena.heroi.lutador.vida < 115);
+    const vida = cena.heroi.lutador.vida;
+    andar = { x: 0, y: 0 };
+    cena.opcoes.heroiInvisivel = true; // o herói não atrapalha a busca
+    const buscando = correr(() => goblin.palavra.frame.name === 'palavra-arma');
+    const pegou = correr(() => goblin.nomeArma === 'faca');
+    const noChao = cena.arremessos.length;
+    cena.opcoes.heroiInvisivel = false;
+
+    andar = { x: 1, y: 0 };
+    largada();
+    correr(() => goblin.lutador.estado === 'mirando');
+    cena.ferirGoblin(goblin, { x: 0, y: chao }, { x: goblin.x, y: goblin.y });
+    for (let i = 0; i < 60; i++) passar(); // mais que o aviso inteiro
+    const cancelou = cena.arremessos.length === 0 && goblin.nomeArma === 'faca';
+
+    // Abandonada, a arma some.
+    Math.random = () => 0.9;
+    largada();
+    correr(() => cena.arremessos.length === 1);
+    const caiu = correr(() => cena.arremessos[0]?.lugar);
+    andar = { x: 0, y: 0 };
+    const sumiu = correr(() => cena.arremessos.length === 0);
+    return {
+      mirou, exclama, voou, semArma, acertou, vida, buscando, pegou, noChao, cancelou, caiu: Boolean(caiu), sumiu, depois: goblin.nomeArma,
+    };
+  });
+  expect(visto).toEqual({
+    mirou: true, exclama: true, voou: true, semArma: 'punho', acertou: true, vida: 90, buscando: true, pegou: true, noChao: 0,
+    cancelou: true, caiu: true, sumiu: true, depois: 'punho',
+  });
+  expect(erros).toEqual([]);
+});
