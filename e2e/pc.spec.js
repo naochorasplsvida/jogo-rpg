@@ -141,6 +141,10 @@ test('o cenário se mexe e alguns goblins têm adaga ou faca', async ({ page }) 
 test('goblins atacam com movimento, e a arma volta para a mão', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  // Ninguém passeia: ao lado do lugar onde cada goblin nasceu, o herói sempre cabe.
+  await page.evaluate(() => {
+    for (const { lutador } of window.jogo.scene.getScene('jogo').goblins) Object.assign(lutador, { rota: null, descansaAte: Infinity });
+  });
   // Põe o herói ao lado de cada tipo de goblin e grava a arma quadro a quadro.
   for (const tipo of ['adaga', 'faca', 'punho']) {
     const quadros = await page.evaluate(async (nome) => {

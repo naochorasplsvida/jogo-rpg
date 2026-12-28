@@ -1075,6 +1075,41 @@ test('inventário: equipa e desequipa com dois toques, e recusa o espaço errado
   await expect(casa(page, 'Arma: Espada')).toBeVisible();
 });
 
+test('equipar item que muda a vida máxima ajusta a barra sem animar; dano de verdade continua animado', async ({ page }) => {
+  await abrirInventario(page);
+  await page.evaluate(() => {
+    window.animacoes = [];
+    document.querySelector('#vida').addEventListener('transitionrun', ({ target }) => window.animacoes.push(target.id));
+    const animar = Element.prototype.animate;
+    Element.prototype.animate = function (...dados) {
+      if (['vida', 'coracao'].includes(this.id)) window.animacoes.push(this.id);
+      return animar.apply(this, dados);
+    };
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.heroi.lutador.vida = 50;
+    cena.interface.mostrarVida(50, 100);
+  });
+  const lerAnimacoes = async () => {
+    await page.waitForTimeout(100);
+    return page.evaluate(() => window.animacoes.splice(0).toSorted());
+  };
+  const dano = ['coracao', 'vida', 'vida-cheia', 'vida-rastro'];
+  expect(await lerAnimacoes()).toEqual(dano);
+  await page.waitForTimeout(800); // a barra termina de encolher
+
+  await tocar(casa(page, 'Mochila 3: Capacete'));
+  await tocar(casa(page, 'Cabeça: vazio'));
+  await expect(page.locator('#vida')).toHaveAttribute('aria-valuemax', '106');
+  expect(await lerAnimacoes()).toEqual([]);
+  await tocar(casa(page, 'Cabeça: Capacete'));
+  await tocar(casa(page, 'Mochila 20: vazio'));
+  await expect(page.locator('#vida')).toHaveAttribute('aria-valuemax', '100');
+  expect(await lerAnimacoes()).toEqual([]);
+
+  await page.evaluate(() => window.jogo.scene.getScene('jogo').ferirHeroi(10));
+  expect(await lerAnimacoes()).toEqual(dano);
+});
+
 test('inventário: arrastar equipa e desequipa, e um arraste cortado devolve o item', async ({ page }, { project }) => {
   await abrirInventario(page);
   const toque = project.name !== 'pc';

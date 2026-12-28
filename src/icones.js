@@ -89,13 +89,17 @@ export const ICONES = {
   ],
 };
 
+// Desenhos pequenos da página ficam na memória comum. Na da placa de vídeo, cada um vira uma camada separada,
+// e dezenas delas derrubam o FPS em celulares simples.
+export const contextoLeve = (tela) => tela.getContext('2d', { willReadFrequently: true });
+
 // Cada ponto do desenho ocupa `escala` pixels da página.
 export function criarIcone(nome, escala = 2) {
   const tela = document.createElement('canvas');
   tela.width = tela.height = 16;
   tela.style.width = tela.style.height = `${16 * escala}px`;
   tela.setAttribute('aria-hidden', 'true');
-  const ctx = tela.getContext('2d');
+  const ctx = contextoLeve(tela);
   ICONES[nome].forEach((linha, y) => [...linha].forEach((letra, x) => {
     if (letra === '.') return;
     ctx.fillStyle = CORES[letra];
