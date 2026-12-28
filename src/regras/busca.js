@@ -35,6 +35,12 @@ export function receberPista(goblin, alvo, rumo = null) {
   if (goblin.estado !== 'atordoado') goblin.estado = 'procurando'; // atordoado, começa depois
 }
 
+// Apanhou sem saber do herói: estranha, com o "?", e vai ver de onde o golpe veio.
+export function estranhar(goblin, lugar, agora) {
+  receberPista(goblin, lugar);
+  goblin.duvidaAte = agora + BUSCA.duvida;
+}
+
 // Devolve true no instante em que o goblin avisa os outros. Só avisa quem vê o herói agora; com pista,
 // ele ainda não o percebeu: é o caso de quem uma flecha atordoou de surpresa.
 export function gritar(goblin, agora) {
@@ -44,7 +50,7 @@ export function gritar(goblin, agora) {
 }
 
 // Só ouve quem não está ocupado: nem lutando, nem seguindo outra pista. `distancia` é até quem gritou.
-// Não mostra o "?", que é só de quem perdeu o herói.
+// Não mostra o "?", que é só de quem perdeu o herói ou apanhou sem saber dele.
 export function ouvir(goblin, distancia, lugar) {
   if (goblin.estado !== 'parado' || distancia > SOM.alcance) return;
   receberPista(goblin, lugar());

@@ -5,7 +5,7 @@ import { ENCOSTADO, RAIO_TRONCO, contornarTroncos, criarDesvio, pararNosGoblins,
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
-import { BUSCA, SOM, buscar, gritar, ouvir, receberPista, sortearPista } from '../src/regras/busca.js';
+import { BUSCA, SOM, buscar, estranhar, gritar, ouvir, receberPista, sortearPista } from '../src/regras/busca.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
 import {
@@ -834,6 +834,9 @@ test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem
   assert.deepEqual(ouve(perto, 7 * TILE), ['procurando', 0]);
   assert.deepEqual(perto.pista.alvo, { x: 5, y: 5 });
   assert.equal(gritar(perto, 5000), false); // quem só ouviu não repassa
+  const atingido = criarGoblin(); // por uma flecha de surpresa
+  estranhar(atingido, { x: 7, y: 7 }, 1000);
+  assert.deepEqual([atingido.estado, atingido.pista.alvo, atingido.duvidaAte], ['procurando', { x: 7, y: 7 }, 1000 + BUSCA.duvida]);
   assert.deepEqual(ouve(criarGoblin(), 7 * TILE + 1), ['parado', 0]);
   assert.deepEqual(ouve(cacando(), 10), ['perseguindo', 0]);
   const comPista = criarGoblin();
