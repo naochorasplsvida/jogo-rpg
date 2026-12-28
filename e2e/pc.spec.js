@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { HEROI } from '../src/regras/combate.js';
-import { irAoBau, lerBau, abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo, pararRelogio } from './ajuda.js';
+import { avancar, equiparArco, irAoBau, lerBau, abrir, conferirToqueAntecipado, lerEstado, maisPerto, rumo, pararRelogio } from './ajuda.js';
 
 // Segura exatamente as teclas pedidas, soltando as outras.
 function criarTeclado(page) {
@@ -610,6 +610,117 @@ test('a tecla E abre o baú só de perto, e o ponto amarelo aparece e some com a
   await page.keyboard.up('w');
   const { heroi } = await lerEstado(page);
   expect(heroi.y).toBeGreaterThan(96);
+  expect(erros).toEqual([]);
+});
+
+test('baú: segurar desvenda, outro clique pega, a partida não para e o menu some de longe', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await irAoBau(page, 24);
+  await expect.poll(async () => (await lerBau(page)).cor).toBe('amarelo');
+  await page.waitForTimeout(700); // a câmera chega
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await lerBau(page)).menu).toBe(true);
+  const { agora } = await page.evaluate(() => ({ agora: window.jogo.scene.getScene('jogo').agora }));
+  const arco = async () => (await lerBau(page)).espacos.find(({ item }) => item === 'arco');
+  let alvo = await arco();
+  await page.mouse.click(alvo.x, alvo.y); // rápido demais para desvendar
+  await page.waitForTimeout(150);
+  expect((await arco()).visto).toBe(false);
+  await page.mouse.down();
+  await expect.poll(async () => (await arco()).visto).toBe(true);
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  expect((await arco()).item).toBe('arco'); // soltar não pega
+  expect((await lerEstado(page)).golpeando).toBe(false);
+  expect(await page.evaluate(() => window.jogo.scene.getScene('jogo').agora)).toBeGreaterThan(agora + 500);
+
+  // De longe, some; de volta, só reaparece ao abrir, com o arco ainda à vista e o ponto branco.
+  await irAoBau(page, 50);
+  await expect.poll(async () => (await lerBau(page)).menu).toBe(false);
+  await expect.poll(async () => { const b = await lerBau(page); return b.ponto && b.cor; }).toBe('branco');
+  await irAoBau(page, 24);
+  await page.waitForTimeout(700);
+  expect((await lerBau(page)).menu).toBe(false);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await lerBau(page)).menu).toBe(true);
+  const abridor = page.locator('#abrir-personagem');
+  await expect(abridor).not.toHaveClass(/com-item-novo/);
+  alvo = await arco();
+  expect(alvo.visto).toBe(true);
+  await page.mouse.click(alvo.x, alvo.y);
+  await expect.poll(arco).toBe(undefined);
+  await expect(abridor).toHaveClass(/com-item-novo/);
+  await irAoBau(page, 50);
+  await page.waitForTimeout(400);
+  expect((await lerBau(page)).semPonto).toBe(true);
+
+  await page.keyboard.press('i');
+  await expect(abridor).toHaveClass(/com-item-novo/); // ainda na guia Status
+  await page.getByRole('tab', { name: 'Inventário' }).click();
+  await expect(abridor).not.toHaveClass(/com-item-novo/);
+  await expect(page.getByRole('button', { name: 'Mochila 5: Arco', exact: true })).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
+test('arco: segurar carrega e deixa lento, soltar atira no cursor, e Q troca para a espada', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await equiparArco(page);
+  const ler = () => page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const { heroi, flechas, arco, atributos } = cena;
+    return {
+      forca: cena.forcaDoArco(), flechas: flechas.length, angulo: flechas[0]?.angulo, arco: arco.visible,
+      veloz: heroi.body.velocity.length() / atributos.velocidade, vida: cena.goblins[0].lutador.vida, estado: cena.goblins[0].lutador.estado, dano: atributos.dano,
+    };
+  });
+  const alvo = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const { worldView, zoom } = cena.cameras.main;
+    const [goblin] = cena.goblins;
+    return { x: (goblin.x - worldView.x) * zoom, y: (goblin.y - worldView.y) * zoom };
+  });
+  await page.mouse.move(alvo.x, alvo.y);
+  await page.mouse.down();
+  await avancar(page, 500);
+  expect(await ler()).toMatchObject({ flechas: 0, arco: true, vida: 80 });
+  expect((await ler()).forca).toBeCloseTo(0.5, 1);
+  await avancar(page, 700);
+  expect((await ler()).forca).toBe(1);
+  await page.keyboard.down('a');
+  await avancar(page, 50);
+  expect((await ler()).veloz).toBeCloseTo(0.5, 2);
+  await page.keyboard.up('a');
+  await avancar(page, 200);
+  await page.mouse.up();
+  await avancar(page, 20);
+  const voando = await ler();
+  expect(voando).toMatchObject({ flechas: 1, arco: false, forca: 0 });
+  expect(Math.abs(voando.angulo)).toBeLessThan(0.1);
+  await avancar(page, 600);
+  expect(await ler()).toMatchObject({ flechas: 0, vida: 53, dano: 20 }); // 27 de dano, e o goblin parado acordou
+  expect((await ler()).estado).not.toBe('parado');
+
+  // Um clique rápido sai fraco; a pausa com o botão seguro não atira.
+  await page.mouse.click(alvo.x, alvo.y);
+  await avancar(page, 20);
+  expect((await ler()).flechas).toBe(1);
+  await avancar(page, 1000);
+  await page.mouse.down();
+  await avancar(page, 300);
+  await page.keyboard.press('i');
+  await page.mouse.up();
+  await page.keyboard.press('i');
+  await avancar(page, 50);
+  expect(await ler()).toMatchObject({ flechas: 0, forca: 0 });
+
+  await page.keyboard.press('q');
+  await avancar(page, 20);
+  expect((await ler()).dano).toBe(26);
+  await page.mouse.click(alvo.x, alvo.y);
+  await avancar(page, 20);
+  expect((await lerEstado(page)).golpeando).toBe(true);
   expect(erros).toEqual([]);
 });
 

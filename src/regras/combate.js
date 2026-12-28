@@ -91,13 +91,13 @@ export function golpeAcerta(origem, angulo, alvo, { alcance, abertura }) {
 }
 
 // O alvo sem obstáculo no meio para onde o herói se vira no toque, ou undefined. Vale o mais perto;
-// se a espada já alcança algum na direção em que o jogador anda (rumo), a escolha dele vem antes.
-export function escolherAlvo(origem, rumo, alvos, livre) {
+// se a arma já alcança algum na direção em que o jogador anda (rumo), a escolha dele vem antes.
+export function escolherAlvo(origem, rumo, alvos, livre, arma = HEROI) {
   const distancia = ({ x, y }) => Math.hypot(x - origem.x, y - origem.y);
   const proximos = alvos
-    .filter((alvo) => distancia(alvo) <= HEROI.mira && livre(alvo))
+    .filter((alvo) => distancia(alvo) <= arma.mira && livre(alvo))
     .sort((a, b) => distancia(a) - distancia(b));
-  const naFrente = (rumo.x || rumo.y) && proximos.find((alvo) => golpeAcerta(origem, Math.atan2(rumo.y, rumo.x), alvo, HEROI));
+  const naFrente = (rumo.x || rumo.y) && proximos.find((alvo) => golpeAcerta(origem, Math.atan2(rumo.y, rumo.x), alvo, arma));
   return naFrente || proximos[0];
 }
 

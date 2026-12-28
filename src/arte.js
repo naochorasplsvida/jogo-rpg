@@ -1,5 +1,7 @@
 // Arte provisória, desenhada em código para este projeto (sem arquivos de terceiros).
 // Cada letra dos desenhos é um pixel; "." é transparente.
+import { ICONES } from './icones.js';
+import { ITENS, iconeDe } from './regras/itens.js';
 import { ALTURA_MURO, TILE } from './regras/mapa.js';
 import goblinParado from '../arte/goblin/goblin-32.png';
 import goblinAndando from '../arte/goblin/goblin-32-andar.png';
@@ -17,7 +19,7 @@ const DIRECAO_NA_FOLHA = { lado: 0, 'frente-lado': 1, frente: 2, costas: 6, 'cos
 
 export const CORES = {
   T: '#66717f', n: '#43241a', q: '#375c1f',
-  k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
+  L: '#c98a57', k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', r: '#b3263a', b: '#3c62a8', y: '#f0c14b',
   f: '#eab98f', m: '#6b3a2a', M: '#a8693f', g: '#7cb342', G: '#4b7d2b', w: '#ffffff',
 };
 
@@ -171,6 +173,34 @@ const ESCUDOS_REFORCADOS = [
   ['...kkkk...', '..kssssk..', '.kswmMmSk.', 'kswMmMmmSk', 'ksMMmMmmSk', 'ksMMwsmmSk', 'ksMMmMmwSk', '.ksMmMwSk.', '..kSSSSk..', '...kkkk...'],
   ['...kk.k...', '..ksskSk..', '.kswmkmSk.', 'kswMkkmmSk', 'ksMMmkmmSk', 'kskMwkmmkk', 'ksMkmkkwSk', '.ksMkkwSk.', '..kSkSSk..', '...k.kk...'],
 ];
+// Arco do herói: corda solta, no meio e no fim. A flecha aponta para a direita, como ele.
+const ARCOS = [
+  [
+    '.................', '.................', '........k........', '.......kyk.......', '........wMk......',
+    '........wkMk.....', '........w.kMk....', '........w.kmk....', '........w.kmk....', '........w.kmk....',
+    '........w.kMk....', '........wkMk.....', '........wMk......', '.......kyk.......', '........k........',
+    '.................', '.................',
+  ],
+  [
+    '.................', '.................', '........k........', '.......kyk.......', '.......wkMk......',
+    '.......w.kMk.....', '......w...kMk....', '......w...kmk....', '.....w....kmk....', '......w...kmk....',
+    '......w...kMk....', '.......w.kMk.....', '.......wkMk......', '.......kyk.......', '........k........',
+    '.................', '.................',
+  ],
+  [
+    '.................', '.................', '.................', '.......kk........', '......kyMk.......',
+    '......wkkMk......', '....ww...kMk.....', '...w......kmk....', '..w.......kmk....', '...w......kmk....',
+    '....ww...kMk.....', '......wkkMk......', '......kyyk.......', '.......kk........', '.................',
+    '.................', '.................',
+  ],
+];
+const FLECHA = [
+  '.kk........k..',
+  'krrkkkkkkkksk.',
+  '.kwMMMMMMMMssk',
+  'krrkkkkkkkksk.',
+  '.kk........k..',
+];
 // Estrelas em volta da cabeça do herói atordoado, em dois quadros.
 const TONTO = [
   ['........y........', '.......ywy.......', '.y......y......y.', 'ywy...........ywy', '.y.............y.'],
@@ -237,7 +267,58 @@ const BAU_ABERTO = [
 ];
 const CORES_BAU = { k: '#1a1423', s: '#d5dbe3', S: '#8d99ab', M: '#a8693f', m: '#6b3a2a', L: '#c98a57', n: '#43241a', e: '#241318', y: '#f0c14b', Y: '#a8692a' };
 const PONTO_INTERACAO = ['.yy.', 'ywyy', 'yyyo', '.oo.']; // sem contorno, para não chamar atenção
-const CORES_PONTO = { w: '#fff3b0', y: '#f5d565', o: '#d9b04a' };
+const CORES_PONTO = { w: '#fff3b0', y: '#f5d565', o: '#d9b04a' }; // nunca aberto
+const CORES_PONTO_ABERTO = { w: '#ffffff', y: '#f0f0f4', o: '#c3c5cf' }; // já aberto e ainda com item
+
+// Menu do baú, em pixels do mapa: os espaços, a barra que enche ao desvendar e a frase.
+export const MENU_BAU = {
+  largura: 80, altura: 43, casa: 20, passo: 24,
+  casas: { x: 6, y: 10 }, barra: { x: 6, y: 5, largura: 68, altura: 2 }, frase: 30,
+};
+function pintarMenuDoBau(desenhos) {
+  const { largura, altura, casa, barra } = MENU_BAU;
+  const quadros = (ctx, w, h, ...cores) => cores.forEach((cor, i) => {
+    ctx.fillStyle = cor;
+    ctx.fillRect(i, i, w - i * 2, h - i * 2);
+  });
+  const fundo = novaTela(desenhos, 'menu-bau', largura, altura + 4);
+  quadros(fundo, largura, altura, '#1a1423', '#dba53c', '#1a1423', '#3b2a3f');
+  fundo.fillStyle = '#1a1423';
+  fundo.fillRect(barra.x - 1, barra.y - 1, barra.largura + 2, barra.altura + 2);
+  for (let i = 0; i < 4; i++) { // a ponta para o baú
+    fundo.fillStyle = '#1a1423';
+    fundo.fillRect(largura / 2 - 4 + i, altura - 1 + i, 8 - i * 2, 2);
+    fundo.fillStyle = '#dba53c';
+    if (i < 3) fundo.fillRect(largura / 2 - 3 + i, altura - 2 + i, 6 - i * 2, 1);
+  }
+  for (const [nome, borda] of [['casa-fechada', '#a8692a'], ['casa-item', '#ffd84d'], ['casa-vazia', '#54425a']]) {
+    const ctx = novaTela(desenhos, nome, casa, casa);
+    quadros(ctx, casa, casa, '#1a1423', borda, '#2a1e30');
+    if (nome !== 'casa-fechada') continue;
+    ctx.fillStyle = '#8b7a90';
+    ['.www.', 'w...w', '....w', '..ww.', '..w..', '.....', '..w..'].forEach((linha, y) => [...linha].forEach((letra, x) => {
+      if (letra === 'w') ctx.fillRect(x + 7, y + 6, 1, 1);
+    }));
+  }
+  for (const [nome, frase] of Object.entries(FRASES_BAU)) pintarAviso(desenhos, `frase-${nome}`, escrever(frase));
+}
+const FRASES_BAU = { desvendar: 'SEGURE PARA VER', pegar: 'TOQUE PARA PEGAR', vazio: 'BAÚ VAZIO', cheio: 'INVENTÁRIO CHEIO' };
+// Letras de 5 pixels de altura; nas acentuadas, o acento ocupa mais duas linhas em cima, com um vão.
+const LETRAS = {
+  A: '.w./w.w/www/w.w/w.w', B: 'ww./w.w/ww./w.w/ww.', C: '.ww/w../w../w../.ww', E: 'www/w../ww./w../www',
+  G: '.ww/w../w.w/w.w/.ww', H: 'w.w/w.w/www/w.w/w.w', I: 'w/w/w/w/w', N: 'w..w/ww.w/w.ww/w..w/w..w', O: 'www/w.w/w.w/w.w/www',
+  P: 'ww./w.w/ww./w../w..', Q: 'www/w.w/w.w/www/..w', R: 'ww./w.w/ww./w.w/w.w', S: '.ww/w../.w./..w/ww.', T: 'www/.w./.w./.w./.w.',
+  U: 'w.w/w.w/w.w/w.w/www', V: 'w.w/w.w/w.w/w.w/.w.', Z: 'www/..w/.w./w../www', ' ': '../../../../..',
+};
+function escrever(texto) {
+  const letras = [...texto].map((letra) => {
+    const [base, acento] = letra.normalize('NFD');
+    const linhas = LETRAS[base].split('/');
+    const vazia = '.'.repeat(linhas[0].length);
+    return [...(acento ? ['..w', '.w.'] : [vazia, vazia]), vazia, ...linhas];
+  });
+  return letras[0].map((_, y) => letras.map((linhas) => linhas[y]).join('.'));
+}
 
 export const ARTE = 'arte';
 
@@ -284,6 +365,8 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarMuros(desenhos, simples);
   pintarContornos(desenhos);
   pintar(desenhos, 'espada', ESPADA);
+  pintarQuadros(desenhos, 'arco', ARCOS, CORES);
+  pintar(desenhos, 'flecha', FLECHA);
   pintar(desenhos, 'adaga', ADAGA);
   pintar(desenhos, 'faca', FACA);
   pintar(desenhos, 'punho', PUNHO);
@@ -296,7 +379,10 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarQuadros(desenhos, 'peixe', PEIXE, CORES_PEIXE);
   pintar(desenhos, 'bau-fechado', BAU_FECHADO, CORES_BAU);
   pintar(desenhos, 'bau-aberto', BAU_ABERTO, CORES_BAU);
-  pintar(desenhos, 'ponto-interacao', PONTO_INTERACAO, CORES_PONTO);
+  pintar(desenhos, 'ponto-amarelo', PONTO_INTERACAO, CORES_PONTO);
+  pintar(desenhos, 'ponto-branco', PONTO_INTERACAO, CORES_PONTO_ABERTO);
+  pintarMenuDoBau(desenhos);
+  for (const item of Object.keys(ITENS)) pintar(desenhos, `item-${item}`, ICONES[iconeDe(item)]);
   pintarQuadros(desenhos, 'peixe-fundo', ondularPeixe(), CORES_PEIXE_FUNDO);
   pintarQuadros(desenhos, 'capim', CAPIM, CORES_CAPIM);
   pintar(desenhos, 'folha', ['.w', 'ww', 'w.']);

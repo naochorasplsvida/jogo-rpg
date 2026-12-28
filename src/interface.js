@@ -1,9 +1,11 @@
 // Barra de vida, contador e painéis em HTML, por cima do jogo.
 import { PADRAO, TAMANHO } from './configuracoes.js';
 import { ligarGuias } from './guias.js';
+import { criarIcone } from './icones.js';
 import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNumero } from './hud.js';
 import { parteDoPeso } from './regras/mutacoes.js';
 import { AJUSTES, avisosDosAjustes, chanceSemArma } from './regras/nascimento.js';
+import { ITENS, iconeDe } from './regras/itens.js';
 import { feridasDoCoracao } from './regras/progresso.js';
 
 const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
@@ -223,6 +225,15 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       if (subiu && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
         numero.animate({ transform: ['scale(1)', 'scale(1.7)', 'scale(1)'] }, 400);
       }
+    },
+    // `item` é a arma que entra ao trocar; null esconde o botão.
+    mostrarTroca(item) {
+      const trocar = el('trocar');
+      trocar.hidden = !item;
+      if (!item || trocar.dataset.item === item) return;
+      trocar.dataset.item = item;
+      trocar.setAttribute('aria-label', `Trocar para ${ITENS[item].nome}`);
+      trocar.replaceChildren(criarIcone(iconeDe(item)));
     },
     mostrarGoblins(quantos) {
       el('goblins').setAttribute('aria-label', `Goblins: ${quantos}`);

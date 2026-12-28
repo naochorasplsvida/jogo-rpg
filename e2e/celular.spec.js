@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { irAoBau, lerBau, abrir, avancar, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, pararRelogio, rumo } from './ajuda.js';
+import { equiparArco, irAoBau, lerBau, abrir, avancar, conferirToqueAntecipado, lerDirecional, lerEstado, maisPerto, pararRelogio, rumo } from './ajuda.js';
 
 test('anda e ataca ao mesmo tempo com dois dedos', async ({ page }, info) => {
   const erros = await abrir(page);
@@ -527,5 +527,51 @@ test('tocar no baú de perto abre sem atacar nem andar; arrastar o dedo sobre el
   const depois = await lerEstado(page);
   expect(depois.golpeando).toBe(false);
   expect([depois.heroi.x, depois.heroi.y]).toEqual([antes.heroi.x, antes.heroi.y]);
+  expect(erros).toEqual([]);
+});
+
+test('no toque: segurar um espaço do baú não anda, e o arco mira sozinho e se troca pelo botão', async ({ page }, info) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).tap();
+  const cdp = await page.context().newCDPSession(page);
+  const tocar = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await irAoBau(page, 24);
+  await page.waitForTimeout(900);
+  const { tela } = await lerBau(page);
+  await page.touchscreen.tap(tela.x, tela.y);
+  await expect.poll(async () => (await lerBau(page)).menu).toBe(true);
+  const antes = await lerEstado(page);
+  const [espaco] = (await lerBau(page)).espacos; // o da esquerda fica sobre a área do direcional
+  await tocar('touchStart', { x: espaco.x, y: espaco.y });
+  await tocar('touchMove', { x: espaco.x + 6, y: espaco.y });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `test-results/${info.project.name}-bau.png` });
+  await expect.poll(async () => (await lerBau(page)).espacos[0].visto).toBe(true);
+  await tocar('touchEnd');
+  const depois = await lerEstado(page);
+  expect([depois.heroi.x, depois.heroi.y, depois.golpeando]).toEqual([antes.heroi.x, antes.heroi.y, false]);
+  // Com o menu aberto, dá para fugir: outro dedo anda, e ele some.
+  await tocar('touchStart', { x: 100, y: 300 });
+  await tocar('touchMove', { x: 100, y: 345 });
+  await expect.poll(async () => (await lerBau(page)).menu).toBe(false);
+  await tocar('touchEnd');
+
+  const trocar = page.locator('#trocar');
+  await expect(trocar).toBeHidden();
+  await page.evaluate(() => { const c = window.jogo.scene.getScene('jogo'); c.heroi.body.reset(c.mapa.heroi.x, c.mapa.heroi.y); });
+  await equiparArco(page);
+  await expect(trocar).toBeVisible();
+  const [a, t] = [await page.locator('#atacar').boundingBox(), await trocar.boundingBox()];
+  expect(t.y + t.height).toBeLessThan(a.y);
+  expect(t.width).toBeGreaterThanOrEqual(48);
+  await tocar('touchStart', { x: a.x + 40, y: a.y + 40 });
+  await avancar(page, 1100);
+  await tocar('touchEnd');
+  await avancar(page, 700);
+  expect(await page.evaluate(() => window.jogo.scene.getScene('jogo').goblins[0].lutador.vida)).toBe(53);
+  await trocar.tap();
+  await avancar(page, 20);
+  await expect(trocar).toHaveAttribute('aria-label', 'Trocar para Arco');
+  expect(await page.evaluate(() => window.jogo.scene.getScene('jogo').atributos.dano)).toBe(26);
   expect(erros).toEqual([]);
 });
