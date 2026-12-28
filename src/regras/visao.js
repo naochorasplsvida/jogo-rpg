@@ -1,3 +1,5 @@
+import { cienteDoHeroi } from './busca.js';
+
 // Quem faz paredes e árvores ficarem transparentes, e quanto da parede se abre.
 export const VISAO = {
   distancia: 48, // 3 blocos, cerca de 3 metros: o herói percebe o goblin
@@ -8,7 +10,7 @@ export const VISAO = {
 
 // O herói sempre revela. O goblin só revela enquanto persegue ou se está perto do herói.
 export function goblinRevela(estado, distancia) {
-  return estado !== 'parado' || distancia <= VISAO.distancia;
+  return cienteDoHeroi({ estado }) || distancia <= VISAO.distancia;
 }
 
 // Posições, na lista de blocos lado a lado, dos `quantos` mais próximos de x.

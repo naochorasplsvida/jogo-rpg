@@ -6,7 +6,7 @@ RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primei
 
 ## Como jogar
 
-Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo. Durante o **!**, o goblin pode defender, continuar o ataque ou errar a defesa. Quem ataca sem parar o deixa em guarda, defendendo tudo até o escudo quebrar, e leva contra-golpes: o **!** laranja é curto demais para desviar, então pare de atacar um pouco. Pelas costas ele não consegue defender, nem se acabou de se virar. O herói não passa por dentro dos goblins: dê a volta e, se um grupo fechar o caminho, derrube um para sair. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
+Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Se você sumir por 2 segundos ou se afastar 12 quadrados, ele mostra um **?**, vai até onde o viu, segue mais um pouco na direção em que você ia e depois passeia pelo mapa. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo. Durante o **!**, o goblin pode defender, continuar o ataque ou errar a defesa. Quem ataca sem parar o deixa em guarda, defendendo tudo até o escudo quebrar, e leva contra-golpes: o **!** laranja é curto demais para desviar, então pare de atacar um pouco. Pelas costas ele não consegue defender, nem se acabou de se virar. O herói não passa por dentro dos goblins: dê a volta e, se um grupo fechar o caminho, derrube um para sair. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
 
 | | PC | Celular |
 |---|---|---|
@@ -47,6 +47,7 @@ Toda mudança aceita na `main` roda os testes de regras, gera o jogo e o publica
 - `src/regras/mapa.js`: o mapa, desenhado em texto.
 - `src/regras/combate.js`: vida, dano, velocidade, tempos, escudo e o contra-golpe.
 - `src/regras/arco.js`: carga, dano, alcance, desvio, lentidão, espera, perfuração e sangramento do arco, e o voo da flecha.
+- `src/regras/busca.js`: o goblin sem o herói à vista: quanto tempo se lembra dele, até onde procura e como passeia.
 - `src/regras/nascimento.js`: goblins que aparecem depois da vitória: de quanto em quanto tempo, com quais armas e escudos, quantos e onde. As chances e o tempo também mudam em Configurações > Desenvolvimento.
 - `src/regras/mutacoes.js`: mutações dos goblins: o que cada uma muda, sorteio e XP a mais. As chances ficam em `nascimento.js`.
 - `src/regras/progresso.js`: XP por goblin, custo de cada nível, cura ao subir e quando o coração piora.

@@ -32,6 +32,18 @@ export function calcularDistancias(mapa, alvo) {
   return distancias;
 }
 
+// Quantos quadrados faltam até o alvo, ou -1 se não houver caminho.
+export function passosAte(mapa, distancias, origem) {
+  const { x, y } = tileEm(origem);
+  const aqui = distancias[y * mapa.largura + x];
+  if (aqui >= 0 || mapa.fechado(x, y)) return aqui ?? -1;
+  const perto = VIZINHOS // encostado em um tronco
+    .filter(([dx, dy]) => cantoLivre(mapa, x, y, dx, dy))
+    .map(([dx, dy]) => distancias[(y + dy) * mapa.largura + x + dx])
+    .filter((distancia) => distancia >= 0);
+  return perto.length ? Math.min(...perto) + 1 : -1;
+}
+
 // Centro do próximo quadrado no caminho até o alvo, ou null se não houver caminho.
 // Se o alvo está encostado em uma árvore, o último passo é ele mesmo: o centro ali é o tronco.
 export function proximoPasso(mapa, distancias, origem, alvo) {

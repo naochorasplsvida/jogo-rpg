@@ -209,6 +209,7 @@ test('o herói contorna um tronco ao andar contra ele', async ({ page }) => {
 // Coloca o herói e, se pedido, um goblin atrás da parede de baixo das ruínas, à direita da porta.
 const paredes = (page, { heroi, goblin, estado = 'parado' }) => page.evaluate(([h, g, e]) => {
   const cena = window.jogo.scene.getScene('jogo');
+  for (const { lutador } of cena.goblins) Object.assign(lutador, { pista: null, rota: null, descansaAte: Infinity, viuEm: cena.agora }); // ninguém passeia
   cena.heroi.lutador.protegidoAte = Infinity;
   cena.heroi.body.reset(h.x, h.y);
   cena.goblins.forEach((outro, i) => {
@@ -336,7 +337,7 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
   await page.screenshot({ path: 'test-results/pc-inicio.png' });
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   await jogar(page, { atacar: true, ate: (e) => e.goblins.length < 7 || e.fase === 'fim' });
-  await expect(page.locator('#goblins')).toHaveAccessibleName('Goblins: 6');
+  await expect(page.locator('#goblins')).toHaveAccessibleName(/^Goblins: [0-6]$/); // com dois juntos, um golpe pode derrubar ambos
   await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' || e.goblins.some((g) => g.vida < 80) });
   await page.screenshot({ path: 'test-results/pc-combate.png' });
   await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' });
@@ -825,5 +826,52 @@ test('a arte guardada do goblin comum, de 32 px, continua funcionando quando lig
   expect(visto.mutante.slice(0, 2)).toEqual([16, 16]);
   expect(visto.mutante.slice(2)).toEqual(visto.comum.slice(2));
   expect(visto.quadro).toBe('goblin-agil-costas-parado');
+  expect(erros).toEqual([]);
+});
+
+test('goblin: perde o herói de vista, mostra o "?", procura onde o viu e depois passeia', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    for (const outro of cena.goblins.splice(1)) outro.destroy();
+    const [goblin] = cena.goblins;
+    const { lutador } = goblin;
+    let tempo = performance.now();
+    const passar = (ms, cada = () => {}) => {
+      for (let i = 0; i < ms / 16; i++) {
+        cena.heroi.lutador.vida = 100;
+        jogo.step(tempo += 16, 16);
+        cada();
+      }
+    };
+    const por = (quem, x, y) => quem.body.reset(x, y);
+    const historia = [];
+    const anotar = () => { if (historia.at(-1) !== lutador.estado) historia.push(lutador.estado); };
+    // Campo aberto no sul do mapa.
+    por(goblin, 200, 372);
+    por(cena.heroi, 290, 372);
+    passar(300, anotar);
+    const percebeu = lutador.estado;
+    por(cena.heroi, 600, 372); // longe demais
+    passar(50, anotar);
+    const perdeu = { estado: lutador.estado, duvida: lutador.duvidaAte > cena.agora };
+    passar(1600);
+    const semDuvida = lutador.duvidaAte <= cena.agora;
+    por(cena.heroi, 40, 40);
+    const passeios = new Set();
+    passar(60_000, () => {
+      anotar();
+      if (lutador.estado === 'parado' && lutador.rota) passeios.add(lutador.rota);
+    });
+    return { percebeu, perdeu, semDuvida, historia, passeios: passeios.size };
+  });
+  expect(visto.percebeu).toBe('perseguindo');
+  expect(visto.perdeu).toEqual({ estado: 'procurando', duvida: true });
+  expect(visto.semDuvida).toBe(true);
+  expect(visto.historia.slice(0, 3)).toEqual(['perseguindo', 'procurando', 'parado']);
+  expect(visto.passeios).toBeGreaterThan(3);
   expect(erros).toEqual([]);
 });

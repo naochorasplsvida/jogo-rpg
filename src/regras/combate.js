@@ -1,3 +1,5 @@
+import { BUSCA, cienteDoHeroi, receberPista } from './busca.js';
+
 // Números do combate. Tempos em milissegundos, distâncias em pixels do mapa (1 quadrado = 16).
 export const HEROI = {
   vida: 100,
@@ -18,7 +20,7 @@ export const GOBLIN = {
   velocidade: 46,
   dano: { punho: 10, adaga: 20, faca: 25 }, // conforme a arma, também no contra-golpe; o ataque normal com o escudo vale um soco
   visao: 112,
-  desiste: 190, // distância em que para de perseguir
+  desiste: 192, // distância em que perde o herói (12 quadrados)
   distanciaAtaque: 18,
   alcance: 25,
   preparo: 420, // aviso antes do golpe: é a chance de o jogador recuar
@@ -101,13 +103,18 @@ export function escolherAlvo(origem, rumo, alvos, livre, arma = HEROI) {
   return naFrente || proximos[0];
 }
 
-// `cacador` já nasce atrás do herói e nunca desiste.
-export function criarGoblin({ escudo = false, cacador = false } = {}) {
+// `casa` é em volta de onde ele passeia até ver o herói; sem ela, passeia pelo mapa todo.
+export function criarGoblin({ escudo = false, casa = null } = {}) {
   return {
     ...criarLutador(GOBLIN.vida),
-    estado: cacador ? 'perseguindo' : 'parado',
+    estado: 'parado', // sem saber do herói: descansa ou passeia (ver busca.js)
     ate: 0,
-    cacador,
+    casa,
+    descansaAte: 0,
+    pista: null, // aonde vai procurar o herói
+    rota: null,
+    viuEm: -Infinity, // quando viu o herói pela última vez
+    duvidaAte: 0, // enquanto mostra o "?"
     descanso: GOBLIN.descanso,
     firmeza: 0, // chance de não perder o ataque ao ser atingido durante o "!"
     escudo: escudo ? ESCUDO.durabilidade : 0,
@@ -125,7 +132,7 @@ export function criarGoblin({ escudo = false, cacador = false } = {}) {
 // O goblin vê cada golpe do herói por perto, mesmo os que não o alcançam. Depois de alguns seguidos,
 // larga o que estava fazendo e fica em guarda.
 export function perceberGolpe(goblin, agora) {
-  if (!goblin.escudo || goblin.estado === 'parado') return;
+  if (!goblin.escudo || !cienteDoHeroi(goblin)) return;
   const { golpes, intervalo, guarda } = ESCUDO.insistencia;
   goblin.golpesVistos = agora - goblin.ultimoVisto <= intervalo ? goblin.golpesVistos + 1 : 1;
   goblin.ultimoVisto = agora;
@@ -243,15 +250,18 @@ export function atordoar(goblin, agora) {
 }
 
 // Decide o que o goblin faz neste instante. Devolve true no momento em que o golpe sai.
-// visao = { distancia até o herói, ve: se não há obstáculo no meio }
-export function pensarGoblin(goblin, { distancia, ve }, agora) {
+// visao = { distancia até o herói, ve: se não há obstáculo no meio, alvo: onde ele está, rumo: para onde anda }
+export function pensarGoblin(goblin, { distancia, ve, alvo, rumo }, agora) {
+  if (ve && distancia <= (cienteDoHeroi(goblin) ? GOBLIN.desiste : GOBLIN.visao)) goblin.viuEm = agora;
   switch (goblin.estado) {
     case 'parado':
-      if (ve && distancia <= GOBLIN.visao) goblin.estado = 'perseguindo';
+    case 'procurando':
+      if (goblin.viuEm === agora) Object.assign(goblin, { estado: 'perseguindo', pista: null, rota: null, duvidaAte: 0 });
       return false;
     case 'perseguindo':
-      if (distancia > GOBLIN.desiste && !goblin.cacador) {
-        goblin.estado = 'parado';
+      if (distancia > GOBLIN.desiste || agora - goblin.viuEm >= BUSCA.memoria) {
+        receberPista(goblin, alvo, rumo);
+        goblin.duvidaAte = agora + BUSCA.duvida;
       } else if (ve && distancia <= GOBLIN.distanciaAtaque) {
         goblin.estado = 'preparando';
         goblin.ate = agora + GOBLIN.preparo;
@@ -263,7 +273,7 @@ export function pensarGoblin(goblin, { distancia, ve }, agora) {
       goblin.ate = agora + goblin.descanso;
       return true;
     default: // descansando, atordoado ou em guarda
-      if (agora >= goblin.ate) goblin.estado = 'perseguindo';
+      if (agora >= goblin.ate) goblin.estado = goblin.pista ? 'procurando' : 'perseguindo';
       return false;
   }
 }

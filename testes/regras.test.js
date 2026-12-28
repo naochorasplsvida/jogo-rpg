@@ -5,6 +5,7 @@ import { ENCOSTADO, RAIO_TRONCO, contornarTroncos, criarDesvio, pararNosGoblins,
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
+import { BUSCA, buscar, receberPista, sortearPista } from '../src/regras/busca.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
 import {
@@ -26,6 +27,8 @@ import {
   contraGolpearComEscudo, escolherAlvo, estaDeFrente, golpeAcerta, olhar, pensarGoblin, perceberGolpe, planejarContraGolpe,
   reagir, seguirContraGolpe, sofrerDano,
 } from '../src/regras/combate.js';
+
+const cacando = (opcoes) => ({ ...criarGoblin(opcoes), estado: 'perseguindo', viuEm: 0 });
 
 test('mapa: todo goblin alcança o herói e nenhum o vê no começo', () => {
   const mapa = lerMapa();
@@ -226,7 +229,7 @@ test('goblin: levar um golpe interrompe o ataque; longe demais, ele desiste', ()
   pensarGoblin(goblin, { distancia: 10, ve: true }, 50 + GOBLIN.atordoado);
   assert.equal(goblin.estado, 'perseguindo');
   pensarGoblin(goblin, { distancia: GOBLIN.desiste + 1, ve: true }, 1000);
-  assert.equal(goblin.estado, 'parado');
+  assert.equal(goblin.estado, 'procurando');
 });
 
 test('transparência: goblin parado e longe não revela; perseguindo ou perto, sim', () => {
@@ -349,7 +352,7 @@ test('progresso: aceita o que um dia for guardado e ignora dados estragados', ()
 });
 
 test('escudo: defende, espera 0,8 s, aguenta 130 de dano e quebra', () => {
-  const goblin = criarGoblin({ escudo: true, cacador: true });
+  const goblin = cacando({ escudo: true });
   assert.equal(goblin.escudo, 130);
   assert.equal(reagir(goblin, 1000, 0), 'defende');
   aparar(goblin, 20, 1000);
@@ -364,7 +367,7 @@ test('escudo: defende, espera 0,8 s, aguenta 130 de dano e quebra', () => {
   }
   assert.equal(aparados, 7);
   assert.equal(goblin.escudo, 0);
-  assert.equal(reagir(criarGoblin({ cacador: true }), 0), 'erra'); // sem escudo
+  assert.equal(reagir(cacando(), 0), 'erra'); // sem escudo
 });
 
 test('escudo: durante o "!", o goblin defende, continua o ataque ou erra', () => {
@@ -385,7 +388,7 @@ test('escudo: durante o "!", o goblin defende, continua o ataque ou erra', () =>
 });
 
 test('escudo: ataques sem parar deixam o goblin em guarda até pararem ou o escudo quebrar', () => {
-  const goblin = criarGoblin({ escudo: true, cacador: true });
+  const goblin = cacando({ escudo: true });
   const perto = { distancia: 15, ve: true };
   perceberGolpe(goblin, 0);
   perceberGolpe(goblin, 600);
@@ -402,13 +405,13 @@ test('escudo: ataques sem parar deixam o goblin em guarda até pararem ou o escu
   aparar(goblin, 20, 5000);
   assert.deepEqual([goblin.escudo, goblin.estado], [0, 'perseguindo']);
 
-  const calmo = criarGoblin({ escudo: true, cacador: true });
+  const calmo = cacando({ escudo: true });
   for (const agora of [0, 600, 1200]) perceberGolpe(calmo, agora);
   pensarGoblin(calmo, perto, 1200 + ESCUDO.insistencia.guarda);
   assert.equal(calmo.estado, 'perseguindo'); // o herói parou
   for (const agora of [5000, 6000, 7000, 8000]) perceberGolpe(calmo, agora);
   assert.equal(calmo.estado, 'perseguindo'); // golpes espaçados não contam
-  const sem = criarGoblin({ cacador: true });
+  const sem = cacando();
   for (const agora of [0, 600, 1200]) perceberGolpe(sem, agora);
   assert.equal(sem.estado, 'perseguindo');
 });
@@ -451,7 +454,7 @@ test('movimento: o herói para no goblin, desliza de lado e sempre consegue se a
 });
 
 const emGuarda = () => {
-  const goblin = criarGoblin({ escudo: true, cacador: true });
+  const goblin = cacando({ escudo: true });
   for (const agora of [0, 600, 1200]) perceberGolpe(goblin, agora);
   return goblin;
 };
@@ -500,7 +503,7 @@ test('contra-golpe: não sai para quem parou de atacar, está longe ou quebrou a
   seguirContraGolpe(soltou, segurando, 1700);
   seguirContraGolpe(soltou, { insiste: false, perto: true }, 1800 + CONTRA.folga);
   assert.equal(soltou.contra, null);
-  const calmo = criarGoblin({ escudo: true, cacador: true });
+  const calmo = cacando({ escudo: true });
   planejarContraGolpe(calmo, false, 0, [0, 0, 0]);
   assert.equal(calmo.contra, null); // fora da guarda
 });
@@ -599,7 +602,7 @@ test('avisos sobre os goblins: não encostam nos chifres nem uns nos outros', ()
 
 test('Firme: em metade das vezes, apanhar no "!" não cancela o ataque', () => {
   for (const escudo of [false, true]) {
-    const goblin = criarGoblin({ escudo, cacador: true });
+    const goblin = cacando({ escudo });
     goblin.estado = 'preparando';
     assert.equal(reagir(goblin, 0, 0.99, true, 0), 'erra'); // sem a mutação
     mutar(goblin, ['firme']);
@@ -698,10 +701,125 @@ test('goblins novos nascem longe, fora da tela, em chão livre e com caminho at�
   }
 });
 
-test('goblin caçador vem de qualquer distância', () => {
-  const goblin = criarGoblin({ cacador: true });
-  pensarGoblin(goblin, { distancia: 600, ve: false }, 0);
+test('goblin: perde o herói depois de 2 s sem ver ou a 12 blocos, e vai procurar onde o perdeu', () => {
+  const ver = (ve, distancia, agora, goblin) => pensarGoblin(goblin, { distancia, ve, alvo: { x: agora, y: 0 }, rumo: { x: 1, y: 0 } }, agora);
+  const goblin = criarGoblin();
+  ver(true, 100, 1000, goblin);
   assert.equal(goblin.estado, 'perseguindo');
+  ver(false, 100, 2999, goblin);
+  assert.equal(goblin.estado, 'perseguindo'); // ainda se lembra
+  ver(false, 100, 3000, goblin);
+  assert.equal(goblin.estado, 'procurando');
+  assert.deepEqual(goblin.pista.alvo, { x: 3000, y: 0 });
+  assert.equal(goblin.duvidaAte, 3000 + BUSCA.duvida);
+  ver(true, 111, 3100, goblin); // reviu: larga a pista
+  assert.deepEqual([goblin.estado, goblin.pista, goblin.duvidaAte], ['perseguindo', null, 0]);
+  ver(true, GOBLIN.desiste, 3200, goblin);
+  assert.equal(goblin.estado, 'perseguindo');
+  ver(true, GOBLIN.desiste + 1, 3300, goblin);
+  assert.equal(goblin.estado, 'procurando');
+  ver(true, 150, 3400, goblin); // quem já o perdeu só o percebe a 7 blocos
+  assert.equal(goblin.estado, 'procurando');
+});
+
+test('goblin atingido sem saber do herói vai ver de onde veio a flecha, depois de se recuperar', () => {
+  const goblin = criarGoblin();
+  atordoar(goblin, 0);
+  receberPista(goblin, { x: 50, y: 60 });
+  assert.equal(goblin.estado, 'atordoado');
+  pensarGoblin(goblin, { distancia: 150, ve: false }, GOBLIN.atordoado);
+  assert.equal(goblin.estado, 'procurando');
+  assert.deepEqual(goblin.pista.alvo, { x: 50, y: 60 });
+});
+
+// Anda como no jogo, sem outros goblins. `visitar` recebe cada passo.
+function andarBuscando(mapa, goblin, ponto, segundos, sorteio, visitar) {
+  const desvio = criarDesvio();
+  const dt = 1 / 60;
+  for (let i = 0; i < segundos * 60; i++) {
+    const { ponto: destino } = buscar(goblin, { mapa, origem: { ...ponto }, folga: 5, podeCalcular: true }, i * 1000 * dt, sorteio);
+    if (destino) {
+      const distancia = Math.hypot(destino.x - ponto.x, destino.y - ponto.y) || 1;
+      const rapidez = GOBLIN.velocidade * (goblin.estado === 'parado' ? BUSCA.passeio.velocidade : 1);
+      const v = contornarTroncos(ponto, {
+        x: ((destino.x - ponto.x) / distancia) * rapidez, y: ((destino.y - ponto.y) / distancia) * rapidez,
+      }, mapa.troncos, dt, desvio);
+      ponto.x += v.x * dt;
+      ponto.y += v.y * dt;
+    }
+    const { x, y } = tileEm(ponto);
+    assert.ok(!mapa.fechado(x, y), `entrou em ${x},${y}`);
+    visitar?.(i, Boolean(destino));
+  }
+}
+const sortear = (semente) => () => { // sempre a mesma sequência
+  semente = (semente * 16807) % 2147483647;
+  return semente / 2147483647;
+};
+
+test('goblins passeiam sem travar: os primeiros perto de onde nasceram, os outros pelo mapa todo', () => {
+  const mapa = lerMapa();
+  mapa.goblins.forEach((casa, n) => {
+    for (const comCasa of [true, false]) {
+      const goblin = criarGoblin({ casa: comCasa ? casa : null });
+      const ponto = { ...casa };
+      const lugares = new Set();
+      let longe = 0;
+      let parado = 0;
+      let maiorParada = 0;
+      let andou = 0;
+      let antes = { ...ponto };
+      andarBuscando(mapa, goblin, ponto, 180, sortear(n * 100 + 7), (i) => {
+        longe = Math.max(longe, Math.hypot(ponto.x - casa.x, ponto.y - casa.y));
+        const { x, y } = tileEm(ponto);
+        lugares.add(`${x},${y}`);
+        if (ponto.x === antes.x && ponto.y === antes.y) parado++;
+        else {
+          andou++;
+          parado = 0;
+        }
+        maiorParada = Math.max(maiorParada, parado);
+        antes = { ...ponto };
+      });
+      assert.ok(maiorParada < 4 * 60, `${n}: parado por ${maiorParada / 60} s`);
+      assert.ok(andou > 90 * 60 * 0.8, `${n}: andou só ${andou / 60} s`);
+      assert.ok(lugares.size > (comCasa ? 25 : 60), `${n}: só ${lugares.size} quadrados`);
+      if (!comCasa) assert.ok(longe > BUSCA.passeio.pertoDeCasa);
+    }
+  });
+});
+
+test('goblin com pista vai até ela, segue até 8 blocos na direção do herói e depois passeia', () => {
+  const mapa = lerMapa();
+  for (const casa of mapa.goblins) {
+    for (const rumo of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }, { x: Math.SQRT1_2, y: -Math.SQRT1_2 }]) {
+      const goblin = criarGoblin({ casa });
+      const alvo = mapa.heroi;
+      receberPista(goblin, alvo, rumo);
+      const ponto = { ...casa };
+      let maisPerto = Infinity;
+      let seguiu = 0;
+      andarBuscando(mapa, goblin, ponto, 40, sortear(3), () => {
+        const distancia = Math.hypot(ponto.x - alvo.x, ponto.y - alvo.y);
+        maisPerto = Math.min(maisPerto, distancia);
+        if (goblin.estado === 'procurando' && maisPerto <= BUSCA.chegou) seguiu = Math.max(seguiu, (ponto.x - alvo.x) * rumo.x + (ponto.y - alvo.y) * rumo.y);
+      });
+      assert.ok(maisPerto <= BUSCA.chegou, 'não chegou ao último lugar visto');
+      assert.ok(seguiu > 3 * TILE && seguiu < 9.5 * TILE, `seguiu ${seguiu / TILE} blocos`);
+      assert.deepEqual([goblin.estado, goblin.casa], ['parado', null]);
+    }
+  }
+});
+
+test('a pista de quem nasce depois fica a até 5 blocos do herói, em chão com caminho', () => {
+  const mapa = lerMapa();
+  const distancias = calcularDistancias(mapa, mapa.heroi);
+  for (const sorteio of [0, 0.3, 0.6, 0.999]) {
+    const pista = sortearPista(mapa, distancias, mapa.heroi, sorteio);
+    const { x, y } = tileEm(pista);
+    assert.ok(Math.hypot(pista.x - mapa.heroi.x, pista.y - mapa.heroi.y) <= 5 * TILE);
+    assert.ok(distancias[y * mapa.largura + x] >= 0 && !mapa.solido(x, y));
+  }
 });
 
 test('status: sem pontos, o herói é o de sempre; cada ponto confirmado muda os números', () => {
