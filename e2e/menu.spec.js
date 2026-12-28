@@ -262,7 +262,7 @@ test('o diagnóstico mede 10 segundos, congela o resultado e não deixa nada lig
   await tocar(botao(page, 'Configurações'));
   await tocar(opcao(page, 'Esconder direcional'));
   await expect(page.locator('#diagnostico')).toContainText('direcional escondido');
-  expect(await lerDirecional(page)).toBeNull();
+  await expect.poll(() => lerDirecional(page)).toBeNull();
   await tocar(opcao(page, 'Diagnóstico'));
   await expect(page.locator('#diagnostico')).toHaveCount(0);
   if (info.project.name === 'celular') await expect.poll(() => lerDirecional(page)).not.toBeNull(); // sem o painel, ele volta
@@ -552,6 +552,8 @@ test('os primeiros goblins e os novos nascem com as mutações escolhidas', asyn
   await tocar(botao(page, 'Pronto'));
   await tocar(botao(page, 'Voltar'));
   await tocar(botao(page, 'Jogar'));
+  // Os lugares de nascimento dependem de um cálculo da primeira imagem da partida.
+  await page.waitForFunction(() => window.jogo.scene.getScene('jogo').distancias);
   await pararRelogio(page);
   await avancar(page, 50);
   const visto = await page.evaluate(() => {

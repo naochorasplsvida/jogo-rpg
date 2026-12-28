@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { ARTE, MARGEM, carregarFolhas, criarTexturas, pintarChao } from '../arte.js';
 import { criarAmbiente, criarTexturasDaAgua } from '../ambiente.js';
 import { criarBau } from '../bau.js';
-import { ARCO, criarFlecha, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha } from '../regras/arco.js';
+import {
+  ARCO, criarFlecha, danoNoEscudo, fazerSangrar, forcaDaCarga, lentidaoDaCarga, mapaDaFlecha, moverFlecha, sangrar,
+} from '../regras/arco.js';
 import { desenharSoNaVista } from '../vista.js';
 import { ALTURA_MURO, TILE, lerMapa } from '../regras/mapa.js';
 import { desenhoDoSetor, setorDe } from '../regras/direcao.js';
@@ -328,6 +330,7 @@ export default class CenaJogo extends Phaser.Scene {
         this.entrada.ataqueFeito(); // cedo demais: este toque não fica guardado
       }
       if (this.fase === 'jogando') this.moverFlechas();
+      if (this.fase === 'jogando') this.sangrarGoblins();
       if (this.fase === 'jogando') this.atualizarGoblins(); // um contra-golpe pode ter derrubado o herói
       this.nascerGoblins();
       this.atualizarSubida();
@@ -478,8 +481,20 @@ export default class CenaJogo extends Phaser.Scene {
     }
   }
 
+  // Não empurra nem interrompe o goblin: só tira vida.
+  sangrarGoblins() {
+    for (const goblin of [...this.goblins]) {
+      const dano = sangrar(goblin.lutador, this.agora);
+      if (!dano || !sofrerDano(goblin.lutador, dano, this.agora)) continue;
+      this.faiscas.setParticleTint(0xb3263a);
+      this.faiscas.explode(this.opcoes.poucaAnimacao ? 1 : 3, goblin.x, goblin.y + 2);
+      if (goblin.lutador.vida <= 0) this.derrotarGoblin(goblin);
+      if (this.fase !== 'jogando') return;
+    }
+  }
+
   // Vale a posição de onde a flecha saiu: o herói pode ter andado desde então.
-  acertarFlecha({ origem, interrompe, ...golpe }, goblin) {
+  acertarFlecha({ origem, interrompe, podeSangrar, ...golpe }, goblin) {
     const { lutador } = goblin;
     const alvo = pes(goblin);
     if (Math.hypot(alvo.x - origem.x, alvo.y - origem.y) <= ESCUDO.insistencia.distancia) perceberGolpe(lutador, this.agora);
@@ -487,8 +502,11 @@ export default class CenaJogo extends Phaser.Scene {
     const reacao = reagir(lutador, this.agora, Math.random(), deFrente);
     const { dano, critico } = sortearGolpe(golpe);
     if (critico) this.mostrarCritico(goblin);
-    if (reacao === 'defende') this.aparar(goblin, dano, origem, alvo);
-    else if (sofrerDano(lutador, dano, this.agora)) this.ferirGoblin(goblin, origem, alvo, reacao === 'continua' || !interrompe);
+    if (reacao === 'defende') this.aparar(goblin, danoNoEscudo(dano), origem, alvo);
+    else if (sofrerDano(lutador, dano, this.agora)) {
+      if (podeSangrar) fazerSangrar(lutador, this.agora);
+      this.ferirGoblin(goblin, origem, alvo, reacao === 'continua' || !interrompe);
+    }
     if (lutador.estado === 'parado') lutador.estado = 'perseguindo'; // agora sabe de onde veio
   }
 
@@ -1007,6 +1025,11 @@ export default class CenaJogo extends Phaser.Scene {
         this.avisos.fillStyle(0x1a1423).fillRect(esquerda, topo, largura, 3);
         this.avisos.fillStyle(0xd8404f);
         this.avisos.fillRect(esquerda + 1, topo + 1, ((largura - 2) * lutador.vida) / lutador.vidaMaxima, 1);
+        if (lutador.sangra) { // uma gota ao lado da barra
+          const gota = esquerda + largura + 1;
+          this.avisos.fillStyle(0x1a1423).fillRect(gota + 1, topo - 2, 2, 1).fillRect(gota, topo - 1, 4, 4);
+          this.avisos.fillStyle(0xff4557).fillRect(gota + 1, topo - 1, 1, 1).fillRect(gota + 1, topo, 2, 2);
+        }
       }
     });
     // Depois de todas as barras: nenhuma pode tapar o "!" de outro goblin.
