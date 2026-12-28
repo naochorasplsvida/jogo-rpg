@@ -1062,13 +1062,13 @@ const meio = async (alvo) => {
 test('inventário: equipa e desequipa com dois toques, e recusa o espaço errado', async ({ page }) => {
   await abrirInventario(page);
   await tocar(casa(page, 'Mochila 1: Espada'));
-  await expect(page.locator('#faixa')).toContainText('Força +3');
+  await expect(page.locator('#faixa')).toContainText('Dano +10');
   await tocar(casa(page, 'Cabeça: vazio'));
   await expect(page.locator('#dica')).toHaveText('Espada não vai em Cabeça');
   expect((await lerItens(page)).usando).toEqual([]);
   await tocar(casa(page, 'Arma: vazio'));
   await expect(casa(page, 'Arma: Espada')).toBeVisible();
-  await expect(page.locator('#totais .numero').first()).toHaveText('3'); // no inventário, na hora
+  await expect(page.locator('#totais .numero').first()).toHaveText('26'); // no inventário, na hora
   expect(await reabrirInventario(page)).toMatchObject({ dano: 26 });
 
   // Com o capacete, a vida mantém a proporção: metade continua metade, e pôr e tirar não cura.
@@ -1433,12 +1433,12 @@ test('o Status separa os pontos do jogador do bônus dos itens, e o rosto acompa
   await tocar(page.locator('#abrir-personagem'));
   const linha = (nome) => page.locator(`[data-status="${nome}"]`);
   const ler = async (nome) => [await linha(nome).locator('.numero').textContent(), await linha(nome).locator('.bonus').textContent()];
-  expect(await ler('forca')).toEqual(['0', '+3 itens']);
-  expect(await ler('constituicao')).toEqual(['0', '+5 itens']);
+  expect(await ler('forca')).toEqual(['0', '+10 dos itens']);
+  expect(await ler('constituicao')).toEqual(['0', '+15 dos itens']);
   expect(await ler('agilidade')).toEqual(['0', '']);
-  expect(await ler('sorte')).toEqual(['0', '+3 itens']);
+  expect(await ler('sorte')).toEqual(['0', '+6% dos itens']);
   await linha('forca').locator('.mais').click();
-  expect(await ler('forca')).toEqual(['1', '+3 itens']);
+  expect(await ler('forca')).toEqual(['1', '+10 dos itens']);
   await expect(linha('forca').locator('.efeito')).toContainText('→'); // o valor final continua somando tudo
 
   // O desenho do rosto, no botão e na guia.
@@ -1452,7 +1452,7 @@ test('o Status separa os pontos do jogador do bônus dos itens, e o rosto acompa
   const sem = await rostos();
   expect(sem[0]).toBe(sem[1]);
   expect(sem[0]).not.toBe(com[0]);
-  expect(await ler('constituicao')).toEqual(['0', '+3 itens']);
+  expect(await ler('constituicao')).toEqual(['0', '+9 dos itens']);
   await tocar(page.getByRole('tab', { name: 'Inventário' }));
   await tocar(casa(page, 'Mochila 1: Capacete'));
   await tocar(casa(page, 'Cabeça: vazio'));

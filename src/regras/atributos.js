@@ -1,7 +1,7 @@
 // Status do personagem. Tudo é sempre calculado do zero, valor base + pontos + itens: nada se soma ao
 // valor atual, para não sobrar bônus de um item que já saiu.
 import { HEROI } from './combate.js';
-import { armaEmUso, bonusDe, criarItens } from './itens.js';
+import { ITENS, NOMES_ESPACOS, armaEmUso, bonusDe, cabe, criarItens } from './itens.js';
 import { criarProgresso } from './progresso.js';
 
 export const PONTOS_POR_NIVEL = 3;
@@ -48,6 +48,19 @@ export function valorDe(personagem, nome, pontos) {
   const { base, porPonto, maximo = Infinity } = STATUS[nome];
   const inicial = nome === 'forca' && !armaEmUso(personagem) ? HEROI.danoDoSoco : base;
   return inicial + porPonto * Math.min(pontos, maximo);
+}
+
+// Quanto os itens equipados mudam o valor final. A arma em uso conta inteira: sem ela, seriam socos.
+export function efeitoDosItens(personagem, nome, rascunho) {
+  const semItens = { ...personagem, equipados: {} };
+  const valor = (dono) => valorDe(dono, nome, totalDe(dono, nome, rascunho));
+  return valor(personagem) - valor(semItens);
+}
+// O que um item muda sozinho, em quem não usa mais nada: [nome do status, quanto].
+export function efeitosDoItem(item) {
+  const espaco = NOMES_ESPACOS.find((nome) => cabe(item, nome));
+  const personagem = { status: semPontos(), equipados: { [espaco]: item }, armaEscolhida: 'arma' };
+  return NOMES_STATUS.map((nome) => [nome, efeitoDosItens(personagem, nome)]).filter(([, valor]) => valor);
 }
 
 // O que vale na partida, com os pontos já confirmados e os itens equipados.

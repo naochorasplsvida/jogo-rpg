@@ -18,7 +18,7 @@ export const TAMANHO_MOCHILA = 20;
 const ARMAS = ['arma', 'arma2'];
 
 // `bonus` são pontos a mais em cada status enquanto o item está equipado; `icone`, quando não é o do tipo;
-// `texto`, o que aparece no lugar do bônus.
+// `texto`, o que aparece no lugar do efeito.
 export const ITENS = {
   espada: { nome: 'Espada', tipo: 'arma', bonus: { forca: 3 } },
   arco: { nome: 'Arco', tipo: 'arma', icone: 'arco', bonus: {}, texto: 'Atira flechas' },

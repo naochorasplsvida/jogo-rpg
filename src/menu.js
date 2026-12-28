@@ -4,10 +4,9 @@ import { ligarGuias } from './guias.js';
 import { criarIcone } from './icones.js';
 import { criarInventario } from './inventario.js';
 import {
-  NOMES_STATUS, STATUS, confirmarRascunho, criarRascunho, podeSomar, pontosLivres, pontosNoRascunho, pontosUsados,
+  NOMES_STATUS, STATUS, confirmarRascunho, criarRascunho, efeitoDosItens, podeSomar, pontosLivres, pontosNoRascunho, pontosUsados,
   resetarStatus, totalDe, valorDe, vidaDoRascunho,
 } from './regras/atributos.js';
-import { bonusDe } from './regras/itens.js';
 
 const ICONE_DO_STATUS = { forca: 'arma', constituicao: 'coracao', agilidade: 'botas', sorte: 'trevo' };
 const TECLA = 'KeyI';
@@ -57,13 +56,14 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
     const numero = criar('canvas', 'numero');
     numero.width = 24;
     numero.height = 9;
-    // Os pontos são só os que o jogador distribuiu; o bônus dos itens fica embaixo, à parte.
-    const pontos = criar('span', 'pontos');
+    // O número entre os botões são só os pontos que o jogador distribuiu. O valor final soma os itens, e embaixo
+    // dele fica quanto vem deles, na mesma unidade da descrição de cada item.
+    const valores = criar('span', 'valores');
     const bonus = criar('small', 'bonus');
-    pontos.append(numero, bonus);
+    valores.append(efeito, bonus);
     menos.addEventListener('click', () => { rascunho[nome]--; mostrar(); });
     mais.addEventListener('click', () => { rascunho[nome]++; mostrar(); });
-    linha.append(criarIcone(ICONE_DO_STATUS[nome]), criar('b', '', STATUS[nome].nome), efeito, menos, pontos, mais);
+    linha.append(criarIcone(ICONE_DO_STATUS[nome]), criar('b', '', STATUS[nome].nome), valores, menos, numero, mais);
     return { nome, linha, efeito, menos, mais, numero, bonus };
   });
   el('lista-status').append(...linhas.map(({ linha }) => linha));
@@ -100,8 +100,8 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
       if (depois > antes) efeito.append(' → ', criar('i', '', `${valorDe(dados, nome, depois)}${unidade}`));
       else if (antes >= maximo) efeito.append(' (máximo)');
       pintarNumero(numero, dados.status[nome] + rascunho[nome]);
-      const dosItens = bonusDe(dados, nome);
-      bonus.textContent = dosItens ? `+${dosItens} itens` : '';
+      const dosItens = efeitoDosItens(dados, nome, rascunho);
+      bonus.textContent = dosItens ? `+${dosItens}${unidade} dos itens` : '';
       menos.disabled = !rascunho[nome];
       mais.disabled = !podeSomar(dados, rascunho, nome);
     }

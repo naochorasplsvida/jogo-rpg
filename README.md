@@ -25,6 +25,8 @@ A espada, o capacete, o escudo e o anel já começam equipados. Sem o capacete, 
 
 Com o arco em uso, segure o ataque para puxar e solte para atirar. Mais força (até 1 segundo) dá mais dano, alcance e precisão, mas deixa o herói até 50% mais lento. Parado, a mira fica mais firme, e a barra de força ganha pontas azuis. No PC, a flecha vai para o cursor; no celular, para o goblin mais perto, até 7 quadrados. Com menos de metade da força, a flecha não interrompe o goblin. As flechas causam 30% a mais de dano em escudos e, com quase toda a força, quando acertam o corpo, podem fazer o goblin sangrar por 3 segundos: uma gota aparece ao lado da barra de vida dele. As flechas não acabam. O bônus de uma arma só vale enquanto ela está em uso.
 
+**Itens:** a descrição mostra o efeito na partida: espada, Dano +10 em relação aos socos; escudo, Vida +9; capacete, Vida +6; anel, Crítico +6%. A Sorte conta até 22 pontos, somando os itens: perto disso, o anel soma menos, e a guia Status mostra o valor certo.
+
 Na guia Status, **Resetar Status** volta os quatro status ao início (nível, XP e itens ficam). Dá para manter os pontos já usados, que não curam ao ser gastos de novo, ou perdê-los, com mais uma confirmação.
 
 Para testes, Configurações > Desenvolvimento tem o **herói invisível** (os goblins não o percebem; atingidos, ficam confusos e saem do local, e derrotá-los não dá XP) e a **visão dos goblins** (alcance, o que cada um faz e quem ele avisa).

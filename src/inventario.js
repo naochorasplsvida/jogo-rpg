@@ -1,7 +1,7 @@
 // Guia Inventário: equipamento e mochila. O item vai de um lugar a outro arrastando ou com dois toques.
 import { pintarNumero } from './hud.js';
 import { criarIcone } from './icones.js';
-import { NOMES_STATUS, STATUS, totalDe } from './regras/atributos.js';
+import { NOMES_STATUS, STATUS, efeitosDoItem, totalDe, valorDe } from './regras/atributos.js';
 import {
   ESPACOS, ITENS, NOMES_ESPACOS, TAMANHO_MOCHILA, armaReserva, destinoNatural, espacoEmUso, iconeDe, impedimento, itemEm, moverItem,
 } from './regras/itens.js';
@@ -37,15 +37,17 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
   const numeros = NOMES_STATUS.map((nome) => {
     const caixa = criar('span', 'total');
     const numero = criar('canvas', 'numero');
-    numero.width = 18;
+    numero.width = 24;
     numero.height = 9;
-    caixa.title = STATUS[nome].nome;
+    caixa.title = STATUS[nome].efeito;
     caixa.append(criarIcone(icones[nome]), numero);
     return { nome, caixa, numero };
   });
   el('totais').append(...numeros.map(({ caixa }) => caixa));
 
-  const descrever = (bonus) => Object.entries(bonus).map(([nome, valor]) => `${STATUS[nome].nome} +${valor}`).join(', ');
+  // O efeito na partida, e não os pontos de status: é o que muda nos números ao equipar.
+  const descrever = (item) => ITENS[item].texto
+    ?? efeitosDoItem(item).map(([nome, valor]) => `${STATUS[nome].efeito} +${valor}${STATUS[nome].unidade}`).join(', ');
   const avisar = (texto, alerta = false) => {
     el('dica').textContent = texto;
     el('faixa').classList.toggle('alerta', alerta);
@@ -78,9 +80,8 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
     const destino = escolhido === null ? null : destinoNatural(personagem, escolhido);
     if (destino !== null) moverItem(depois, escolhido, destino);
     for (const { nome, caixa, numero } of numeros) {
-      const antes = totalDe(personagem, nome);
-      const novo = totalDe(depois, nome);
-      pintarNumero(numero, novo);
+      const [antes, novo] = [personagem, depois].map((dono) => valorDe(dono, nome, totalDe(dono, nome)));
+      pintarNumero(numero, `${novo}${STATUS[nome].unidade}`);
       caixa.classList.toggle('sobe', novo > antes);
       caixa.classList.toggle('desce', novo < antes);
     }
@@ -89,9 +90,9 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
   function mostrar() {
     mostrarCasas();
     mostrarTotais();
-    const item = escolhido === null ? null : ITENS[itemEm(personagem, escolhido)];
-    el('nome-item').textContent = item?.nome ?? '';
-    el('bonus-item').textContent = item ? item.texto ?? descrever(item.bonus) : '';
+    const item = escolhido === null ? null : itemEm(personagem, escolhido);
+    el('nome-item').textContent = item ? ITENS[item].nome : '';
+    el('bonus-item').textContent = item ? descrever(item) : '';
     if (!item) avisar(DICA);
     else if (typeof escolhido === 'number') avisar('Toque no espaço verde');
     else if (personagem.mochila.includes(null)) avisar('Toque em um espaço vazio');
