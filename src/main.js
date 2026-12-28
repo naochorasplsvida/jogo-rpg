@@ -6,6 +6,7 @@ import { criarConfiguracoes } from './configuracoes.js';
 import { criarDiagnostico } from './diagnostico.js';
 import { criarEntrada } from './entrada.js';
 import { medirFps } from './fps.js';
+import { criarInstalacao, segurarVoltar } from './instalar.js';
 import { criarInterface } from './interface.js';
 import { criarMenu } from './menu.js';
 import { criarOrientacao } from './orientacao.js';
@@ -32,6 +33,7 @@ const interfaceDoJogo = criarInterface({
   configuracoes,
   aoConfirmar(tipo, recomecar) {
     orientacao.aplicar();
+    prenderVoltar();
     const cena = jogo.scene.getScene('jogo');
     pausado = false;
     if (recomecar) {
@@ -48,6 +50,12 @@ const interfaceDoJogo = criarInterface({
 const pausarComPainel = () => { if (pausar()) interfaceDoJogo.mostrarPainel('pausa'); };
 // Sem a tela cheia, a tela pode girar no meio da luta.
 const orientacao = criarOrientacao(configuracoes, interfaceDoJogo.avisar, pausarComPainel);
+criarInstalacao(document.getElementById('instalar'), document.getElementById('texto-painel'));
+// O voltar fecha o menu do personagem, se estiver aberto, e pausa a partida.
+const prenderVoltar = segurarVoltar(() => {
+  menu.fechar();
+  pausarComPainel();
+});
 window.addEventListener('blur', pausarComPainel);
 window.addEventListener('pagehide', pausarComPainel);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausarComPainel(); });

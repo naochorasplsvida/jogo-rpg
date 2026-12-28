@@ -1478,3 +1478,45 @@ test('o número do nível fica no centro da moeda, sem pesar para a direita', as
   expect(Math.max(...desvios)).toBeLessThanOrEqual(0.5);
   expect(Math.min(...desvios)).toBeGreaterThan(-2.5);
 });
+
+test('instalar: o navegador aceita o jogo como aplicativo, e o botão ensina o caminho enquanto não há pedido', async ({ page }) => {
+  const erros = await abrir(page);
+  const cdp = await page.context().newCDPSession(page);
+  const { errors, data } = await cdp.send('Page.getAppManifest');
+  expect(errors).toEqual([]);
+  expect(JSON.parse(data)).toMatchObject({ short_name: 'Jogo RPG', display: 'standalone' });
+  expect(JSON.parse(data).orientation).toBeUndefined(); // quem trava é a opção em Configurações
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors.filter(({ errorId }) => errorId !== 'in-incognito')).toEqual([]);
+
+  const instalar = botao(page, 'Instalar o jogo');
+  await page.evaluate(() => { // um pedido de antes, se já chegou, não atrapalha
+    window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => { window.pediu = (window.pediu ?? 0) + 1; } }));
+  });
+  await tocar(instalar);
+  expect(await page.evaluate(() => window.pediu)).toBe(1);
+  await tocar(instalar);
+  expect(await page.evaluate(() => window.pediu)).toBe(1);
+  await expect(page.locator('#texto-painel')).toContainText('menu do navegador');
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await expect(instalar).toBeHidden();
+  expect(erros).toEqual([]);
+});
+
+test('no aplicativo, o botão voltar fecha o menu e pausa em vez de sair da partida', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (busca) => (busca.includes('display-mode') ? { matches: true } : original(busca));
+  });
+  await abrir(page);
+  await expect(page.locator('#instalar')).toBeHidden();
+  await tocar(botao(page, 'Jogar'));
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
+  await tocar(botao(page, 'Continuar'));
+  await tocar(page.locator('#abrir-personagem'));
+  await expect(page.locator('#personagem')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#personagem')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
+});

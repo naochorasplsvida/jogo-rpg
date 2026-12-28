@@ -4,6 +4,10 @@ RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primei
 
 **Jogar:** https://naochorasplsvida.github.io/jogo-rpg/
 
+## Instalar como aplicativo
+
+O botão **Instalar o jogo**, na tela inicial, cria um ícone na tela inicial do celular ou na área de trabalho do PC. O jogo abre em uma janela própria, sem a barra do navegador. Se o navegador ainda não oferecer a instalação, o botão ensina o caminho pelo menu dele. O jogo instalado precisa de internet e vem sempre do site, por isso recebe as atualizações sozinho.
+
 ## Como jogar
 
 Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um **!** sobre o goblin, ele vai golpear: recue. Se você sumir por 2 segundos ou se afastar 12 quadrados, ele mostra um **?**, vai até onde o viu, segue mais um pouco na direção em que você ia e depois passeia: os 7 primeiros perto de onde nasceram, os outros pelo mapa todo. Quem vê você também chama os goblins desocupados a até 7 quadrados. Alguns têm escudo, que defende um golpe e só volta a defender depois de 0,8 segundo. Durante o **!**, o goblin pode defender, continuar o ataque ou errar a defesa. Quem ataca sem parar o deixa em guarda, defendendo tudo até o escudo quebrar, e leva contra-golpes: o **!** laranja é curto demais para desviar, então pare de atacar um pouco. Pelas costas ele não consegue defender, nem se acabou de se virar. O herói não passa por dentro dos goblins: dê a volta e, se um grupo fechar o caminho, derrube um para sair. Depois da vitória, dá para continuar jogando contra goblins novos, até 10 ao mesmo tempo.
