@@ -1,5 +1,7 @@
 // Molduras da barra de vida e da de XP, desenhadas em pixels, uma vez só. Quem se mexe são as peças
 // da página por baixo delas (interface.js). Cada pixel do desenho ocupa 2 na tela (estilo.css).
+import { contextoLeve } from './icones.js';
+
 const PRETO = '#1a1423';
 const OURO = { luz: '#f7dc85', meio: '#dba53c', sombra: '#a8692a' };
 const CORES_CORACAO = {
@@ -47,7 +49,7 @@ const FERIDO = [
 ];
 
 const caneta = (tela) => {
-  const ctx = tela.getContext('2d');
+  const ctx = contextoLeve(tela);
   return (cor, x, y, w = 1, h = 1) => { ctx.fillStyle = cor; ctx.fillRect(x, y, w, h); };
 };
 
@@ -59,7 +61,7 @@ function disco(ponto, cor, cx, cy, raio) {
 }
 
 export function pintarCoracao(tela, feridas) {
-  tela.getContext('2d').clearRect(0, 0, tela.width, tela.height);
+  contextoLeve(tela).clearRect(0, 0, tela.width, tela.height);
   const ponto = caneta(tela);
   FERIDO[feridas].forEach((linha, y) => [...linha].forEach((letra, x) => {
     if (letra !== '.') ponto(CORES_CORACAO[letra], x, y);
@@ -168,7 +170,7 @@ export function pintarNumero(tela, valor, pequeno = false) {
   const texto = String(valor);
   if (tela.textContent === texto) return;
   tela.textContent = texto;
-  tela.getContext('2d').clearRect(0, 0, tela.width, tela.height);
+  contextoLeve(tela).clearRect(0, 0, tela.width, tela.height);
   const letras = emLetras(texto, pequeno ? ALGARISMOS_PEQUENOS : ALGARISMOS);
   escrever(caneta(tela), letras, Math.ceil((tela.width - largura(letras)) / 2), (tela.height - letras[0].length) / 2);
 }
