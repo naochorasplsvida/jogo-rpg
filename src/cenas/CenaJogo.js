@@ -175,18 +175,15 @@ export default class CenaJogo extends Phaser.Scene {
     for (const { sombra } of [this.heroi, ...this.goblins]) sombra.setVisible(!this.opcoes.graficosSimples);
   }
 
-  // Chamada pelo menu do personagem. Pontos em Constituição também enchem a vida que acrescentam
-  // (`comVida`); com itens, a vida só mantém a proporção, senão pôr e tirar um deles viraria cura grátis.
-  atualizarAtributos({ comVida = false } = {}) {
+  // Chamada pelo menu do personagem. `vidaNova` é a que vem cheia, de pontos novos em Constituição; no resto,
+  // a vida só mantém a proporção, senão pôr e tirar um item viraria cura grátis.
+  atualizarAtributos({ vidaNova = 0 } = {}) {
     this.atributos = calcularAtributos(this.personagem);
     const { lutador } = this.heroi;
     const { vidaMaxima } = this.atributos;
-    if (comVida) {
-      lutador.vida += Math.max(0, vidaMaxima - lutador.vidaMaxima);
-      lutador.vidaMaxima = vidaMaxima;
-    } else {
-      manterProporcao(lutador, vidaMaxima);
-    }
+    manterProporcao(lutador, vidaMaxima - vidaNova);
+    lutador.vida += vidaNova;
+    lutador.vidaMaxima = vidaMaxima;
     this.interface.mostrarVida(lutador.vida, vidaMaxima);
     this.interface.mostrarTroca(armaReserva(this.personagem));
   }

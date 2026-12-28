@@ -274,11 +274,16 @@ kbd {
 .passo::before, .passo.mais::after { content: ''; position: absolute; left: 14px; top: 20px; width: 16px; height: 4px; background: #fff; }
 .passo.mais::after { transform: rotate(90deg); }
 .passo:disabled { opacity: .35; cursor: default; }
-#confirmar-status { display: block; min-width: 150px; margin: 10px 0 0 auto; border-width: 2px; }
+#acoes-status { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+#status .botao { min-width: 150px; margin: 0; border-width: 2px; }
+/* A escolha do reset fica no lugar dos status. */
+#status.resetando > :not(#reset) { display: none; }
+#reset:not([hidden]) { display: grid; gap: 10px; grid-column: 1 / -1; max-width: 420px; margin: 0 auto; }
+#reset p { margin: 0; font-size: 17px; line-height: 1.35; }
 @media (max-width: 640px) {
   .status { grid-template-columns: 32px 1fr 48px 48px 48px; row-gap: 2px; }
   .status .efeito { grid-area: 2 / 2 / auto / -1; }
-  #confirmar-status { width: 100%; }
+  #status #acoes-status .botao { flex: 1; min-width: 0; padding: 0 6px; }
 }
 /* Guia Inventário. */
 #inventario { --casa: 56px; }
@@ -337,7 +342,7 @@ kbd {
   .status { padding: 1px 0; }
   #status:not([hidden]) { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   #lista-status { grid-area: 1 / 1 / auto / -1; }
-  #confirmar-status { margin-top: 4px; }
+  #acoes-status { margin-top: 4px; }
 }
 
 #configuracoes h1 { font-size: 32px; }
