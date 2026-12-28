@@ -1032,6 +1032,14 @@ const abrirInventario = async (page) => {
   await tocar(page.getByRole('tab', { name: 'Inventário' }));
   return erros;
 };
+// A vida e o dano da partida só se atualizam ao fechar o menu ou ao abrir a guia Status.
+const reabrirInventario = async (page) => {
+  await tocar(page.getByRole('button', { name: 'Fechar' }));
+  const heroi = await lerHeroi(page);
+  await tocar(page.locator('#abrir-personagem'));
+  await expect(page.getByRole('tab', { name: 'Inventário' })).toHaveAttribute('aria-selected', 'true');
+  return heroi;
+};
 const casa = (page, nome) => page.getByRole('button', { name: nome, exact: true });
 const lerItens = (page) => page.evaluate(() => {
   const { mochila, equipados } = window.jogo.scene.getScene('jogo').personagem;
@@ -1051,17 +1059,18 @@ test('inventário: equipa e desequipa com dois toques, e recusa o espaço errado
   expect((await lerItens(page)).usando).toEqual([]);
   await tocar(casa(page, 'Arma: vazio'));
   await expect(casa(page, 'Arma: Espada')).toBeVisible();
-  expect(await lerHeroi(page)).toMatchObject({ dano: 26 });
+  await expect(page.locator('#totais .numero').first()).toHaveText('3'); // no inventário, na hora
+  expect(await reabrirInventario(page)).toMatchObject({ dano: 26 });
 
   // Com o capacete, a vida mantém a proporção: metade continua metade, e pôr e tirar não cura.
   await page.evaluate(() => { window.jogo.scene.getScene('jogo').heroi.lutador.vida = 50; });
   await tocar(casa(page, 'Mochila 3: Capacete'));
   await tocar(casa(page, 'Cabeça: vazio'));
-  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 106, vida: 53 });
+  expect(await reabrirInventario(page)).toMatchObject({ vidaMaxima: 106, vida: 53 });
   await tocar(casa(page, 'Cabeça: Capacete'));
   await tocar(casa(page, 'Mochila 20: vazio'));
   await expect(casa(page, 'Mochila 20: Capacete')).toBeVisible();
-  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 100, vida: 50 });
+  expect(await reabrirInventario(page)).toMatchObject({ vidaMaxima: 100, vida: 50 });
 
   // Cheio: avisa e não desequipa.
   await page.evaluate(() => {
@@ -1099,10 +1108,12 @@ test('equipar item que muda a vida máxima ajusta a barra sem animar; dano de ve
 
   await tocar(casa(page, 'Mochila 3: Capacete'));
   await tocar(casa(page, 'Cabeça: vazio'));
+  await reabrirInventario(page);
   await expect(page.locator('#vida')).toHaveAttribute('aria-valuemax', '106');
   expect(await lerAnimacoes()).toEqual([]);
   await tocar(casa(page, 'Cabeça: Capacete'));
   await tocar(casa(page, 'Mochila 20: vazio'));
+  await reabrirInventario(page);
   await expect(page.locator('#vida')).toHaveAttribute('aria-valuemax', '100');
   expect(await lerAnimacoes()).toEqual([]);
 
@@ -1133,7 +1144,7 @@ test('inventário: arrastar equipa e desequipa, e um arraste cortado devolve o i
   await soltar();
   await expect(casa(page, 'Arma: Espada')).toBeVisible();
   await expect(page.locator('.fantasma')).toHaveCount(0);
-  expect(await lerHeroi(page)).toMatchObject({ dano: 26 });
+  expect(await reabrirInventario(page)).toMatchObject({ dano: 26 });
 
   await comecar(casa(page, 'Mochila 2: Escudo de madeira'), casa(page, 'Pernas: vazio'));
   await soltar();
@@ -1153,7 +1164,57 @@ test('inventário: arrastar equipa e desequipa, e um arraste cortado devolve o i
   const { mochila, usando } = await lerItens(page);
   expect(mochila.toSorted()).toEqual(['anel', 'capacete', 'escudoDeMadeira', 'espada']);
   expect(usando).toEqual([]);
-  expect(await lerHeroi(page)).toMatchObject({ dano: 20 });
+  expect(await reabrirInventario(page)).toMatchObject({ dano: 20 });
+});
+
+test('trocar itens só atualiza a partida uma vez, ao abrir a guia Status ou ao fechar o menu', async ({ page }) => {
+  const erros = await abrirInventario(page);
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.personagem.nivel = 2;
+    cena.heroi.lutador.vida = 50;
+    window.vezes = 0;
+    const atualizar = cena.atualizarAtributos;
+    cena.atualizarAtributos = function (...dados) { window.vezes++; return atualizar.apply(this, dados); };
+  });
+  const vezes = () => page.evaluate(() => window.vezes);
+  const guia = (name) => page.getByRole('tab', { name });
+  const efeito = (nome) => page.locator(`[data-status="${nome}"] .efeito`);
+  await tocar(casa(page, 'Mochila 1: Espada'));
+  await tocar(casa(page, 'Arma: vazio'));
+  await tocar(casa(page, 'Mochila 3: Capacete'));
+  await tocar(casa(page, 'Cabeça: vazio'));
+  expect(await vezes()).toBe(0);
+  await tocar(guia('Status'));
+  await expect(efeito('forca')).toHaveText('Dano 26');
+  await expect(efeito('constituicao')).toHaveText('Vida 106');
+  expect(await lerHeroi(page)).toMatchObject({ dano: 26, vidaMaxima: 106, vida: 53 });
+  expect(await vezes()).toBe(1);
+
+  // Um ponto em Constituição enche a vida que acrescenta, em cima da que veio com o capacete.
+  await tocar(page.locator('[data-status="constituicao"] .mais'));
+  await tocar(botao(page, 'Confirmar'));
+  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 109, vida: 56 });
+
+  // Pelo teclado, a guia também se atualiza. Tirar e pôr antes de fechar não muda nada.
+  await tocar(guia('Inventário'));
+  await tocar(casa(page, 'Cabeça: Capacete'));
+  await tocar(casa(page, 'Mochila 20: vazio'));
+  await guia('Inventário').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(efeito('constituicao')).toHaveText('Vida 103');
+  await tocar(guia('Inventário'));
+  await tocar(casa(page, 'Mochila 20: Capacete'));
+  await tocar(casa(page, 'Cabeça: vazio'));
+  await tocar(casa(page, 'Cabeça: Capacete'));
+  await tocar(casa(page, 'Mochila 20: vazio'));
+  const antes = await lerHeroi(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#personagem')).toBeHidden();
+  const { dano, vida, vidaMaxima } = await lerHeroi(page);
+  expect({ dano, vida, vidaMaxima }).toEqual({ dano: 26, vida: antes.vida, vidaMaxima: 103 });
+  await expect(page.locator('#vida')).toHaveAttribute('aria-valuemax', '103');
+  expect(erros).toEqual([]);
 });
 
 test('com o menu do personagem aberto, o mapa não é redesenhado à toa, e o fundo e o FPS continuam certos', async ({ page }, { project }) => {
