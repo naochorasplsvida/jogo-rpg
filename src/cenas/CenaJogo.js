@@ -1063,10 +1063,14 @@ export default class CenaJogo extends Phaser.Scene {
         const { altura, vao } = AVISO.exclamacao;
         const ax = x - AVISO.duvida.largura / 2;
         const ay = topo - altura - vao;
-        this.avisos.fillStyle(0xbfe4ff);
-        for (const [px, py, l, a] of [[2, 1, 2, 1], [1, 2, 1, 1], [4, 2, 1, 2], [3, 4, 1, 1], [2, 5, 1, 1], [2, 7, 1, 1]]) {
-          this.avisos.fillRect(ax + px, ay + py, l, a);
+        const partes = [[1, 1, 4, 1], [0, 2, 2, 1], [4, 2, 2, 2], [2, 4, 3, 1], [2, 5, 2, 1], [2, 7, 2, 1]]; // grosso como o "!"
+        // A borda segue o contorno, sem as quinas: um quadrado inteiro pesava demais.
+        this.avisos.fillStyle(0x1a1423);
+        for (const [px, py, l, a] of partes) {
+          this.avisos.fillRect(ax + px - 1, ay + py, l + 2, a).fillRect(ax + px, ay + py - 1, l, a + 2);
         }
+        this.avisos.fillStyle(0xbfe4ff);
+        for (const [px, py, l, a] of partes) this.avisos.fillRect(ax + px, ay + py, l, a);
         return;
       }
       if (exclama || noLado) {
