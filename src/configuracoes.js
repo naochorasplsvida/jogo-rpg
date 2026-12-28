@@ -9,10 +9,14 @@ export const PADRAO = {
   orientacao: 'sistema', // ver orientacao.js
   diagnostico: false, // temporário, ver diagnostico.js
   esconderDirecional: false, // só vale com o diagnóstico ligado
+  heroiInvisivel: false, // os goblins não o percebem; só para testes
+  mostrarVisao: false, // o alcance da visão e o que cada goblin está fazendo
   tamanhoDirecional: 100, // em %, assim como o do botão Atacar
   tamanhoAtacar: 100,
   ...Object.fromEntries(Object.entries(AJUSTES).map(([nome, { padrao }]) => [nome, padrao])),
 };
+// Ao abrir o jogo de novo, estas voltam ao padrão: esquecer o herói invisível pareceria um defeito.
+const SEM_GUARDAR = ['heroiInvisivel'];
 export const TAMANHO = { menor: 80, maior: 140 };
 
 export const ORIENTACOES = ['sistema', 'vertical', 'horizontal'];
@@ -31,7 +35,7 @@ export function criarConfiguracoes(abrirGuarda = () => window.localStorage) {
   try {
     const guardado = JSON.parse(abrirGuarda().getItem(CHAVE)) ?? {};
     for (const nome of Object.keys(PADRAO)) {
-      if (serve(nome, guardado[nome])) valores[nome] = guardado[nome];
+      if (!SEM_GUARDAR.includes(nome) && serve(nome, guardado[nome])) valores[nome] = guardado[nome];
     }
   } catch { /* segue com o padrão */ }
 

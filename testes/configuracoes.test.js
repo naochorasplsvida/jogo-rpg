@@ -17,6 +17,15 @@ test('guarda as escolhas e avisa quem depende delas', () => {
   assert.deepEqual(criarConfiguracoes(() => guarda).valores, { ...PADRAO, mostrarFps: false });
 });
 
+test('o herói invisível desliga ao abrir o jogo de novo, e a visão dos goblins continua', () => {
+  const guarda = guardaFalsa();
+  const configuracoes = criarConfiguracoes(() => guarda);
+  configuracoes.mudar('heroiInvisivel', true);
+  configuracoes.mudar('mostrarVisao', true);
+  assert.equal(configuracoes.valores.heroiInvisivel, true);
+  assert.deepEqual(criarConfiguracoes(() => guarda).valores, { ...PADRAO, mostrarVisao: true });
+});
+
 test('abre no padrão se o navegador bloquear ou os dados estiverem estragados', () => {
   const bloqueado = criarConfiguracoes(() => { throw new Error('bloqueado'); });
   assert.deepEqual(bloqueado.valores, PADRAO);
