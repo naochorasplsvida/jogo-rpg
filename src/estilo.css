@@ -295,8 +295,10 @@ kbd {
 .espaco .casa { box-shadow: inset 0 0 0 2px #a8692a; }
 .casa.apagada { opacity: .7; }
 .casa.serve { box-shadow: inset 0 0 0 3px #4fd13b; background: #2f4030; }
-.casa.escolhida, .casa.alvo { box-shadow: inset 0 0 0 3px #fff; }
+.casa.escolhida { box-shadow: inset 0 0 0 3px #fff; }
 .casa.saindo canvas { opacity: .3; }
+/* Fica sobre o espaço que vai receber o item. */
+.moldura-alvo { position: fixed; z-index: 1; top: 0; left: 0; width: var(--casa); height: var(--casa); border: 2px solid var(--escuro); box-shadow: inset 0 0 0 3px #fff; pointer-events: none; will-change: transform, opacity; }
 .fantasma { position: fixed; z-index: 1; top: 0; left: 0; image-rendering: pixelated; pointer-events: none; will-change: transform; }
 #totais { grid-column: 2 / 6; display: grid; grid-template-columns: repeat(4, 1fr); place-content: start center; }
 .total { display: flex; align-items: center; justify-content: center; height: 38px; border: 2px solid transparent; }

@@ -131,10 +131,19 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
     arraste = { pointerId, lugar, x, y, acima: pointerType === 'touch' ? ACIMA_DO_DEDO : 0, fantasma: null };
   }
 
-  const lugarEm = (x, y) => {
-    const casa = document.elementFromPoint(x, y)?.closest('.casa');
-    return [...casas].find(([, outra]) => outra === casa)?.[0];
-  };
+  // As medidas são tiradas no começo do arraste, e de novo só se a janela rolar ou mudar de tamanho:
+  // perguntar à página a cada movimento a faz refazer contas.
+  function medir() {
+    const zoomDe = (elemento) => Number(getComputedStyle(elemento).zoom) || 1; // no PC a janela é ampliada
+    arraste.zoom = { fantasma: zoomDe(janela), moldura: zoomDe(el('inventario').closest('.janela')) };
+    arraste.areas = [...casas].map(([lugar, casa]) => {
+      const { left, right, top, bottom } = casa.getBoundingClientRect();
+      return { lugar, casa, left, right, top, bottom };
+    });
+  }
+  const lugarEm = (x, y) => arraste.areas.find(({ left, right, top, bottom }) => (
+    x >= left && x < right && y >= top && y < bottom
+  ))?.lugar;
   // Vale o espaço sob o desenho do item; se ali não serve, o que está sob o dedo.
   const alvoDo = ({ lugar, acima }, { clientX, clientY }) => {
     const candidatos = [lugarEm(clientX, clientY - acima), lugarEm(clientX, clientY)].filter((c) => c !== undefined);
@@ -145,8 +154,22 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
     if (!arraste) return;
     arraste.fantasma?.remove();
     casas.get(arraste.lugar).classList.remove('saindo');
-    if (arraste.alvo !== undefined) casas.get(arraste.alvo).classList.remove('alvo');
+    arraste.moldura?.remove();
     arraste = null;
+  }
+  function acompanhar({ clientX, clientY }) {
+    const { fantasma, moldura, acima, zoom } = arraste;
+    arraste.ponto = { clientX, clientY };
+    fantasma.style.transform = `translate(${clientX / zoom.fantasma - 24}px, ${(clientY - acima) / zoom.fantasma - 24}px)`;
+    const alvo = alvoDo(arraste, arraste.ponto);
+    if (alvo === arraste.alvo) return;
+    arraste.alvo = alvo;
+    const area = arraste.areas.find(({ lugar }) => lugar === alvo);
+    if (area) { // em pixels inteiros da tela, senão a moldura fica borrada
+      const [x, y] = [area.left, area.top].map((lado) => Math.round(lado * devicePixelRatio) / devicePixelRatio / zoom.moldura);
+      moldura.style.transform = `translate(${x}px, ${y}px)`;
+    }
+    moldura.style.opacity = !area ? 0 : area.casa.classList.contains('apagada') ? 0.7 : 1;
   }
   window.addEventListener('pointermove', (evento) => {
     if (evento.pointerId !== arraste?.pointerId) return;
@@ -155,21 +178,30 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
       if (Math.hypot(clientX - arraste.x, clientY - arraste.y) < INICIO_ARRASTE) return;
       arraste.fantasma = criarIcone(iconeDe(itemEm(personagem, arraste.lugar)), 3);
       arraste.fantasma.className = 'fantasma';
+      // A moldura do alvo só muda de lugar, sem repintar os espaços.
+      arraste.moldura = criar('i', 'moldura-alvo');
+      arraste.moldura.style.opacity = 0;
+      el('inventario').append(arraste.moldura);
       janela.append(arraste.fantasma);
       casas.get(arraste.lugar).classList.add('saindo');
       escolher(arraste.lugar);
+      medir(); // depois de escolher: o texto da faixa pode mudar a altura da janela
     }
-    const zoom = Number(getComputedStyle(janela).zoom) || 1; // no PC a janela é ampliada, e o ícone está dentro dela
-    arraste.fantasma.style.transform = `translate(${clientX / zoom - 24}px, ${(clientY - arraste.acima) / zoom - 24}px)`;
-    const alvo = alvoDo(arraste, evento);
-    if (alvo === arraste.alvo) return;
-    if (arraste.alvo !== undefined) casas.get(arraste.alvo).classList.remove('alvo');
-    if (alvo !== undefined) casas.get(alvo).classList.add('alvo');
-    arraste.alvo = alvo;
+    acompanhar(evento);
   });
+  const medirDeNovo = () => {
+    if (!arraste?.fantasma) return;
+    medir();
+    arraste.alvo = undefined;
+    arraste.moldura.style.opacity = 0;
+    acompanhar(arraste.ponto);
+  };
+  janela.addEventListener('scroll', medirDeNovo);
+  window.addEventListener('resize', medirDeNovo);
   window.addEventListener('pointerup', (evento) => {
     if (evento.pointerId !== arraste?.pointerId) return;
     const { lugar, fantasma } = arraste;
+    if (fantasma) medir(); // a janela pode ter rolado agora mesmo
     const alvo = fantasma ? alvoDo(arraste, evento) : undefined;
     soltar();
     if (!fantasma) return; // foi um toque: o clique cuida dele
