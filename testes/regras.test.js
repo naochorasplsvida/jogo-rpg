@@ -834,9 +834,6 @@ test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem
   assert.deepEqual(ouve(perto, 7 * TILE), ['procurando', 0]);
   assert.deepEqual(perto.pista.alvo, { x: 5, y: 5 });
   assert.equal(gritar(perto, 5000), false); // quem só ouviu não repassa
-  const atingido = criarGoblin(); // por uma flecha de surpresa
-  estranhar(atingido, { x: 7, y: 7 }, 1000);
-  assert.deepEqual([atingido.estado, atingido.pista.alvo, atingido.duvidaAte], ['procurando', { x: 7, y: 7 }, 1000 + BUSCA.duvida]);
   assert.deepEqual(ouve(criarGoblin(), 7 * TILE + 1), ['parado', 0]);
   assert.deepEqual(ouve(cacando(), 10), ['perseguindo', 0]);
   const comPista = criarGoblin();
@@ -847,7 +844,8 @@ test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem
   // Uma flecha atinge de surpresa: atordoado, não avisa; só 0,5 s depois de ver o herói.
   const atingido = criarGoblin();
   atordoar(atingido, 1000);
-  receberPista(atingido, { x: 90, y: 90 });
+  estranhar(atingido, { x: 90, y: 90 }, 1000);
+  assert.deepEqual([atingido.estado, atingido.pista.alvo, atingido.duvidaAte], ['atordoado', { x: 90, y: 90 }, 1000 + BUSCA.duvida]);
   const avisos = [];
   for (let agora = 1000; agora < 3000; agora += 50) {
     const perseguia = atingido.estado === 'perseguindo';
