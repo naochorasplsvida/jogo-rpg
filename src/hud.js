@@ -166,13 +166,40 @@ function escrever(ponto, letras, esquerda, topo) {
 }
 
 // Escreve no centro da tela, e só quando o valor muda. O texto também fica no elemento, para quem não vê o desenho.
-export function pintarNumero(tela, valor, pequeno = false) {
+export function pintarNumero(tela, valor) {
   const texto = String(valor);
   if (tela.textContent === texto) return;
   tela.textContent = texto;
   contextoLeve(tela).clearRect(0, 0, tela.width, tela.height);
-  const letras = emLetras(texto, pequeno ? ALGARISMOS_PEQUENOS : ALGARISMOS);
+  const letras = emLetras(texto, ALGARISMOS);
   escrever(caneta(tela), letras, Math.ceil((tela.width - largura(letras)) / 2), (tela.height - letras[0].length) / 2);
+}
+
+// O número do nível, no centro da moeda. A tela tem o dobro de pontos, para andar meio pixel do desenho:
+// quando a parte branca pesa para a direita, como no "12", o número vai um pouco para a esquerda.
+export function pintarNivel(tela, nivel) {
+  tela.textContent = nivel;
+  contextoLeve(tela).clearRect(0, 0, tela.width, tela.height);
+  const letras = emLetras(String(nivel), ALGARISMOS_PEQUENOS);
+  const ponto = caneta(tela);
+  const lado = tela.width / 2;
+  const centro = (lado - 1) / 2;
+  const meio = Math.round((centro - centroDoBranco(letras)) * 2) / 2;
+  const reto = Math.ceil((lado - largura(letras)) / 2);
+  const inicio = nivel < 100 ? Math.min(reto, meio) : reto; // três algarismos já enchem a moeda
+  escrever((cor, x, y, w = 1, h = 1) => ponto(cor, x * 2, y * 2, w * 2, h * 2), letras, inicio, (lado - 5) / 2);
+}
+
+// Onde fica, na horizontal, o meio dos pontos brancos.
+function centroDoBranco(letras) {
+  let soma = 0;
+  let quantos = 0;
+  let x = 0;
+  for (const linhas of letras) {
+    for (const linha of linhas) [...linha].forEach((cheio, dx) => { if (cheio === 'w') { soma += x + dx; quantos++; } });
+    x += linhas[0].length + 1;
+  }
+  return soma / quantos;
 }
 
 export function pintarContador(tela, quantos) {

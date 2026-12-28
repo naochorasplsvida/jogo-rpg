@@ -7,6 +7,7 @@ import {
   NOMES_STATUS, STATUS, confirmarRascunho, criarRascunho, podeSomar, pontosLivres, pontosNoRascunho, pontosUsados,
   resetarStatus, totalDe, valorDe, vidaDoRascunho,
 } from './regras/atributos.js';
+import { bonusDe } from './regras/itens.js';
 
 const ICONE_DO_STATUS = { forca: 'arma', constituicao: 'coracao', agilidade: 'botas', sorte: 'trevo' };
 const TECLA = 'KeyI';
@@ -22,9 +23,20 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   let rascunho = criarRascunho();
   let itemNovo = false; // chegou um item, e o inventário ainda não foi aberto
 
-  abridor.prepend(criarIcone('heroi'));
+  // O rosto no botão e na guia Status acompanha o capacete. Os desenhos ficam prontos: trocar é só pôr o outro.
+  const rostos = [abridor, janela.querySelector('.resumo')].map((lugar) => {
+    const [com, sem] = [criarIcone('heroi'), criarIcone('heroiSemCapacete')];
+    lugar.prepend(com);
+    return { com, sem };
+  });
+  const mostrarRosto = () => {
+    const usa = dados.equipados.cabeca ? 'com' : 'sem';
+    for (const rosto of rostos) {
+      const outro = rosto[usa === 'com' ? 'sem' : 'com'];
+      if (outro.isConnected) outro.replaceWith(rosto[usa]);
+    }
+  };
   el('fechar-personagem').append(criarIcone('fechar'));
-  janela.querySelector('.resumo').prepend(criarIcone('heroi'));
   ligarGuias(janela);
 
   const criar = (tipo, classe, texto = '') => {
@@ -45,10 +57,14 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
     const numero = criar('canvas', 'numero');
     numero.width = 24;
     numero.height = 9;
+    // Os pontos são só os que o jogador distribuiu; o bônus dos itens fica embaixo, à parte.
+    const pontos = criar('span', 'pontos');
+    const bonus = criar('small', 'bonus');
+    pontos.append(numero, bonus);
     menos.addEventListener('click', () => { rascunho[nome]--; mostrar(); });
     mais.addEventListener('click', () => { rascunho[nome]++; mostrar(); });
-    linha.append(criarIcone(ICONE_DO_STATUS[nome]), criar('b', '', STATUS[nome].nome), efeito, menos, numero, mais);
-    return { nome, linha, efeito, menos, mais, numero };
+    linha.append(criarIcone(ICONE_DO_STATUS[nome]), criar('b', '', STATUS[nome].nome), efeito, menos, pontos, mais);
+    return { nome, linha, efeito, menos, mais, numero, bonus };
   });
   el('lista-status').append(...linhas.map(({ linha }) => linha));
 
@@ -60,6 +76,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
     pendente = false;
     aoMudar();
     mostrarStatus();
+    mostrarRosto();
   };
   const guiaStatus = el('guia-status');
   guiaStatus.addEventListener('click', atualizar);
@@ -75,14 +92,16 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   function mostrarStatus() {
     pintarNumero(el('nivel-personagem'), dados.nivel);
     pintarNumero(el('pontos-livres'), pontosLivres(dados) - pontosNoRascunho(rascunho));
-    for (const { nome, efeito, menos, mais, numero } of linhas) {
+    for (const { nome, efeito, menos, mais, numero, bonus } of linhas) {
       const { efeito: rotulo, unidade, maximo } = STATUS[nome];
       const antes = totalDe(dados, nome);
       const depois = totalDe(dados, nome, rascunho);
       efeito.textContent = `${rotulo} ${valorDe(dados, nome, antes)}${unidade}`;
       if (depois > antes) efeito.append(' → ', criar('i', '', `${valorDe(dados, nome, depois)}${unidade}`));
       else if (antes >= maximo) efeito.append(' (máximo)');
-      pintarNumero(numero, depois);
+      pintarNumero(numero, dados.status[nome] + rascunho[nome]);
+      const dosItens = bonusDe(dados, nome);
+      bonus.textContent = dosItens ? `+${dosItens} itens` : '';
       menos.disabled = !rascunho[nome];
       mais.disabled = !podeSomar(dados, rascunho, nome);
     }
@@ -219,6 +238,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
       itemNovo = false;
       pendente = false;
       inventario.recomecar(personagem);
+      mostrarRosto();
       marcarPontos();
     },
   };

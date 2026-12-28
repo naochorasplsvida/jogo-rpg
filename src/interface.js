@@ -2,7 +2,7 @@
 import { PADRAO, TAMANHO } from './configuracoes.js';
 import { ligarGuias } from './guias.js';
 import { criarIcone } from './icones.js';
-import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNumero } from './hud.js';
+import { pintarContador, pintarCoracao, pintarMolduraDaVida, pintarMolduraDoXp, pintarNivel, pintarNumero } from './hud.js';
 import { podeTravar } from './orientacao.js';
 import { parteDoPeso } from './regras/mutacoes.js';
 import { AJUSTES, avisosDosAjustes, chanceSemArma } from './regras/nascimento.js';
@@ -239,7 +239,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
       const numero = el('nivel');
       if (numero.textContent === String(nivel)) return;
       const subiu = nivel > Number(numero.textContent) && numero.textContent;
-      pintarNumero(numero, nivel, true);
+      pintarNivel(numero, nivel);
       if (subiu && !configuracoes.valores.poucaAnimacao && !menosMovimento.matches) {
         numero.animate({ transform: ['scale(1)', 'scale(1.7)', 'scale(1)'] }, 400);
       }
