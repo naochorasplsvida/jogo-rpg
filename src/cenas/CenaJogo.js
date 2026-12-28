@@ -13,7 +13,7 @@ import { calcularAtributos, criarPersonagem, manterProporcao, sortearGolpe } fro
 import { armaEmUso, armaReserva, guardarItem, trocarArma } from '../regras/itens.js';
 import { danoDoGoblin, mutar, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../regras/mutacoes.js';
 import { XP, ganharXp, xpParaSubir } from '../regras/progresso.js';
-import { BUSCA, SOM, buscar, cienteDoHeroi, gritar, ouvir, receberPista, sortearPista } from '../regras/busca.js';
+import { BUSCA, SOM, buscar, cienteDoHeroi, estranhar, gritar, ouvir, receberPista, sortearPista } from '../regras/busca.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../regras/visao.js';
 import { contornarTroncos, criarDesvio, pararNosGoblins, semInvadir } from '../regras/movimento.js';
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../regras/navegacao.js';
@@ -526,7 +526,7 @@ export default class CenaJogo extends Phaser.Scene {
       if (podeSangrar) fazerSangrar(lutador, this.agora);
       this.ferirGoblin(goblin, origem, alvo, reacao === 'continua' || !interrompe);
     }
-    if (!ciente && lutador.vida > 0) receberPista(lutador, origem); // vai ver de onde ela veio
+    if (!ciente && lutador.vida > 0) estranhar(lutador, origem, this.agora);
   }
 
   atacar() {
@@ -637,6 +637,8 @@ export default class CenaJogo extends Phaser.Scene {
   // O braço vai e volta sem se soltar do ombro.
   desenharSoco() {
     const socando = this.agora < this.socoAte;
+    // Se a partida acabou no meio do soco, ninguém mais anima o herói: o braço volta ao corpo aqui.
+    if (this.braco.visible && !socando && this.fase === 'fim') this.animar(this.heroi, false);
     this.braco.setVisible(socando);
     if (!socando) return;
     const { x, y, lado, flipX, depth } = this.heroi;
@@ -864,7 +866,7 @@ export default class CenaJogo extends Phaser.Scene {
       if (gritar(goblin.lutador, this.agora)) {
         const lugar = () => sortearPista(this.mapa, this.distancias, alvo, Math.random(), SOM.erro);
         for (const outro of this.goblins) {
-          ouvir(outro.lutador, Math.hypot(outro.x - goblin.x, outro.y - goblin.y), lugar, this.agora);
+          ouvir(outro.lutador, Math.hypot(outro.x - goblin.x, outro.y - goblin.y), lugar);
         }
       }
       this.moverGoblin(goblin, origem, alvo);

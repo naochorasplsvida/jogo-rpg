@@ -953,7 +953,7 @@ test('som: o goblin que vê o herói chama outro que está perto, e quem está l
     return [passar(400), passar(300)];
   });
   expect(visto[0]).toEqual([[false, false], [true, false], [true, false]]);
-  expect(visto[1]).toEqual([[false, false], [false, true], [true, false]]);
+  expect(visto[1]).toEqual([[false, false], [false, false], [true, false]]); // ouviu, e sem "?"
   expect(erros).toEqual([]);
 });
 
@@ -1002,4 +1002,24 @@ test('goblin: perde o herói de vista, mostra o "?", procura onde o viu e depois
   expect(visto.historia.slice(0, 3)).toEqual(['perseguindo', 'procurando', 'parado']);
   expect(visto.passeios).toBeGreaterThan(3);
   expect(erros).toEqual([]);
+});
+
+test('partida que acaba no meio de um soco: o herói volta a ter os dois braços', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await pararRelogio(page);
+  const ler = () => page.evaluate(() => {
+    const { heroi, braco, fase } = window.jogo.scene.getScene('jogo');
+    return { fase, desenho: heroi.frame.name.replace(/-(frente|costas|lado).*/, ''), braco: braco.visible };
+  });
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.personagem.equipados.arma = null;
+    cena.atacar();
+    cena.terminar('vitoria');
+  });
+  await avancar(page, 50);
+  expect(await ler()).toEqual({ fase: 'fim', desenho: 'heroi-soco-0', braco: true });
+  await avancar(page, 150);
+  expect(await ler()).toEqual({ fase: 'fim', desenho: 'heroi', braco: false });
 });

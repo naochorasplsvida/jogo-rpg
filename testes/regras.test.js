@@ -5,7 +5,7 @@ import { ENCOSTADO, RAIO_TRONCO, contornarTroncos, criarDesvio, pararNosGoblins,
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
-import { BUSCA, SOM, buscar, gritar, ouvir, receberPista, sortearPista } from '../src/regras/busca.js';
+import { BUSCA, SOM, buscar, estranhar, gritar, ouvir, receberPista, sortearPista } from '../src/regras/busca.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
 import {
@@ -789,7 +789,7 @@ test('goblins passeiam sem travar: os primeiros perto de onde nasceram, os outro
   });
 });
 
-test('goblin com pista vai até ela, segue até 8 blocos na direção do herói e volta a passear perto de casa', () => {
+test('goblin com pista vai até ela, segue até 5 blocos na direção do herói e volta a passear perto de casa', () => {
   const mapa = lerMapa();
   for (const casa of mapa.goblins) {
     for (const rumo of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }, { x: Math.SQRT1_2, y: -Math.SQRT1_2 }]) {
@@ -808,14 +808,14 @@ test('goblin com pista vai até ela, segue até 8 blocos na direção do herói 
         if (goblin.estado === 'procurando' && maisPerto <= BUSCA.chegou) seguiu = Math.max(seguiu, (ponto.x - alvo.x) * rumo.x + (ponto.y - alvo.y) * rumo.y);
       });
       assert.ok(maisPerto <= BUSCA.chegou, 'não chegou ao último lugar visto');
-      assert.ok(seguiu > 3 * TILE && seguiu < 9.5 * TILE, `seguiu ${seguiu / TILE} blocos`);
+      assert.ok(seguiu > 3 * TILE && seguiu < 6.5 * TILE, `seguiu ${seguiu / TILE} blocos`);
       assert.equal(goblin.estado, 'parado');
       assert.ok(voltou, 'não voltou para perto de casa');
     }
   }
 });
 
-test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem está desocupado e a até 7 blocos', () => {
+test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem está desocupado e a até 7 blocos, sem "?"', () => {
   const goblin = criarGoblin();
   const gritos = [];
   for (let agora = 1000; agora < 9000; agora += 100) {
@@ -827,11 +827,11 @@ test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem
 
   const lugar = () => ({ x: 5, y: 5 });
   const ouve = (outro, distancia) => {
-    ouvir(outro, distancia, lugar, 1000);
+    ouvir(outro, distancia, lugar);
     return [outro.estado, outro.duvidaAte];
   };
   const perto = criarGoblin();
-  assert.deepEqual(ouve(perto, 7 * TILE), ['procurando', 1000 + BUSCA.duvida]);
+  assert.deepEqual(ouve(perto, 7 * TILE), ['procurando', 0]);
   assert.deepEqual(perto.pista.alvo, { x: 5, y: 5 });
   assert.equal(gritar(perto, 5000), false); // quem só ouviu não repassa
   assert.deepEqual(ouve(criarGoblin(), 7 * TILE + 1), ['parado', 0]);
@@ -844,7 +844,8 @@ test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem
   // Uma flecha atinge de surpresa: atordoado, não avisa; só 0,5 s depois de ver o herói.
   const atingido = criarGoblin();
   atordoar(atingido, 1000);
-  receberPista(atingido, { x: 90, y: 90 });
+  estranhar(atingido, { x: 90, y: 90 }, 1000);
+  assert.deepEqual([atingido.estado, atingido.pista.alvo, atingido.duvidaAte], ['atordoado', { x: 90, y: 90 }, 1000 + BUSCA.duvida]);
   const avisos = [];
   for (let agora = 1000; agora < 3000; agora += 50) {
     const perseguia = atingido.estado === 'perseguindo';
