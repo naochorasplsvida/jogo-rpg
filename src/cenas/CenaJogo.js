@@ -1049,7 +1049,7 @@ export default class CenaJogo extends Phaser.Scene {
     const { heroiInvisivel } = this.opcoes;
     this.heroi.setAlpha((protegido && Math.floor(this.agora / 80) % 2) || heroiInvisivel ? 0.45 : 1);
     this.invisivel.setVisible(heroiInvisivel && this.fase !== 'espera');
-    if (heroiInvisivel) this.invisivel.setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y) + 15); // abaixo da barra de espera
+    if (heroiInvisivel) this.invisivel.setPosition(Math.round(this.heroi.x), Math.round(this.heroi.y) + (this.cargaDesde === null ? 15 : 27)); // abaixo das barras
     this.espada.setPosition(
       this.heroi.x + Math.cos(this.espada.rotation) * 7,
       this.heroi.y + 2 + Math.sin(this.espada.rotation) * 7,
@@ -1181,13 +1181,14 @@ export default class CenaJogo extends Phaser.Scene {
     por(this.flechaNoArco, 9 - forca * 4).setDepth(depth + 0.01);
   }
 
-  // Sob o herói, no lugar da barrinha de espera. Branca na força máxima; as pontas azuis dizem que,
+  // Sob o herói e abaixo do arco, que ao mirar para baixo chega até ali. Fica no mesmo lugar em todas as direções,
+  // para não pular enquanto a mira gira. Branca na força máxima; as pontas azuis dizem que,
   // parado, a mira está mais firme.
   desenharForca() {
     const { x, y } = pes(this.heroi);
     const forca = this.forcaDoArco();
     const esquerda = Math.round(x) - 11;
-    const topo = Math.round(y) + 6;
+    const topo = Math.round(y) + 16;
     this.avisos.fillStyle(0x1a1423).fillRect(esquerda, topo, 22, 5);
     this.avisos.fillStyle(forca < 1 ? 0xff9226 : 0xffffff).fillRect(esquerda + 1, topo + 1, Math.round(20 * forca), 3);
     if (!this.firme) return;

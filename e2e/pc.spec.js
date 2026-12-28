@@ -1117,3 +1117,34 @@ test('sem o capacete aparece o cabelo, parado, andando e socando; com ele de vol
   });
   expect(visto.andando).toMatch(/^heroi-sem-capacete-frente-\d$/);
 });
+
+test('a barra de força fica abaixo do arco e da flecha em todos os ângulos, sempre no mesmo lugar', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await equiparArco(page);
+  const medidas = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const barras = new Set();
+    const folgas = [];
+    const { fillRect } = cena.avisos;
+    for (const forca of [0, 0.5, 1]) {
+      for (let i = 0; i < 16; i++) {
+        const angulo = (i * Math.PI) / 8;
+        cena.direcao = { x: Math.cos(angulo), y: Math.sin(angulo) };
+        cena.cargaDesde = cena.agora - forca * 5000;
+        cena.desenharArco();
+        let topo = Infinity;
+        cena.avisos.fillRect = function (x, y, w, h) { topo = Math.min(topo, y); return fillRect.call(this, x, y, w, h); };
+        cena.desenharForca();
+        cena.avisos.fillRect = fillRect;
+        const baixo = Math.max(cena.arco.getBounds().bottom, cena.flechaNoArco.getBounds().bottom);
+        folgas.push(topo - baixo);
+        barras.add(cena.firme ? topo + 1 : topo);
+      }
+    }
+    cena.cargaDesde = null;
+    return { barras: barras.size, menor: Math.min(...folgas) };
+  });
+  expect(medidas.barras).toBe(1);
+  expect(medidas.menor).toBeGreaterThanOrEqual(0);
+});

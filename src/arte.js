@@ -79,7 +79,7 @@ const HEROI_SOCANDO = LINHAS_DO_SOCO.map((trocas) => Object.fromEntries(Object.e
   [lado, corpo.map((linha, y) => trocas[lado][y] ?? linha)]
 ))));
 // Sem capacete: a cabeça troca as 8 primeiras linhas do corpo, com ou sem o soco.
-const CABELO = { c: '#54321f', l: '#7a4c2f', d: '#392116' };
+export const CABELO = { c: '#54321f', l: '#7a4c2f', d: '#392116' };
 const CABECA_SEM_CAPACETE = {
   frente: [
     '................', '.....kkkkkk.....', '....kcllccck....', '....kcccccdk....',

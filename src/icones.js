@@ -1,5 +1,5 @@
 // Ícones do menu do personagem, 16 x 16, com as letras de CORES em arte.js.
-import { CORES } from './arte.js';
+import { CABELO, CORES } from './arte.js';
 
 export const ICONES = {
   cabeca: [
@@ -81,6 +81,13 @@ export const ICONES = {
     '...kSffffffSk...', '....kSSffSSk....', '.....kkkkkk.....', '..kkbbbyybbbkk..',
     '.ksSkbbyybbkSsk.', '.ksSkbbbbbbkSsk.', '.kkkkkkkkkkkkkk.', '................',
   ],
+  // Sem o capacete: só a cabeça muda.
+  heroiSemCapacete: [
+    '................', '....kkkkkkkk....', '...kccllcccck...', '...kcllccccck...',
+    '...kcccccccdk...', '...kcffccffdk...', '...kckkffkkdk...', '...kfkkffkkfk...',
+    '...kSffffffSk...', '....kSSffSSk....', '.....kkkkkk.....',
+    '..kkbbbyybbbkk..', '.ksSkbbyybbkSsk.', '.ksSkbbbbbbkSsk.', '.kkkkkkkkkkkkkk.', '................',
+  ],
   fechar: [
     '................', '................', '................', '...ww......ww...',
     '...www....www...', '....www..www....', '.....wwwwww.....', '......wwww......',
@@ -102,7 +109,7 @@ export function criarIcone(nome, escala = 2, corUnica = null) {
   const ctx = contextoLeve(tela);
   ICONES[nome].forEach((linha, y) => [...linha].forEach((letra, x) => {
     if (letra === '.') return;
-    ctx.fillStyle = corUnica ?? CORES[letra];
+    ctx.fillStyle = corUnica ?? CORES[letra] ?? CABELO[letra];
     ctx.fillRect(x, y, 1, 1);
   }));
   return tela;

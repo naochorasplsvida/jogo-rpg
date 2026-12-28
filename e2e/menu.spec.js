@@ -1425,3 +1425,56 @@ test('resetar status: manter devolve os pontos sem curar; não manter pede confi
   await expect(resetar).toBeDisabled();
   expect(erros).toEqual([]);
 });
+
+test('o Status separa os pontos do jogador do bônus dos itens, e o rosto acompanha o capacete', async ({ page }) => {
+  await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await subirPara(page, 3);
+  await tocar(page.locator('#abrir-personagem'));
+  const linha = (nome) => page.locator(`[data-status="${nome}"]`);
+  const ler = async (nome) => [await linha(nome).locator('.numero').textContent(), await linha(nome).locator('.bonus').textContent()];
+  expect(await ler('forca')).toEqual(['0', '+3 itens']);
+  expect(await ler('constituicao')).toEqual(['0', '+5 itens']);
+  expect(await ler('agilidade')).toEqual(['0', '']);
+  expect(await ler('sorte')).toEqual(['0', '+3 itens']);
+  await linha('forca').locator('.mais').click();
+  expect(await ler('forca')).toEqual(['1', '+3 itens']);
+  await expect(linha('forca').locator('.efeito')).toContainText('→'); // o valor final continua somando tudo
+
+  // O desenho do rosto, no botão e na guia.
+  const rostos = () => page.evaluate(() => ['#abrir-personagem canvas', '.resumo > canvas:first-child'].map((s) => document.querySelector(s).toDataURL()));
+  const com = await rostos();
+  expect(com[0]).toBe(com[1]);
+  await tocar(page.getByRole('tab', { name: 'Inventário' }));
+  await tocar(casa(page, 'Cabeça: Capacete'));
+  await tocar(casa(page, 'Mochila 1: vazio'));
+  await tocar(page.getByRole('tab', { name: 'Status' })); // só aqui, ou ao fechar o menu, para não pesar ao equipar
+  const sem = await rostos();
+  expect(sem[0]).toBe(sem[1]);
+  expect(sem[0]).not.toBe(com[0]);
+  expect(await ler('constituicao')).toEqual(['0', '+3 itens']);
+  await tocar(page.getByRole('tab', { name: 'Inventário' }));
+  await tocar(casa(page, 'Mochila 1: Capacete'));
+  await tocar(casa(page, 'Cabeça: vazio'));
+  await tocar(page.getByRole('button', { name: 'Fechar' }));
+  expect(await rostos()).toEqual(com);
+});
+
+test('o número do nível fica no centro da moeda, sem pesar para a direita', async ({ page }) => {
+  await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  const desvios = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    const tela = document.querySelector('#nivel');
+    return Array.from({ length: 99 }, (_, i) => {
+      cena.interface.mostrarXp(i + 1, 0);
+      const { data, width } = tela.getContext('2d').getImageData(0, 0, tela.width, tela.height);
+      let soma = 0;
+      let pontos = 0;
+      for (let p = 0; p < data.length; p += 4) if (data[p] === 255 && data[p + 1] === 255) { soma += (p / 4) % width; pontos++; }
+      return soma / pontos - (width - 1) / 2;
+    });
+  });
+  expect(Math.max(...desvios)).toBeLessThanOrEqual(0.5);
+  expect(Math.min(...desvios)).toBeGreaterThan(-2.5);
+});
