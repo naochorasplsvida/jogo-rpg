@@ -52,6 +52,17 @@ const ESCUDO_EM_GUARDA = {
   frente: { x: 0.5, y: 4 }, costas: { x: -5, y: 1 }, lado: { x: 5, y: 1 },
   'frente-lado': { x: 3.5, y: 3 }, 'costas-lado': { x: 5, y: 0 },
 };
+// De onde sai o braço de cada mão no soco. `atras`: o corpo o cobre.
+const OMBROS = [
+  {
+    frente: { x: 4, y: 1 }, costas: { x: 4, y: 2, atras: true }, lado: { x: 2, y: 2 },
+    'frente-lado': { x: 3, y: 1 }, 'costas-lado': { x: 3, y: 2, atras: true },
+  },
+  {
+    frente: { x: -4, y: 1 }, costas: { x: -4, y: 2, atras: true }, lado: { x: 3, y: 1, atras: true },
+    'frente-lado': { x: -2, y: 2 }, 'costas-lado': { x: 3, y: -1, atras: true },
+  },
+];
 const LARGURA_DESENHO = 16; // quanto um personagem ocupa no mapa; desenhos maiores são reduzidos para caber
 // Tempos da defesa: o escudo vai ao encontro da espada, é empurrado para trás e volta à guarda.
 const DEFESA = { encontro: 40, recuo: 130 };
@@ -85,6 +96,8 @@ export default class CenaJogo extends Phaser.Scene {
     this.nivelNaHud = this.personagem.nivel; // sobe só depois dos avisos
     this.subidaDesde = null; // quando começaram os avisos de Level UP
     this.miraAte = 0;
+    this.socoAte = 0;
+    this.maoDoSoco = 1; // alterna a cada soco
     this.diagonal = { x: 0, y: 0, ate: 0 }; // última direção diagonal em que andou
     this.longeAte = 0; // até quando o "Muito longe" fica sobre o herói
     this.toqueAte = 0; // até quando vale um toque dado com o goblin quase ao alcance
@@ -111,6 +124,7 @@ export default class CenaJogo extends Phaser.Scene {
     this.arco = this.add.image(0, 0, ARTE, 'arco-0').setVisible(false);
     this.flechaNoArco = this.add.image(0, 0, ARTE, 'flecha').setVisible(false);
     this.espada = this.add.image(0, 0, ARTE, 'espada').setOrigin(0, 0.5).setVisible(false);
+    this.braco = this.add.image(0, 0, ARTE, 'braco').setOrigin(0, 0.5).setVisible(false);
 
     this.goblins = this.mapa.goblins.map((posicao, i) => this.criarGoblin(posicao, PRIMEIROS[i % PRIMEIROS.length], posicao));
     this.physics.add.collider(this.heroi, this.obstaculos);
@@ -542,7 +556,8 @@ export default class CenaJogo extends Phaser.Scene {
     this.esperaAtual = HEROI.esperaAtaque;
     const insiste = this.atacandoSemParar();
     const angulo = Math.atan2(this.direcao.y, this.direcao.x);
-    this.girarEspada(angulo);
+    if (armaEmUso(this.personagem)) this.girarEspada(angulo);
+    else this.socar(angulo);
 
     for (const goblin of [...this.goblins]) {
       const { lutador } = goblin;
@@ -570,7 +585,7 @@ export default class CenaJogo extends Phaser.Scene {
 
   // Com o botão segurado, ou tocando de novo assim que cada espera acaba.
   atacandoSemParar() {
-    if (armaEmUso(this.personagem) === 'arco') return false; // só a espada é aparada de perto
+    if (armaEmUso(this.personagem) === 'arco') return false; // só os golpes de perto são aparados
     return this.entrada.segurando()
       || (this.tocandoSemParar && this.agora < this.proximoAtaque + CONTRA.folga);
   }
@@ -610,6 +625,27 @@ export default class CenaJogo extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => this.espada.setVisible(false),
     });
+  }
+
+  socar(angulo) {
+    this.socoAte = this.agora + DURACAO_GOLPE;
+    this.maoDoSoco = 1 - this.maoDoSoco;
+    this.braco.setRotation(angulo);
+    this.animar(this.heroi, this.heroi.body.velocity.lengthSq() > 0, this.direcao); // já sem o braço no corpo
+  }
+
+  // O braço vai e volta sem se soltar do ombro.
+  desenharSoco() {
+    const socando = this.agora < this.socoAte;
+    this.braco.setVisible(socando);
+    if (!socando) return;
+    const { x, y, lado, flipX, depth } = this.heroi;
+    const { rotation } = this.braco;
+    const ombro = OMBROS[this.maoDoSoco][lado];
+    const avanco = Math.sin((1 - (this.socoAte - this.agora) / DURACAO_GOLPE) * Math.PI) * 5 - 4.5;
+    this.braco
+      .setPosition(x + ombro.x * (flipX ? -1 : 1) + Math.cos(rotation) * avanco, y + ombro.y + Math.sin(rotation) * avanco)
+      .setDepth(depth + (ombro.atras ? -0.05 : 0.05));
   }
 
   // O goblin se vira para o golpe e leva o escudo até a espada; o clarão sai quando os dois se encontram.
@@ -949,6 +985,7 @@ export default class CenaJogo extends Phaser.Scene {
 
   // Sem direção, o personagem continua virado para onde estava.
   animar(personagem, andando, direcao) {
+    if (personagem === this.heroi) personagem.tipo = this.agora < this.socoAte ? `heroi-soco-${this.maoDoSoco}` : 'heroi';
     if (direcao) {
       const { x, y } = direcao;
       let espelhado = false;
@@ -998,6 +1035,7 @@ export default class CenaJogo extends Phaser.Scene {
       this.heroi.y + 2 + Math.sin(this.espada.rotation) * 7,
     ).setDepth(this.heroi.depth + (Math.sin(this.espada.rotation) < 0 ? -0.5 : 0.5));
 
+    this.desenharSoco();
     this.desenharArco();
 
     for (const goblin of this.goblins) {

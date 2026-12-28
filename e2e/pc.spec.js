@@ -23,8 +23,9 @@ function teclasPara({ x, y }) {
   return teclas;
 }
 
-// Joga com teclas e mouse reais até a condição ser verdadeira.
-async function jogar(page, { atacar, ate }) {
+// Joga com teclas e mouse reais até a condição ser verdadeira. Com `passoAPasso`, a partida só anda entre uma
+// decisão e outra: com o computador ocupado, este jogador demorava a reagir ao "!" e às vezes perdia.
+async function jogar(page, { atacar, ate, passoAPasso = false }) {
   const segurar = criarTeclado(page);
   let clicando = false;
   const clicar = async (apertar) => {
@@ -42,7 +43,16 @@ async function jogar(page, { atacar, ate }) {
     await segurar(...teclas);
     if (atacar) await page.mouse.move(alvo.tela.x, alvo.tela.y);
     await clicar(atacar && !recuar && distancia < 27);
-    await page.waitForTimeout(30);
+    if (passoAPasso) {
+      await page.evaluate(() => {
+        const { jogo } = window;
+        if (window.tempo === undefined) {
+          jogo.loop.stop();
+          window.tempo = performance.now();
+        }
+        for (let i = 0; i < 3; i++) jogo.step(window.tempo += 16, 16);
+      });
+    } else await page.waitForTimeout(30);
   }
   await segurar();
   await clicar(false);
@@ -358,17 +368,17 @@ test('perde sem reagir, reinicia duas vezes e tudo volta ao começo', async ({ p
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
   for (let vez = 0; vez < 2; vez++) {
-    await expect(page.locator('#vida-texto')).toHaveText('100 / 100');
+    await expect(page.locator('#vida-texto')).toHaveText('115 / 115');
     await jogar(page, { atacar: false, ate: (e) => e.fase === 'fim' });
     await expect(page.getByRole('heading', { name: 'Você caiu' })).toBeVisible();
-    await expect(page.locator('#vida-texto')).toHaveText('0 / 100');
+    await expect(page.locator('#vida-texto')).toHaveText('0 / 115');
     if (vez === 0) await page.screenshot({ path: 'test-results/pc-derrota.png' });
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
     await expect(page.locator('#painel')).toBeHidden();
     await expect.poll(async () => (await lerEstado(page)).fase).toBe('jogando');
   }
   const estado = await lerEstado(page);
-  expect(estado.vida).toBe(100);
+  expect(estado.vida).toBe(115);
   expect(estado.goblins).toHaveLength(7);
   await page.keyboard.down('KeyD');
   await expect.poll(async () => (await lerEstado(page)).heroi.x).toBeGreaterThan(estado.heroi.x + 10);
@@ -379,11 +389,11 @@ test('derrota goblins com a espada até vencer', async ({ page }) => {
   const erros = await abrir(page);
   await page.screenshot({ path: 'test-results/pc-inicio.png' });
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();
-  await jogar(page, { atacar: true, ate: (e) => e.goblins.length < 7 || e.fase === 'fim' });
+  await jogar(page, { atacar: true, passoAPasso: true, ate: (e) => e.goblins.length < 7 || e.fase === 'fim' });
   await expect(page.locator('#goblins')).toHaveAccessibleName(/^Goblins: [0-6]$/); // com dois juntos, um golpe pode derrubar ambos
-  await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' || e.goblins.some((g) => g.vida < 80) });
+  await jogar(page, { atacar: true, passoAPasso: true, ate: (e) => e.fase === 'fim' || e.goblins.some((g) => g.vida < 80) });
   await page.screenshot({ path: 'test-results/pc-combate.png' });
-  await jogar(page, { atacar: true, ate: (e) => e.fase === 'fim' });
+  await jogar(page, { atacar: true, passoAPasso: true, ate: (e) => e.fase === 'fim' });
   console.log('vida ao terminar:', (await lerEstado(page)).vida);
   await expect(page.getByRole('heading', { name: 'Vitória' })).toBeVisible();
   await expect(page.locator('#goblins')).toHaveAccessibleName('Goblins: 0'); // nenhum novo antes de continuar
@@ -622,7 +632,7 @@ test('na janela ampliada do PC, o item arrastado segue o mouse e entra no lugar'
   const janela = await page.locator('.janela').boundingBox();
   expect(janela.width).toBeCloseTo(1080, 0);
   expect(janela.y >= 0 && janela.y + janela.height <= 843).toBe(true);
-  const item = await page.locator('#mochila .casa:not(.vazia)').first().boundingBox();
+  const item = await page.locator('#equipados .casa:not(.vazia)').first().boundingBox();
   await page.mouse.move(item.x + 20, item.y + 20);
   await page.mouse.down();
   await page.mouse.move(700, 400, { steps: 4 });
@@ -704,7 +714,52 @@ test('baú: segurar desvenda, outro clique pega, a partida não para e o menu so
   await expect(abridor).toHaveClass(/com-item-novo/); // ainda na guia Status
   await page.getByRole('tab', { name: 'Inventário' }).click();
   await expect(abridor).not.toHaveClass(/com-item-novo/);
-  await expect(page.getByRole('button', { name: 'Mochila 5: Arco', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mochila 1: Arco', exact: true })).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
+test('os itens iniciais já vêm equipados; sem arma, o herói dá socos, uma mão de cada vez', async ({ page }) => {
+  const erros = await abrir(page);
+  await expect(page.locator('#vida')).toHaveAttribute('aria-valuemax', '115');
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await page.keyboard.press('i');
+  await page.getByRole('tab', { name: 'Inventário' }).click();
+  for (const nome of ['Arma: Espada', 'Cabeça: Capacete', 'Escudo: Escudo de madeira', 'Anel: Anel']) {
+    await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Arma: Espada', exact: true }).click();
+  await page.getByRole('button', { name: 'Mochila 1: vazio', exact: true }).click();
+  await page.keyboard.press('i');
+  await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.atualizarGoblins = () => {};
+    cena.goblins.forEach((g, i) => g.body.reset(i ? 600 : cena.heroi.x + 20, i ? 40 : cena.heroi.y));
+    Math.random = () => 0.5; // sem crítico
+  });
+  await pararRelogio(page);
+  const socar = async () => {
+    await page.evaluate(() => {
+      const cena = window.jogo.scene.getScene('jogo');
+      cena.mirar = () => ({ direcao: { x: 1, y: 0 } });
+      cena.atacar();
+    });
+    await avancar(page, 30);
+    return page.evaluate(() => {
+      const { espada, braco, heroi, goblins } = window.jogo.scene.getScene('jogo');
+      return { espada: espada.visible, braco: braco.visible, desenho: heroi.frame.name.slice(0, 11), vida: goblins[0].lutador.vida };
+    });
+  };
+  expect(await socar()).toEqual({ espada: false, braco: true, desenho: 'heroi-soco-', vida: 64 });
+  const mao = () => page.evaluate(() => window.jogo.scene.getScene('jogo').maoDoSoco);
+  const primeira = await mao();
+  await avancar(page, 700);
+  expect(await page.evaluate(() => window.jogo.scene.getScene('jogo').braco.visible)).toBe(false);
+  await page.evaluate(() => { // o golpe empurrou o goblin
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.goblins[0].body.reset(cena.heroi.x + 20, cena.heroi.y);
+  });
+  expect((await socar()).vida).toBe(48);
+  expect(await mao()).toBe(1 - primeira);
   expect(erros).toEqual([]);
 });
 

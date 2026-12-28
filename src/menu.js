@@ -77,8 +77,8 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
       const { efeito: rotulo, unidade, maximo } = STATUS[nome];
       const antes = totalDe(dados, nome);
       const depois = totalDe(dados, nome, rascunho);
-      efeito.textContent = `${rotulo} ${valorDe(nome, antes)}${unidade}`;
-      if (depois > antes) efeito.append(' → ', criar('i', '', `${valorDe(nome, depois)}${unidade}`));
+      efeito.textContent = `${rotulo} ${valorDe(dados, nome, antes)}${unidade}`;
+      if (depois > antes) efeito.append(' → ', criar('i', '', `${valorDe(dados, nome, depois)}${unidade}`));
       else if (antes >= maximo) efeito.append(' (máximo)');
       pintarNumero(numero, depois);
       menos.disabled = !rascunho[nome];

@@ -406,7 +406,7 @@ test('no toque, o herói se vira para o goblin mais perto antes de golpear', asy
       const { x, y } = cena.heroi;
       cena.goblins[0].body.reset(x - d, y);
       cena.goblins[0].lutador.vida = 60;
-      cena.atributos.critico = 0; // o golpe crítico é sorteado e mudaria o dano esperado
+      Object.assign(cena.atributos, { dano: 20, critico: 0 }); // o golpe crítico é sorteado e mudaria o dano esperado
       cena.direcao = { x: 1, y: 0 };
     }, distancia);
     await avancar(page, 1000);

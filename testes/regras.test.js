@@ -875,8 +875,30 @@ test('a pista de quem nasce depois fica a até 5 blocos do herói, em chão com 
   }
 });
 
+// Com os itens iniciais todos na mochila.
+const semItens = () => criarPersonagem({ mochila: ['espada', 'escudoDeMadeira', 'capacete', 'anel'] });
+
+test('itens iniciais: já vêm equipados, e sem arma nenhuma o herói luta com socos', () => {
+  const p = criarPersonagem();
+  assert.deepEqual(
+    [p.equipados.arma, p.equipados.escudo, p.equipados.cabeca, p.equipados.anel1, p.mochila.every((item) => item === null)],
+    ['espada', 'escudoDeMadeira', 'capacete', 'anel', true],
+  );
+  assert.deepEqual(calcularAtributos(p), { dano: 26, vidaMaxima: 115, velocidade: 82, critico: 0.11 });
+  moverItem(p, 'arma', 0);
+  assert.deepEqual([armaEmUso(p), calcularAtributos(p).dano], [null, 16]);
+  p.nivel = 2;
+  p.status.forca = 3;
+  assert.equal(calcularAtributos(p).dano, 22); // os pontos em Força valem no soco
+  p.equipados.arma2 = 'arco';
+  assert.deepEqual([armaEmUso(p), calcularAtributos(p).dano], ['arco', 26]); // a base do arco não muda
+  // Quem guardou a partida sem nada equipado volta sem nada equipado.
+  assert.equal(criarPersonagem({ mochila: [], equipados: {} }).equipados.arma, null);
+});
+
 test('status: sem pontos, o herói é o de sempre; cada ponto confirmado muda os números', () => {
-  const personagem = criarPersonagem();
+  const personagem = semItens();
+  personagem.equipados.arma = 'arco'; // não dá bônus
   assert.deepEqual(calcularAtributos(personagem), { dano: 20, vidaMaxima: 100, velocidade: 82, critico: 0.05 });
   assert.equal(pontosLivres(personagem), 0);
   personagem.nivel = 5;
@@ -893,7 +915,7 @@ test('status: sem pontos, o herói é o de sempre; cada ponto confirmado muda os
 });
 
 test('status: Agilidade e Sorte têm limite, e não dá para gastar mais pontos do que se tem', () => {
-  const personagem = criarPersonagem({ nivel: 40, xp: 0, status: { agilidade: 30, sorte: 21 } });
+  const personagem = criarPersonagem({ nivel: 40, xp: 0, status: { agilidade: 30, sorte: 21 }, mochila: [] });
   const rascunho = criarRascunho();
   assert.equal(podeSomar(personagem, rascunho, 'agilidade'), false);
   assert.equal(podeSomar(personagem, rascunho, 'sorte'), true);
@@ -914,7 +936,7 @@ test('golpe crítico: dobra o dano, conforme a chance', () => {
 });
 
 test('itens: equipar e desequipar mudam os status, e cada item só entra no espaço do seu tipo', () => {
-  const p = criarPersonagem();
+  const p = semItens();
   assert.deepEqual(p.mochila.slice(0, 5), ['espada', 'escudoDeMadeira', 'capacete', 'anel', null]);
   assert.equal(p.mochila.length, TAMANHO_MOCHILA);
   assert.equal(moverItem(p, 0, 'cabeca'), 'tipo');
@@ -929,7 +951,7 @@ test('itens: equipar e desequipar mudam os status, e cada item só entra no espa
   assert.deepEqual([dano, vidaMaxima, critico], [26, 115, 0.11]);
   assert.equal(moverItem(p, 'anel1', 'anel2'), null);
   assert.equal(moverItem(p, 'arma', 7), null);
-  assert.equal(calcularAtributos(p).dano, 20);
+  assert.equal(calcularAtributos(p).dano, 16);
   assert.equal(moverItem(p, 7, 12), null); // de um lado para o outro da mochila
   assert.equal(p.mochila[12], 'espada');
 });
@@ -974,7 +996,7 @@ test('itens: dois no mesmo espaço trocam de lugar, e com a mochila cheia não d
 });
 
 test('duas armas: trocar escolhe qual está em uso, e só ela dá bônus', () => {
-  const p = criarPersonagem();
+  const p = semItens();
   assert.equal(armaEmUso(p), null);
   assert.equal(trocarArma(p), false);
   assert.equal(moverItem(p, 0, 'arma2'), null);
@@ -1053,7 +1075,7 @@ test('baú: um arco em um espaço sorteado, e o ponto muda de amarelo para branc
 });
 
 test('item novo vai para o primeiro lugar livre, e com a mochila cheia não entra', () => {
-  const p = criarPersonagem();
+  const p = semItens();
   assert.equal(guardarItem(p, 'arco'), true);
   assert.equal(p.mochila[4], 'arco');
   p.mochila.fill('anel');

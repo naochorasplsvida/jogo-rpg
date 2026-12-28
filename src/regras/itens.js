@@ -34,19 +34,19 @@ export function guardarItem({ mochila }, item) {
   return true;
 }
 export const iconeDe = (item) => ITENS[item].icone ?? ITENS[item].tipo;
-const INICIAIS = ['espada', 'escudoDeMadeira', 'capacete', 'anel'];
+const INICIAIS = { mochila: [], equipados: { arma: 'espada', escudo: 'escudoDeMadeira', cabeca: 'capacete', anel1: 'anel' } };
 
 const naMochila = (lugar) => typeof lugar === 'number';
 export const cabe = (item, lugar) => naMochila(lugar) || ITENS[item].tipo === ESPACOS[lugar].tipo;
 export const itemEm = ({ mochila, equipados }, lugar) => (naMochila(lugar) ? mochila[lugar] : equipados[lugar]);
 
-// O que não for um item conhecido, no lugar certo, some; sem nada guardado, vêm os itens iniciais.
+// O que não for um item conhecido, no lugar certo, some; sem nada guardado, vêm os itens iniciais, já equipados.
 export function criarItens(guardado) {
   const serve = (item, lugar) => (typeof item === 'string' && Object.hasOwn(ITENS, item) && cabe(item, lugar) ? item : null);
-  const mochila = Array.isArray(guardado?.mochila) ? guardado.mochila : INICIAIS;
+  const { mochila, equipados } = Array.isArray(guardado?.mochila) ? guardado : INICIAIS;
   return {
     mochila: Array.from({ length: TAMANHO_MOCHILA }, (_, i) => serve(mochila[i], i)),
-    equipados: Object.fromEntries(NOMES_ESPACOS.map((nome) => [nome, serve(guardado?.equipados?.[nome], nome)])),
+    equipados: Object.fromEntries(NOMES_ESPACOS.map((nome) => [nome, serve(equipados?.[nome], nome)])),
     armaEscolhida: guardado?.armaEscolhida === 'arma2' ? 'arma2' : 'arma',
   };
 }
@@ -56,7 +56,7 @@ export function espacoEmUso({ equipados, armaEscolhida }) {
   const outro = ARMAS.find((nome) => nome !== armaEscolhida);
   return !equipados[armaEscolhida] && equipados[outro] ? outro : armaEscolhida;
 }
-// Sem nenhuma equipada, é null, e o herói usa a espada sem bônus.
+// Sem nenhuma equipada, é null, e o herói luta com socos.
 export const armaEmUso = (personagem) => personagem.equipados[espacoEmUso(personagem)];
 // A arma que entra ao trocar, ou null se não há duas equipadas.
 export const armaReserva = (personagem) => {

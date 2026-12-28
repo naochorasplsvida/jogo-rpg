@@ -19,6 +19,8 @@ Derrote todos os goblins sem deixar a sua vida chegar a zero. Quando aparecer um
 
 No PC, o golpe sai na direção do cursor. No celular, o herói se vira para o goblin mais perto, até 4 quadrados, e só golpeia se a espada alcançar; se não, aparece "Muito longe". Sem nenhum por perto, o golpe sai na direção em que ele andou por último. A espada alcança 1,75 quadrado (28 px).
 
+A espada, o capacete, o escudo e o anel já começam equipados. Sem arma na mão, vale a da 2ª arma; sem nenhuma, o herói luta com socos, uma mão de cada vez: dano 16 mais os pontos em Força, com o mesmo alcance e a mesma espera da espada.
+
 **Arco:** está no baú da Dungeon, em um dos três espaços; os outros estão vazios. Segure um espaço para ver o que há nele e toque de novo para pegar. A partida não para enquanto isso, e o menu do baú some se você se afastar 2 quadrados. O ponto sobre o baú é amarelo se ele nunca foi aberto, branco se ainda há item e some quando não sobra nada. Uma bolinha amarela no botão do personagem avisa do item novo.
 
 Com o arco em uso, segure o ataque para puxar e solte para atirar. Mais força (até 1 segundo) dá mais dano, alcance e precisão, mas deixa o herói até 50% mais lento. Parado, a mira fica mais firme, e a barra de força ganha pontas azuis. No PC, a flecha vai para o cursor; no celular, para o goblin mais perto, até 7 quadrados. Com menos de metade da força, a flecha não interrompe o goblin. As flechas causam 30% a mais de dano em escudos e, com quase toda a força, quando acertam o corpo, podem fazer o goblin sangrar por 3 segundos: uma gota aparece ao lado da barra de vida dele. As flechas não acabam. O bônus de uma arma só vale enquanto ela está em uso.

@@ -1,7 +1,7 @@
 // Status do personagem. Tudo é sempre calculado do zero, valor base + pontos + itens: nada se soma ao
 // valor atual, para não sobrar bônus de um item que já saiu.
 import { HEROI } from './combate.js';
-import { bonusDe, criarItens } from './itens.js';
+import { armaEmUso, bonusDe, criarItens } from './itens.js';
 import { criarProgresso } from './progresso.js';
 
 export const PONTOS_POR_NIVEL = 3;
@@ -38,14 +38,15 @@ export const totalDe = (personagem, nome, rascunho) => (
   personagem.status[nome] + bonusDe(personagem, nome) + (rascunho?.[nome] ?? 0)
 );
 
-export function valorDe(nome, pontos) {
+export function valorDe(personagem, nome, pontos) {
   const { base, porPonto, maximo = Infinity } = STATUS[nome];
-  return base + porPonto * Math.min(pontos, maximo);
+  const inicial = nome === 'forca' && !armaEmUso(personagem) ? HEROI.danoDoSoco : base;
+  return inicial + porPonto * Math.min(pontos, maximo);
 }
 
 // O que vale na partida, com os pontos já confirmados e os itens equipados.
 export function calcularAtributos(personagem) {
-  const valor = (nome) => valorDe(nome, totalDe(personagem, nome));
+  const valor = (nome) => valorDe(personagem, nome, totalDe(personagem, nome));
   return {
     dano: valor('forca'),
     vidaMaxima: valor('constituicao'),
