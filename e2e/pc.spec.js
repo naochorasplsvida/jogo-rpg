@@ -833,6 +833,36 @@ test('a arte guardada do goblin comum, de 32 px, continua funcionando quando lig
   expect(erros).toEqual([]);
 });
 
+test('som: o goblin que vê o herói chama outro que está perto, e quem está longe não ouve', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    for (const outro of cena.goblins.splice(3)) outro.destroy();
+    // A parede das ruínas esconde o herói do segundo; o terceiro está longe.
+    const lugares = [[208, 260], [208, 150], [560, 60]];
+    cena.goblins.forEach((goblin, i) => {
+      goblin.body.reset(...lugares[i]);
+      goblin.lutador.descansaAte = Infinity;
+    });
+    cena.heroi.body.reset(208, 230);
+    let tempo = performance.now();
+    const passar = (ms) => {
+      for (let i = 0; i < ms / 16; i++) {
+        cena.heroi.lutador.vida = 100;
+        jogo.step(tempo += 16, 16);
+      }
+      return cena.goblins.map(({ lutador }) => [lutador.estado === 'parado', lutador.duvidaAte > cena.agora]);
+    };
+    return [passar(400), passar(300)];
+  });
+  expect(visto[0]).toEqual([[false, false], [true, false], [true, false]]);
+  expect(visto[1]).toEqual([[false, false], [false, true], [true, false]]);
+  expect(erros).toEqual([]);
+});
+
 test('goblin: perde o herói de vista, mostra o "?", procura onde o viu e depois passeia', async ({ page }) => {
   const erros = await abrir(page);
   await page.getByRole('button', { name: 'Jogar', exact: true }).click();

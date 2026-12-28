@@ -1,4 +1,4 @@
-import { BUSCA, cienteDoHeroi, receberPista } from './busca.js';
+import { BUSCA, SOM, cienteDoHeroi, receberPista } from './busca.js';
 
 // Números do combate. Tempos em milissegundos, distâncias em pixels do mapa (1 quadrado = 16).
 export const HEROI = {
@@ -114,6 +114,7 @@ export function criarGoblin({ escudo = false, casa = null } = {}) {
     pista: null, // aonde vai procurar o herói
     rota: null,
     viuEm: -Infinity, // quando viu o herói pela última vez
+    gritaEm: 0, // quando pode avisar os outros
     duvidaAte: 0, // enquanto mostra o "?"
     descanso: GOBLIN.descanso,
     firmeza: 0, // chance de não perder o ataque ao ser atingido durante o "!"
@@ -256,7 +257,9 @@ export function pensarGoblin(goblin, { distancia, ve, alvo, rumo }, agora) {
   switch (goblin.estado) {
     case 'parado':
     case 'procurando':
-      if (goblin.viuEm === agora) Object.assign(goblin, { estado: 'perseguindo', pista: null, rota: null, duvidaAte: 0 });
+      if (goblin.viuEm === agora) {
+        Object.assign(goblin, { estado: 'perseguindo', pista: null, rota: null, duvidaAte: 0, gritaEm: agora + SOM.primeiro });
+      }
       return false;
     case 'perseguindo':
       if (distancia > GOBLIN.desiste || agora - goblin.viuEm >= BUSCA.memoria) {
