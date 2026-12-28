@@ -326,10 +326,13 @@ function pintarMenuDoBau(desenhos) {
   for (const [nome, frase] of Object.entries(FRASES_BAU)) pintarAviso(desenhos, `frase-${nome}`, escrever(frase));
 }
 const FRASES_BAU = { desvendar: 'SEGURE PARA VER', pegar: 'TOQUE PARA PEGAR', vazio: 'BAÚ VAZIO', cheio: 'INVENTÁRIO CHEIO' };
+const PALAVRAS = {
+  invisivel: 'INVISÍVEL', passeando: 'PASSEANDO', procurando: 'PROCURANDO', perseguindo: 'PERSEGUINDO', confuso: 'CONFUSO',
+};
 // Letras de 5 pixels de altura; nas acentuadas, o acento ocupa mais duas linhas em cima, com um vão.
 const LETRAS = {
   A: '.w./w.w/www/w.w/w.w', B: 'ww./w.w/ww./w.w/ww.', C: '.ww/w../w../w../.ww', E: 'www/w../ww./w../www',
-  G: '.ww/w../w.w/w.w/.ww', H: 'w.w/w.w/www/w.w/w.w', I: 'w/w/w/w/w', N: 'w..w/ww.w/w.ww/w..w/w..w', O: 'www/w.w/w.w/w.w/www',
+  D: 'ww./w.w/w.w/w.w/ww.', F: 'www/w../ww./w../w..', G: '.ww/w../w.w/w.w/.ww', H: 'w.w/w.w/www/w.w/w.w', I: 'w/w/w/w/w', L: 'w../w../w../w../www', M: 'w...w/ww.ww/w.w.w/w...w/w...w', N: 'w..w/ww.w/w.ww/w..w/w..w', O: 'www/w.w/w.w/w.w/www',
   P: 'ww./w.w/ww./w../w..', Q: 'www/w.w/w.w/www/..w', R: 'ww./w.w/ww./w.w/w.w', S: '.ww/w../.w./..w/ww.', T: 'www/.w./.w./.w./.w.',
   U: 'w.w/w.w/w.w/w.w/www', V: 'w.w/w.w/w.w/w.w/.w.', Z: 'www/..w/.w./w../www', ' ': '../../../../..',
 };
@@ -416,6 +419,7 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   pintarAviso(desenhos, 'level-up', LEVEL_UP, FOGO);
   pintarAviso(desenhos, 'mais-um', MAIS_UM, FOGO);
   pintarAviso(desenhos, 'critico', CRITICO, FOGO);
+  for (const [nome, palavra] of Object.entries(PALAVRAS)) pintarAviso(desenhos, `palavra-${nome}`, escrever(palavra));
   pintarDirecional(novaTela(desenhos, 'direcional', LADO_DIRECIONAL, LADO_DIRECIONAL), novaTela(desenhos, 'direcional-pino', LADO_PINO, LADO_PINO), tamanhoDirecional);
   juntarDesenhos(cena, desenhos);
   telaLimpa(cena, 'solido', TILE, TILE); // em branco: só marca as colisões

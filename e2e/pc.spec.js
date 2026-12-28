@@ -1023,3 +1023,66 @@ test('partida que acaba no meio de um soco: o herói volta a ter os dois braços
   await avancar(page, 150);
   expect(await ler()).toEqual({ fase: 'fim', desenho: 'heroi', braco: false });
 });
+
+test('herói invisível: os goblins não o percebem, apanham sem reagir e não dão XP; a visão deles aparece', async ({ page }) => {
+  const erros = await abrir(page);
+  await page.getByRole('button', { name: 'Configurações' }).click();
+  await page.getByRole('tab', { name: 'Desenvolvimento' }).click();
+  await page.getByRole('switch', { name: 'Herói invisível' }).check();
+  await page.getByRole('switch', { name: 'Visão dos goblins' }).check();
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  const visto = await page.evaluate(() => {
+    const { jogo } = window;
+    jogo.loop.stop();
+    const cena = jogo.scene.getScene('jogo');
+    let tempo = performance.now();
+    const passar = (ms) => { for (let i = 0; i < ms / 16; i++) jogo.step(tempo += 16, 16); };
+    for (const outro of cena.goblins.slice(2)) outro.body.reset(560, 60);
+    const [goblin, outro] = cena.goblins;
+    const { x, y } = cena.heroi;
+    goblin.body.reset(x + 20, y);
+    outro.body.reset(x + 50, y);
+    for (const { lutador } of [goblin, outro]) Object.assign(lutador, { estado: 'parado', pista: null, rota: null, descansaAte: Infinity });
+    passar(1500);
+    const parado = { vida: cena.heroi.lutador.vida, estados: [goblin, outro].map((g) => g.lutador.estado), aviso: cena.invisivel.visible, alpha: cena.heroi.alpha, palavra: goblin.palavra.frame.name };
+    cena.mirar = () => ({ direcao: { x: 1, y: 0 } });
+    cena.atributos.critico = 0;
+    cena.atacar();
+    const duvida = goblin.lutador.duvidaAte > cena.agora;
+    passar(400);
+    const palavra = goblin.palavra.frame.name;
+    passar(1100);
+    const depois = { vida: goblin.lutador.vida, palavra, longe: Math.hypot(goblin.x - x, goblin.y - y) > 45, duvida, vizinho: outro.lutador.estado, heroi: cena.heroi.lutador.vida };
+    cena.derrotarGoblin(goblin);
+    const { xp } = cena.personagem;
+    // Visível de novo, é percebido, e quem vê avisa o outro com uma linha; invisível, some na hora.
+    cena.opcoes.heroiInvisivel = false;
+    const [terceiro] = cena.goblins.slice(1);
+    terceiro.body.reset(x + 90, y);
+    Object.assign(terceiro.lutador, { estado: 'parado', pista: null, rota: null, descansaAte: Infinity });
+    passar(50);
+    const percebeu = outro.lutador.estado;
+    cena.opcoes.heroiInvisivel = true;
+    passar(16);
+    const perdeu = [outro.lutador.estado, outro.lutador.duvidaAte > cena.agora];
+    cena.derrotarGoblin(terceiro);
+    cena.opcoes.heroiInvisivel = false;
+    cena.derrotarGoblin(outro);
+    return { parado, depois, xp, percebeu, perdeu, xpVisivel: cena.personagem.xp };
+  });
+  expect(visto.parado).toEqual({ vida: 115, estados: ['parado', 'parado'], aviso: true, alpha: 0.45, palavra: 'palavra-passeando' });
+  expect(visto.depois).toEqual({ vida: 54, palavra: 'palavra-confuso', longe: true, duvida: true, vizinho: 'parado', heroi: 115 });
+  expect(visto.xp).toBe(0);
+  expect(visto.percebeu).toBe('perseguindo');
+  expect(visto.perdeu).toEqual(['procurando', true]);
+  expect(visto.xpVisivel).toBeGreaterThan(0);
+
+  await page.reload();
+  const opcoes = await page.evaluate(() => {
+    const { heroiInvisivel, mostrarVisao } = window.jogo.registry.get('configuracoes');
+    return [heroiInvisivel, mostrarVisao];
+  });
+  expect(opcoes).toEqual([false, true]);
+  expect(erros).toEqual([]);
+});

@@ -5,7 +5,9 @@ import { ENCOSTADO, RAIO_TRONCO, contornarTroncos, criarDesvio, pararNosGoblins,
 import { calcularDistancias, caminhoLivre, proximoPasso, tileEm } from '../src/regras/navegacao.js';
 import { desenhoDoSetor, setorDe } from '../src/regras/direcao.js';
 import { PASSADA, PASSADA_HEROI, PASSADA_HEROI_LADO, avancarPassos, criarPassos } from '../src/regras/passos.js';
-import { BUSCA, SOM, buscar, estranhar, gritar, ouvir, receberPista, sortearPista } from '../src/regras/busca.js';
+import {
+  BUSCA, SOM, atividade, buscar, estranhar, fugirDoLocal, gritar, ouvir, perderHeroi, receberPista, sortearPista,
+} from '../src/regras/busca.js';
 import { VISAO, blocosMaisProximos, goblinRevela } from '../src/regras/visao.js';
 import { danoDoGoblin, mutar, parteDoPeso, sortearMutacoes, velocidadeDoGoblin, xpDoGoblin } from '../src/regras/mutacoes.js';
 import {
@@ -811,6 +813,38 @@ test('goblin com pista vai até ela, segue até 5 blocos na direção do herói 
       assert.ok(seguiu > 3 * TILE && seguiu < 6.5 * TILE, `seguiu ${seguiu / TILE} blocos`);
       assert.equal(goblin.estado, 'parado');
       assert.ok(voltou, 'não voltou para perto de casa');
+    }
+  }
+});
+
+test('herói invisível: quem o persegue o perde na hora, e quem apanha sai do local sem saber dele', () => {
+  const heroi = { x: 100, y: 100 };
+  for (const estado of ['perseguindo', 'preparando', 'descansando', 'guarda']) {
+    const goblin = { ...criarGoblin(), estado, contra: {} };
+    perderHeroi(goblin, heroi, { x: 1, y: 0 }, 1000);
+    assert.deepEqual([goblin.estado, goblin.contra, goblin.pista.alvo, goblin.duvidaAte], ['procurando', null, heroi, 1000 + BUSCA.duvida]);
+    assert.equal(atividade(goblin), 'procurando');
+  }
+  const calmo = criarGoblin();
+  perderHeroi(calmo, heroi, null, 1000);
+  assert.deepEqual([calmo.estado, calmo.duvidaAte, atividade(calmo)], ['parado', 0, 'passeando']);
+
+  const mapa = lerMapa();
+  for (const lugar of mapa.goblins) {
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const goblin = criarGoblin();
+      const origem = { x: lugar.x + x * 20, y: lugar.y + y * 20 };
+      atordoar(goblin, 1000);
+      fugirDoLocal(goblin, mapa, lugar, origem, 1000);
+      perderHeroi(goblin, origem, null, 1016); // não troca a fuga por uma pista do herói
+      assert.deepEqual([goblin.estado, atividade(goblin), goblin.duvidaAte], ['atordoado', 'confuso', 1000 + BUSCA.duvida]);
+      goblin.estado = 'procurando';
+      const ponto = { ...lugar };
+      let longe = 0;
+      andarBuscando(mapa, goblin, ponto, 8, sortear(3), () => {
+        if (goblin.pista?.confuso) longe = Math.max(longe, Math.hypot(ponto.x - lugar.x, ponto.y - lugar.y));
+      });
+      assert.ok(longe > 2 * TILE, `só andou ${longe / TILE} blocos`);
     }
   }
 });

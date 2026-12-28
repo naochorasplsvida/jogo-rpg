@@ -41,6 +41,33 @@ export function estranhar(goblin, lugar, agora) {
   goblin.duvidaAte = agora + BUSCA.duvida;
 }
 
+// O herói ficou invisível: quem sabia dele o perde na hora, larga o ataque e procura onde o viu por último.
+export function perderHeroi(goblin, alvo, rumo, agora) {
+  goblin.contra = null;
+  if (!cienteDoHeroi(goblin) || goblin.pista) return;
+  estranhar(goblin, alvo, agora);
+  goblin.pista.rumo = rumo;
+}
+
+// Atingido por quem ele não vê: confuso, sai do local, para longe de onde o golpe veio.
+export function fugirDoLocal(goblin, mapa, lugar, origem, agora) {
+  const angulo = Math.atan2(lugar.y - origem.y, lugar.x - origem.x);
+  const rumos = [0, 1, -1, 2, -2, 3, -3, 4].map((giro) => angulo + giro * (Math.PI / 4))
+    .map((a) => ({ x: Math.cos(a), y: Math.sin(a) }));
+  const livre = ({ x, y }) => [2, 3].every((blocos) => {
+    const tile = tileEm({ x: lugar.x + x * blocos * TILE, y: lugar.y + y * blocos * TILE });
+    return !mapa.solido(tile.x, tile.y);
+  });
+  estranhar(goblin, lugar, agora);
+  Object.assign(goblin.pista, { rumo: rumos.find(livre) ?? rumos[0], adiante: BUSCA.adiante, confuso: true });
+}
+
+// O que ele está fazendo, para a opção de ver a visão dos goblins.
+export function atividade({ estado, pista }) {
+  if (pista) return pista.confuso ? 'confuso' : 'procurando';
+  return estado === 'parado' ? 'passeando' : 'perseguindo';
+}
+
 // Devolve true no instante em que o goblin avisa os outros. Só avisa quem vê o herói agora; com pista,
 // ele ainda não o percebeu: é o caso de quem uma flecha atordoou de surpresa.
 export function gritar(goblin, agora) {
@@ -51,9 +78,11 @@ export function gritar(goblin, agora) {
 
 // Só ouve quem não está ocupado: nem lutando, nem seguindo outra pista. `distancia` é até quem gritou.
 // Não mostra o "?", que é só de quem perdeu o herói ou apanhou sem saber dele.
+// Devolve true se ouviu.
 export function ouvir(goblin, distancia, lugar) {
-  if (goblin.estado !== 'parado' || distancia > SOM.alcance) return;
+  if (goblin.estado !== 'parado' || distancia > SOM.alcance) return false;
   receberPista(goblin, lugar());
+  return true;
 }
 
 // Perto do herói, sem ser o lugar exato. `distancias` vem de calcularDistancias, a partir dele.
