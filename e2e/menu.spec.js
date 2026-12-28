@@ -1373,3 +1373,52 @@ test('o menu do personagem cabe na tela, com alvos grandes para o dedo', async (
     }
   }
 });
+
+test('resetar status: manter devolve os pontos sem curar; não manter pede confirmação', async ({ page }) => {
+  const erros = await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await subirPara(page, 3);
+  await page.evaluate(() => { window.jogo.scene.getScene('jogo').heroi.lutador.vida = 40; });
+  await tocar(page.locator('#abrir-personagem'));
+  const mais = (nome) => page.locator(`[data-status="${nome}"] .mais`);
+  const livres = page.locator('#pontos-livres');
+  const resetar = botao(page, 'Resetar Status');
+  await expect(resetar).toBeDisabled(); // nada usado ainda
+  for (let i = 0; i < 4; i++) await tocar(mais('constituicao'));
+  await tocar(botao(page, 'Confirmar'));
+  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 127, vida: 52 });
+
+  // Cancelar não muda nada.
+  await tocar(resetar);
+  await expect(page.locator('#lista-status')).toBeHidden();
+  await tocar(botao(page, 'Cancelar'));
+  await expect(livres).toHaveText('2');
+
+  // Resetar e gastar de novo, várias vezes, não cura.
+  for (let vez = 0; vez < 3; vez++) {
+    await tocar(resetar);
+    await tocar(botao(page, 'Manter: 4 pontos para usar de novo'));
+    await expect(livres).toHaveText('6');
+    expect((await lerHeroi(page)).vidaMaxima).toBe(115);
+    for (let i = 0; i < 4; i++) await tocar(mais('constituicao'));
+    await tocar(botao(page, 'Confirmar'));
+    expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 127, vida: 52 });
+  }
+
+  await tocar(resetar);
+  await tocar(botao(page, 'Não manter: perder 4 pontos'));
+  await expect(page.locator('#texto-reset')).toHaveText('Perder 4 pontos? Não dá para desfazer.');
+  await tocar(botao(page, 'Voltar'));
+  await tocar(botao(page, 'Não manter: perder 4 pontos'));
+  expect((await lerHeroi(page)).status.constituicao).toBe(4); // ainda não valeu
+  await page.keyboard.press('Escape'); // fechar o menu desiste
+  await tocar(page.locator('#abrir-personagem'));
+  await expect(page.locator('#lista-status')).toBeVisible();
+  await tocar(resetar);
+  await tocar(botao(page, 'Não manter: perder 4 pontos'));
+  await tocar(botao(page, 'Sim, perder 4 pontos'));
+  await expect(livres).toHaveText('2');
+  expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 115, status: { constituicao: 0 } });
+  await expect(resetar).toBeDisabled();
+  expect(erros).toEqual([]);
+});

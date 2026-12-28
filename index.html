@@ -77,7 +77,16 @@
           <span>Pontos para usar <canvas id="pontos-livres" class="numero" width="18" height="9"></canvas></span>
         </p>
         <div id="lista-status"></div>
-        <button id="confirmar-status" class="botao" type="button">Confirmar</button>
+        <div id="acoes-status">
+          <button id="resetar-status" class="botao secundario" type="button">Resetar Status</button>
+          <button id="confirmar-status" class="botao" type="button">Confirmar</button>
+        </div>
+        <div id="reset" role="group" aria-labelledby="texto-reset" hidden>
+          <p id="texto-reset"></p>
+          <button id="reset-manter" class="botao" type="button"></button>
+          <button id="reset-perder" class="botao" type="button"></button>
+          <button id="reset-voltar" class="botao secundario" type="button">Cancelar</button>
+        </div>
       </div>
       <div id="inventario" role="tabpanel" aria-labelledby="guia-inventario" hidden>
         <div class="lados">

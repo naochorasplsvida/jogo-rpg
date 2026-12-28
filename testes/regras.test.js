@@ -17,7 +17,7 @@ import { BAU, corDoPonto, criarConteudo, fraseDoMenu, pontoVisivel } from '../sr
 import { AVISO, alturaDosAvisos } from '../src/regras/avisos.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
 import {
-  STATUS, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
+  STATUS, resetarStatus, vidaDoRascunho, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
   sortearGolpe,
 } from '../src/regras/atributos.js';
 import {
@@ -1134,4 +1134,29 @@ test('flecha: perfura o escudo e pode fazer sangrar, e outro sangramento renova 
   fazerSangrar(goblin, intervalo / 2, 0);
   assert.equal(sangrar(goblin, intervalo), dano); // não atrasou nem dobrou
   assert.equal(sangrar({ ...goblin, vida: 0, sangra: null }, 9999), 0);
+});
+
+test('resetar status: volta tudo ao início, mantendo ou perdendo os pontos, sem curar', () => {
+  const p = criarPersonagem({ nivel: 3, xp: 5, status: { forca: 2, constituicao: 3 } });
+  assert.equal(resetarStatus(p, true), true);
+  assert.deepEqual([p.status, pontosLivres(p), p.nivel, p.xp], [criarRascunho(), 6, 3, 5]);
+  assert.equal(p.equipados.arma, 'espada');
+  assert.equal(resetarStatus(p, true), false); // nada para resetar
+
+  // Dos 6 pontos livres, 5 foram devolvidos: só o sexto acrescenta vida cheia.
+  const vida = STATUS.constituicao.porPonto;
+  assert.equal(vidaDoRascunho(p, { ...criarRascunho(), constituicao: 5 }), 0);
+  const rascunho = { ...criarRascunho(), constituicao: 6 };
+  assert.equal(vidaDoRascunho(p, rascunho), vida);
+  assert.equal(confirmarRascunho(p, rascunho), true);
+  assert.equal(p.devolvidos, 0);
+
+  // Sem manter, os pontos usados somem, mas os do próximo nível chegam inteiros e curam.
+  assert.equal(resetarStatus(p, false), true);
+  assert.equal(pontosLivres(p), 0);
+  p.nivel = 4;
+  assert.equal(pontosLivres(p), 3);
+  assert.equal(vidaDoRascunho(p, { ...criarRascunho(), constituicao: 3 }), 3 * vida);
+  const salvo = criarPersonagem(JSON.parse(JSON.stringify(p)));
+  assert.equal(pontosLivres(salvo), 3);
 });

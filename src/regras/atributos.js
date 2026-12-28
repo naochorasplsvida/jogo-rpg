@@ -18,7 +18,9 @@ const semPontos = () => Object.fromEntries(NOMES_STATUS.map((nome) => [nome, 0])
 const somar = (pontos) => NOMES_STATUS.reduce((soma, nome) => soma + pontos[nome], 0);
 
 export const pontosGanhos = (nivel) => (nivel - 1) * PONTOS_POR_NIVEL;
-export const pontosLivres = ({ nivel, status }) => pontosGanhos(nivel) - somar(status);
+// `descartados` são os que o jogador escolheu perder ao resetar.
+export const pontosUsados = ({ status }) => somar(status);
+export const pontosLivres = ({ nivel, status, descartados }) => pontosGanhos(nivel) - somar(status) - descartados;
 
 // Hoje nada é gravado. Para salvar no futuro, basta guardar este objeto e passá-lo aqui em CenaJogo.init.
 // O que vier estragado, ou com mais pontos do que o nível dá, volta a zero e os pontos ficam livres.
@@ -29,8 +31,12 @@ export function criarPersonagem(guardado) {
     const valor = guardado?.status?.[nome];
     if (Number.isSafeInteger(valor) && valor > 0) status[nome] = valor;
   }
-  const cabe = somar(status) <= pontosGanhos(nivel);
-  return { nivel, xp, status: cabe ? status : semPontos(), ...criarItens(guardado) };
+  const contar = (valor) => (Number.isSafeInteger(valor) && valor > 0 ? Math.min(valor, pontosGanhos(nivel)) : 0);
+  const descartados = contar(guardado?.descartados);
+  const cabe = somar(status) + descartados <= pontosGanhos(nivel);
+  return {
+    nivel, xp, status: cabe ? status : semPontos(), descartados, devolvidos: contar(guardado?.devolvidos), ...criarItens(guardado),
+  };
 }
 
 // Pontos mais o bônus dos itens equipados.
@@ -75,8 +81,24 @@ export function podeSomar(personagem, rascunho, nome) {
   return somar(rascunho) < pontosLivres(personagem) && totalDe(personagem, nome, rascunho) < maximo;
 }
 
+// Pontos novos em Constituição também enchem a vida que acrescentam. Os devolvidos por um reset, que são os
+// primeiros a ser gastos, não: senão, resetar e gastar de novo curaria sem limite.
+export const vidaDoRascunho = ({ devolvidos }, rascunho) => (
+  Math.max(0, rascunho.constituicao - devolvidos) * STATUS.constituicao.porPonto
+);
+
+// Os quatro status voltam ao início. Nível, XP e itens ficam. Sem `manter`, os pontos usados se perdem.
+export function resetarStatus(personagem, manter) {
+  const usados = somar(personagem.status);
+  if (!usados) return false;
+  personagem.status = semPontos();
+  personagem[manter ? 'devolvidos' : 'descartados'] += usados;
+  return true;
+}
+
 export function confirmarRascunho(personagem, rascunho) {
   if (!somar(rascunho) || somar(rascunho) > pontosLivres(personagem)) return false;
+  personagem.devolvidos = Math.max(0, personagem.devolvidos - somar(rascunho));
   for (const nome of NOMES_STATUS) {
     personagem.status[nome] += rascunho[nome];
     rascunho[nome] = 0;

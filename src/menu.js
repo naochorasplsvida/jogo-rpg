@@ -4,7 +4,8 @@ import { ligarGuias } from './guias.js';
 import { criarIcone } from './icones.js';
 import { criarInventario } from './inventario.js';
 import {
-  NOMES_STATUS, STATUS, confirmarRascunho, criarRascunho, podeSomar, pontosLivres, pontosNoRascunho, totalDe, valorDe,
+  NOMES_STATUS, STATUS, confirmarRascunho, criarRascunho, podeSomar, pontosLivres, pontosNoRascunho, pontosUsados,
+  resetarStatus, totalDe, valorDe, vidaDoRascunho,
 } from './regras/atributos.js';
 
 const ICONE_DO_STATUS = { forca: 'arma', constituicao: 'coracao', agilidade: 'botas', sorte: 'trevo' };
@@ -85,6 +86,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
       mais.disabled = !podeSomar(dados, rascunho, nome);
     }
     el('confirmar-status').disabled = !pontosNoRascunho(rascunho);
+    el('resetar-status').disabled = !pontosUsados(dados);
   }
 
   function mostrar() {
@@ -113,10 +115,48 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   guiaInventario.addEventListener('focus', verInventario);
 
   el('confirmar-status').addEventListener('click', () => {
+    const vidaNova = vidaDoRascunho(dados, rascunho);
     if (!confirmarRascunho(dados, rascunho)) return;
-    aoMudar({ comVida: true });
+    aoMudar({ vidaNova });
     mostrar();
     el('fechar-personagem').focus(); // o botão que tinha o foco acabou de desligar
+  });
+
+  // Resetar os status: escolhe manter ou não os pontos, e não manter pede uma confirmação a mais.
+  // `passo`: null (fechado), 'escolher' ou 'perder'.
+  let passoDoReset = null;
+  const mostrarReset = (passo) => {
+    passoDoReset = passo;
+    el('reset').hidden = !passo;
+    el('status').classList.toggle('resetando', Boolean(passo));
+    if (!passo) return;
+    const usados = pontosUsados(dados);
+    const pontos = usados === 1 ? '1 ponto' : `${usados} pontos`;
+    const perder = passo === 'perder';
+    el('texto-reset').textContent = perder
+      ? `Perder ${pontos}? Não dá para desfazer.`
+      : 'Os quatro status voltam ao início. Nível, XP e itens continuam. O que fazer com os pontos já usados?';
+    el('reset-manter').hidden = perder;
+    el('reset-manter').textContent = `Manter: ${pontos} para usar de novo`;
+    el('reset-perder').textContent = perder ? `Sim, perder ${pontos}` : `Não manter: perder ${pontos}`;
+    el('reset-voltar').textContent = perder ? 'Voltar' : 'Cancelar';
+    el(perder ? 'reset-voltar' : 'reset-manter').focus();
+  };
+  const resetar = (manter) => {
+    if (!resetarStatus(dados, manter)) return;
+    rascunho = criarRascunho();
+    aoMudar();
+    mostrarReset(null);
+    mostrar();
+    el('fechar-personagem').focus();
+  };
+  el('resetar-status').addEventListener('click', () => mostrarReset('escolher'));
+  el('reset-manter').addEventListener('click', () => resetar(true));
+  el('reset-perder').addEventListener('click', () => (passoDoReset === 'perder' ? resetar(false) : mostrarReset('perder')));
+  el('reset-voltar').addEventListener('click', () => {
+    if (passoDoReset === 'perder') return mostrarReset('escolher');
+    mostrarReset(null);
+    el('resetar-status').focus();
   });
 
   // O botão que abre reage ao encostar, e o clique desse mesmo toque chega depois, já em cima da janela.
@@ -136,6 +176,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   const fechar = () => {
     if (janela.hidden) return;
     janela.hidden = true;
+    mostrarReset(null);
     inventario.fechar();
     atualizar();
     document.activeElement?.blur();
