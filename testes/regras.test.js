@@ -808,14 +808,14 @@ test('goblin com pista vai até ela, segue até 8 blocos na direção do herói 
         if (goblin.estado === 'procurando' && maisPerto <= BUSCA.chegou) seguiu = Math.max(seguiu, (ponto.x - alvo.x) * rumo.x + (ponto.y - alvo.y) * rumo.y);
       });
       assert.ok(maisPerto <= BUSCA.chegou, 'não chegou ao último lugar visto');
-      assert.ok(seguiu > 3 * TILE && seguiu < 9.5 * TILE, `seguiu ${seguiu / TILE} blocos`);
+      assert.ok(seguiu > 3 * TILE && seguiu < 6.5 * TILE, `seguiu ${seguiu / TILE} blocos`);
       assert.equal(goblin.estado, 'parado');
       assert.ok(voltou, 'não voltou para perto de casa');
     }
   }
 });
 
-test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem está desocupado e a até 7 blocos', () => {
+test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem está desocupado e a até 7 blocos, sem "?"', () => {
   const goblin = criarGoblin();
   const gritos = [];
   for (let agora = 1000; agora < 9000; agora += 100) {
@@ -827,11 +827,11 @@ test('som: só avisa quem vê o herói, 0,5 s depois e a cada 3 s; só ouve quem
 
   const lugar = () => ({ x: 5, y: 5 });
   const ouve = (outro, distancia) => {
-    ouvir(outro, distancia, lugar, 1000);
+    ouvir(outro, distancia, lugar);
     return [outro.estado, outro.duvidaAte];
   };
   const perto = criarGoblin();
-  assert.deepEqual(ouve(perto, 7 * TILE), ['procurando', 1000 + BUSCA.duvida]);
+  assert.deepEqual(ouve(perto, 7 * TILE), ['procurando', 0]);
   assert.deepEqual(perto.pista.alvo, { x: 5, y: 5 });
   assert.equal(gritar(perto, 5000), false); // quem só ouviu não repassa
   assert.deepEqual(ouve(criarGoblin(), 7 * TILE + 1), ['parado', 0]);

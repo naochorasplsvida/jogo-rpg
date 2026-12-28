@@ -5,7 +5,7 @@ import { calcularDistancias, caminhoLivre, passosAte, proximoPasso, tileEm } fro
 export const BUSCA = {
   memoria: 2000, // tempo sem ver o herói até perdê-lo
   duvida: 1500, // quanto dura o "?"
-  adiante: 8, // blocos que ele segue na direção em que o herói ia
+  adiante: 5, // blocos que ele segue na direção em que o herói ia
   pista: 5 * TILE, // erro da pista de quem nasce depois da vitória
   passeio: {
     velocidade: 0.6, // vezes a de sempre
@@ -44,10 +44,10 @@ export function gritar(goblin, agora) {
 }
 
 // Só ouve quem não está ocupado: nem lutando, nem seguindo outra pista. `distancia` é até quem gritou.
-export function ouvir(goblin, distancia, lugar, agora) {
+// Não mostra o "?", que é só de quem perdeu o herói.
+export function ouvir(goblin, distancia, lugar) {
   if (goblin.estado !== 'parado' || distancia > SOM.alcance) return;
   receberPista(goblin, lugar());
-  goblin.duvidaAte = agora + BUSCA.duvida;
 }
 
 // Perto do herói, sem ser o lugar exato. `distancias` vem de calcularDistancias, a partir dele.

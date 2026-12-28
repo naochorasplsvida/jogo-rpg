@@ -953,7 +953,7 @@ test('som: o goblin que vê o herói chama outro que está perto, e quem está l
     return [passar(400), passar(300)];
   });
   expect(visto[0]).toEqual([[false, false], [true, false], [true, false]]);
-  expect(visto[1]).toEqual([[false, false], [false, true], [true, false]]);
+  expect(visto[1]).toEqual([[false, false], [false, false], [true, false]]); // ouviu, e sem "?"
   expect(erros).toEqual([]);
 });
 

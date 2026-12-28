@@ -864,7 +864,7 @@ export default class CenaJogo extends Phaser.Scene {
       if (gritar(goblin.lutador, this.agora)) {
         const lugar = () => sortearPista(this.mapa, this.distancias, alvo, Math.random(), SOM.erro);
         for (const outro of this.goblins) {
-          ouvir(outro.lutador, Math.hypot(outro.x - goblin.x, outro.y - goblin.y), lugar, this.agora);
+          ouvir(outro.lutador, Math.hypot(outro.x - goblin.x, outro.y - goblin.y), lugar);
         }
       }
       this.moverGoblin(goblin, origem, alvo);
