@@ -1416,6 +1416,9 @@ test('resetar status: manter devolve os pontos sem curar; não manter pede confi
   await expect(page.locator('#lista-status')).toBeVisible();
   await tocar(resetar);
   await tocar(botao(page, 'Não manter: perder 4 pontos'));
+  await page.locator('#reset-perder').evaluate((alvo) => alvo.click()); // o segundo toque de um toque duplo não vale
+  expect((await lerHeroi(page)).status.constituicao).toBe(4);
+  await page.waitForTimeout(550);
   await tocar(botao(page, 'Sim, perder 4 pontos'));
   await expect(livres).toHaveText('2');
   expect(await lerHeroi(page)).toMatchObject({ vidaMaxima: 115, status: { constituicao: 0 } });

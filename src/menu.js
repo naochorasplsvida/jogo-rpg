@@ -10,6 +10,7 @@ import {
 
 const ICONE_DO_STATUS = { forca: 'arma', constituicao: 'coracao', agilidade: 'botas', sorte: 'trevo' };
 const TECLA = 'KeyI';
+const ESPERA_DA_PERGUNTA = 500; // ms
 
 // `aoAbrir` devolve false se agora não dá para abrir; `aoMudar` avisa que os status da partida mudaram.
 export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
@@ -125,8 +126,10 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   // Resetar os status: escolhe manter ou não os pontos, e não manter pede uma confirmação a mais.
   // `passo`: null (fechado), 'escolher' ou 'perder'.
   let passoDoReset = null;
+  let perguntou = 0; // um toque duplo em "Não manter" não pode confirmar a perda sem a pergunta ser lida
   const mostrarReset = (passo) => {
     passoDoReset = passo;
+    perguntou = performance.now();
     el('reset').hidden = !passo;
     el('status').classList.toggle('resetando', Boolean(passo));
     if (!passo) return;
@@ -152,7 +155,10 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   };
   el('resetar-status').addEventListener('click', () => mostrarReset('escolher'));
   el('reset-manter').addEventListener('click', () => resetar(true));
-  el('reset-perder').addEventListener('click', () => (passoDoReset === 'perder' ? resetar(false) : mostrarReset('perder')));
+  el('reset-perder').addEventListener('click', () => {
+    if (passoDoReset !== 'perder') mostrarReset('perder');
+    else if (performance.now() - perguntou >= ESPERA_DA_PERGUNTA) resetar(false);
+  });
   el('reset-voltar').addEventListener('click', () => {
     if (passoDoReset === 'perder') return mostrarReset('escolher');
     mostrarReset(null);
