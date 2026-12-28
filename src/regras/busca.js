@@ -18,6 +18,14 @@ export const BUSCA = {
   preso: 1000, // tempo sem sair do lugar até desistir do caminho
 };
 
+// Quem está vendo o herói avisa os goblins desocupados por perto, até através das paredes.
+export const SOM = {
+  alcance: 7 * TILE,
+  primeiro: 500, // depois de ver o herói
+  intervalo: 3000,
+  erro: 2 * TILE, // quem ouve vai para perto do herói, não para o lugar exato
+};
+
 export const cienteDoHeroi = ({ estado }) => estado !== 'parado' && estado !== 'procurando';
 
 // `rumo` é para onde o herói ia, com tamanho 1, ou null.
@@ -27,15 +35,30 @@ export function receberPista(goblin, alvo, rumo = null) {
   if (goblin.estado !== 'atordoado') goblin.estado = 'procurando'; // atordoado, começa depois
 }
 
+// Devolve true no instante em que o goblin avisa os outros. Só avisa quem vê o herói agora; com pista,
+// ele ainda não o percebeu: é o caso de quem uma flecha atordoou de surpresa.
+export function gritar(goblin, agora) {
+  if (goblin.viuEm !== agora || !cienteDoHeroi(goblin) || goblin.pista || agora < goblin.gritaEm) return false;
+  goblin.gritaEm = agora + SOM.intervalo;
+  return true;
+}
+
+// Só ouve quem não está ocupado: nem lutando, nem seguindo outra pista. `distancia` é até quem gritou.
+export function ouvir(goblin, distancia, lugar, agora) {
+  if (goblin.estado !== 'parado' || distancia > SOM.alcance) return;
+  receberPista(goblin, lugar());
+  goblin.duvidaAte = agora + BUSCA.duvida;
+}
+
 // Perto do herói, sem ser o lugar exato. `distancias` vem de calcularDistancias, a partir dele.
-export function sortearPista(mapa, distancias, heroi, sorteio = Math.random()) {
+export function sortearPista(mapa, distancias, heroi, sorteio = Math.random(), erro = BUSCA.pista) {
   const lugares = [];
   for (let i = 0; i < distancias.length; i++) {
     const x = i % mapa.largura;
     const y = Math.floor(i / mapa.largura);
     if (distancias[i] < 0 || mapa.solido(x, y)) continue;
     const lugar = centroDoTile(x, y);
-    if (Math.hypot(lugar.x - heroi.x, lugar.y - heroi.y) <= BUSCA.pista) lugares.push(lugar);
+    if (Math.hypot(lugar.x - heroi.x, lugar.y - heroi.y) <= erro) lugares.push(lugar);
   }
   return lugares[Math.floor(sorteio * lugares.length)] ?? heroi;
 }
