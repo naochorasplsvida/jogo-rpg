@@ -358,6 +358,9 @@ kbd {
 .opcao small { font-size: 14px; line-height: 1.35; }
 .opcao input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 58px; height: 32px; margin: 0; border: 3px solid var(--escuro); background: #a89d8a; cursor: pointer; }
 .opcao input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; background: var(--escuro); }
+.opcao select { flex: none; min-height: 44px; padding: 0 8px; border: 3px solid var(--escuro); border-radius: 0; background: #f7edd3; color: var(--escuro); font: inherit; font-size: 16px; }
+.opcao select:focus-visible { outline: 3px solid #c79a4b; outline-offset: 3px; }
+#aviso { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 8px 14px; border: 2px solid #dba53c; background: var(--escuro); color: #fff; font-size: 16px; text-align: center; pointer-events: none; }
 .opcao input:checked { background: #5f8f3a; }
 .opcao input:checked::after { left: 28px; background: #fff; }
 #fechar-configuracoes { margin-top: 20px; }
@@ -396,6 +399,7 @@ kbd {
 /* Celular deitado: a janela de configurações fica 7% menor, e o painel de medidas vai para o lado do Atacar. */
 @media (orientation: landscape) and (max-height: 600px) {
   #configuracoes .caixa { zoom: .93; }
+  .opcao { padding: 6px 0; }
   #nascimento .caixa { width: min(960px, 100%); padding: 10px 20px; }
   .barras { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 24px; }
   #aviso-nascimento { min-height: 1.3em; }

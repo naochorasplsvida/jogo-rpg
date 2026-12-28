@@ -95,6 +95,8 @@
     </div>
   </div>
 
+  <p id="aviso" role="status" hidden></p>
+
   <div id="painel" role="dialog" aria-labelledby="titulo-painel" aria-describedby="texto-painel" hidden>
     <div class="caixa">
       <h1 id="titulo-painel"></h1>
@@ -130,6 +132,14 @@
           <label class="opcao">
             <span><b>Mostrar FPS</b><small id="ajuda-fps">Imagens por segundo, no canto da tela.</small></span>
             <input type="checkbox" role="switch" name="mostrarFps" aria-label="Mostrar FPS" aria-describedby="ajuda-fps">
+          </label>
+          <label class="opcao" id="opcao-orientacao">
+            <span><b>Orientação da tela</b><small id="ajuda-orientacao">Travada, abre em tela cheia.</small></span>
+            <select name="orientacao" aria-label="Orientação da tela" aria-describedby="ajuda-orientacao">
+              <option value="sistema">Seguir o sistema</option>
+              <option value="vertical">Vertical</option>
+              <option value="horizontal">Horizontal</option>
+            </select>
           </label>
         </div>
         <div id="controles" role="tabpanel" aria-labelledby="guia-controles" hidden>

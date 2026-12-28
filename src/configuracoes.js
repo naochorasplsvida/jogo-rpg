@@ -6,6 +6,7 @@ export const PADRAO = {
   graficosSimples: false,
   poucaAnimacao: false,
   mostrarFps: true,
+  orientacao: 'sistema', // ver orientacao.js
   diagnostico: false, // temporário, ver diagnostico.js
   esconderDirecional: false, // só vale com o diagnóstico ligado
   tamanhoDirecional: 100, // em %, assim como o do botão Atacar
@@ -14,8 +15,11 @@ export const PADRAO = {
 };
 export const TAMANHO = { menor: 80, maior: 140 };
 
+export const ORIENTACOES = ['sistema', 'vertical', 'horizontal'];
+
 const serve = (nome, valor) => {
   if (typeof valor !== typeof PADRAO[nome]) return false;
+  if (nome === 'orientacao') return ORIENTACOES.includes(valor);
   const { menor, maior } = AJUSTES[nome] ?? TAMANHO;
   return typeof valor !== 'number' || (valor >= menor && valor <= maior);
 };
