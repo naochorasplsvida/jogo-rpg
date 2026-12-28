@@ -737,7 +737,7 @@ test('flecha: sangra quem acerta no corpo, e gasta 30% a mais do escudo que a de
     if (escudo) cena.animar(goblin, false, { x: cena.heroi.x - goblin.x, y: cena.heroi.y - goblin.y });
     window.alvo = goblin;
     Math.random = () => valor;
-    cena.acertarFlecha({ origem: { x: cena.heroi.x, y: cena.heroi.y + 4 }, dano: 20, critico: 0, interrompe: true }, goblin);
+    cena.acertarFlecha({ origem: { x: cena.heroi.x, y: cena.heroi.y + 4 }, dano: 20, critico: 0, interrompe: true, podeSangrar: true }, goblin);
     Math.random = () => 0.5;
   }, [sorteio, comEscudo]);
   const ler = () => page.evaluate(() => ({ vida: window.alvo.lutador.vida, escudo: window.alvo.lutador.escudo, sangra: Boolean(window.alvo.lutador.sangra) }));
@@ -756,9 +756,16 @@ test('flecha: sangra quem acerta no corpo, e gasta 30% a mais do escudo que a de
   expect(await ler()).toMatchObject({ vida: 80, escudo: 130 - 26, sangra: false });
   // A gota que tira o resto da vida derrota.
   await atingir(0.1, false);
-  await page.evaluate(() => { window.alvo.lutador.vida = 1; window.antes = window.jogo.scene.getScene('jogo').goblins.length; });
+  await page.evaluate(() => { // o último goblin do mapa: dá XP e a vitória
+    const cena = window.jogo.scene.getScene('jogo');
+    window.alvo.lutador.vida = 1;
+    cena.goblins.splice(0, cena.goblins.length, window.alvo);
+  });
   await avancar(page, 1100);
-  expect(await page.evaluate(() => window.antes - window.jogo.scene.getScene('jogo').goblins.length)).toBe(1);
+  expect(await page.evaluate(() => {
+    const { goblins, personagem, venceu } = window.jogo.scene.getScene('jogo');
+    return [goblins.length, personagem.xp, venceu];
+  })).toEqual([0, 10, true]);
   expect(erros).toEqual([]);
 });
 

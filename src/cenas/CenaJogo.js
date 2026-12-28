@@ -494,7 +494,7 @@ export default class CenaJogo extends Phaser.Scene {
   }
 
   // Vale a posição de onde a flecha saiu: o herói pode ter andado desde então.
-  acertarFlecha({ origem, interrompe, ...golpe }, goblin) {
+  acertarFlecha({ origem, interrompe, podeSangrar, ...golpe }, goblin) {
     const { lutador } = goblin;
     const alvo = pes(goblin);
     if (Math.hypot(alvo.x - origem.x, alvo.y - origem.y) <= ESCUDO.insistencia.distancia) perceberGolpe(lutador, this.agora);
@@ -504,7 +504,7 @@ export default class CenaJogo extends Phaser.Scene {
     if (critico) this.mostrarCritico(goblin);
     if (reacao === 'defende') this.aparar(goblin, danoNoEscudo(dano), origem, alvo);
     else if (sofrerDano(lutador, dano, this.agora)) {
-      fazerSangrar(lutador, this.agora);
+      if (podeSangrar) fazerSangrar(lutador, this.agora);
       this.ferirGoblin(goblin, origem, alvo, reacao === 'continua' || !interrompe);
     }
     if (lutador.estado === 'parado') lutador.estado = 'perseguindo'; // agora sabe de onde veio

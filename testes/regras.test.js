@@ -833,6 +833,7 @@ test('arco: mais força dá mais dano, alcance e precisão, e deixa o herói mai
   assert.equal(graus(tiro(0, false, 0)), -20);
   assert.equal(tiro(0, false, 0.5).angulo, 0);
   assert.deepEqual([tiro(0.4).interrompe, tiro(0.5).interrompe], [false, true]);
+  assert.deepEqual([tiro(0.8).podeSangrar, tiro(0.9).podeSangrar], [false, true]);
   assert.ok(ARCO.alcance[1] <= GOBLIN.visao);
 });
 

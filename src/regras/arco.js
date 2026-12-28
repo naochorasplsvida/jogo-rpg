@@ -13,8 +13,9 @@ export const ARCO = {
   lentidao: 0.5, // quanto da velocidade o herói perde com a força máxima
   interrompe: 0.5, // força mínima para a flecha parar e empurrar o goblin
   perfuracao: 1.3, // vezes o dano, quando o escudo defende
-  // Só quando a flecha acerta o corpo. O dano é por gota, sem crítico; outro sangramento recomeça o tempo.
-  sangramento: { chance: 0.3, duracao: 3000, intervalo: 1000, dano: 3 },
+  // Só com quase toda a força, senão tocar rápido daria mais sorteios, e quando a flecha acerta o corpo.
+  // O dano é por gota, sem crítico; outro sangramento recomeça o tempo.
+  sangramento: { forca: 0.9, chance: 0.3, duracao: 3000, intervalo: 1000, dano: 3 },
   velocidade: 260,
   raio: 8, // do corpo do goblin
   // Mira automática no toque. Na direção em que o jogador anda, a escolha dele vem antes.
@@ -58,6 +59,7 @@ export function criarFlecha(origem, angulo, forca, parado, { dano, critico }, so
     dano: danoDaFlecha(dano, forca),
     critico,
     interrompe: forca >= ARCO.interrompe,
+    podeSangrar: forca >= ARCO.sangramento.forca,
   };
 }
 
