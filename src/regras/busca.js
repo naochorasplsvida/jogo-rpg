@@ -63,7 +63,8 @@ export function fugirDoLocal(goblin, mapa, lugar, origem, agora) {
 }
 
 // O que ele está fazendo, para a opção de ver a visão dos goblins.
-export function atividade({ estado, pista }) {
+export function atividade({ estado, pista, buscaArma }) {
+  if (buscaArma?.indo) return 'arma';
   if (pista) return pista.confuso ? 'confuso' : 'procurando';
   return estado === 'parado' ? 'passeando' : 'perseguindo';
 }
@@ -99,7 +100,7 @@ export function sortearPista(mapa, distancias, heroi, sorteio = Math.random(), e
 }
 
 // Null se não há caminho de até `maximo` quadrados.
-function criarRota(mapa, destino, origem, maximo, agora) {
+export function criarRota(mapa, destino, origem, maximo, agora) {
   const distancias = calcularDistancias(mapa, destino);
   const passos = passosAte(mapa, distancias, origem);
   if (passos < 0 || passos > maximo) return null;
@@ -107,7 +108,7 @@ function criarRota(mapa, destino, origem, maximo, agora) {
 }
 
 // O próximo ponto do caminho, ou null se chegou ou ficou preso.
-function seguirRota(mapa, rota, origem, folga, agora) {
+export function seguirRota(mapa, rota, origem, folga, agora) {
   const { destino, parada } = rota;
   if (Math.hypot(destino.x - origem.x, destino.y - origem.y) <= BUSCA.chegou) return null;
   if (Math.hypot(parada.x - origem.x, parada.y - origem.y) > 4) Object.assign(rota, { parada: origem, desde: agora });

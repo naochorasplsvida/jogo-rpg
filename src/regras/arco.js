@@ -71,7 +71,7 @@ export const mapaDaFlecha = (mapa) => ({
 
 // Anda um passo. Devolve o índice do alvo atingido, 'parede', 'fim' (acabou o alcance) ou null, se segue voando.
 export function moverFlecha(flecha, dt, alvos, mapa) {
-  const passo = Math.min(flecha.resta, ARCO.velocidade * dt);
+  const passo = Math.min(flecha.resta, (flecha.velocidade ?? ARCO.velocidade) * dt); // a arma arremessada tem a dela
   const dx = Math.cos(flecha.angulo);
   const dy = Math.sin(flecha.angulo);
   let atingido = null;
