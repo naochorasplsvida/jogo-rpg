@@ -1086,3 +1086,34 @@ test('herói invisível: os goblins não o percebem, apanham sem reagir e não d
   expect(opcoes).toEqual([false, true]);
   expect(erros).toEqual([]);
 });
+
+test('sem o capacete aparece o cabelo, parado, andando e socando; com ele de volta, some', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Jogar', exact: true }).click();
+  await pararRelogio(page);
+  const visto = await page.evaluate(() => {
+    const cena = window.jogo.scene.getScene('jogo');
+    cena.atualizarGoblins = () => {};
+    const { equipados } = cena.personagem;
+    const desenho = (andando = false) => {
+      cena.animar(cena.heroi, andando, { x: 0, y: 1 });
+      return cena.heroi.frame.name;
+    };
+    const com = desenho();
+    equipados.cabeca = null;
+    const sem = desenho();
+    cena.heroi.x += 6;
+    const andando = desenho(true);
+    cena.socoAte = cena.agora + 1000;
+    cena.maoDoSoco = 1;
+    const socando = desenho();
+    cena.socoAte = 0;
+    equipados.cabeca = 'capacete';
+    return { com, sem, andando, socando, volta: desenho() };
+  });
+  expect(visto).toMatchObject({
+    com: 'heroi-frente-parado', sem: 'heroi-sem-capacete-frente-parado', socando: 'heroi-soco-1-sem-capacete-frente-parado',
+    volta: 'heroi-frente-parado',
+  });
+  expect(visto.andando).toMatch(/^heroi-sem-capacete-frente-\d$/);
+});

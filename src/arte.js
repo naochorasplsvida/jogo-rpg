@@ -78,6 +78,33 @@ const LINHAS_DO_SOCO = [
 const HEROI_SOCANDO = LINHAS_DO_SOCO.map((trocas) => Object.fromEntries(Object.entries(HEROI).map(([lado, corpo]) => (
   [lado, corpo.map((linha, y) => trocas[lado][y] ?? linha)]
 ))));
+// Sem capacete: a cabeça troca as 8 primeiras linhas do corpo, com ou sem o soco.
+const CABELO = { c: '#54321f', l: '#7a4c2f', d: '#392116' };
+const CABECA_SEM_CAPACETE = {
+  frente: [
+    '................', '.....kkkkkk.....', '....kcllccck....', '....kcccccdk....',
+    '....kcfccfdk....', '....kfkffkfk....', '....kffffffk....', '.....kkkkkk.....',
+  ],
+  'frente-lado': [
+    '................', '.....kkkkkk.....', '....kcllccck....', '....kcccccck....',
+    '....kccfcffk....', '....kcfkffkk....', '....kdfffffk....', '.....kkkkkk.....',
+  ],
+  lado: [
+    '................', '.....kkkkkk.....', '....kcllccck....', '....kcccccck....',
+    '....kcccfffk....', '....kccffkfk....', '....kdfffffk....', '.....kkkkkk.....',
+  ],
+  'costas-lado': [
+    '................', '.....kkkkkk.....', '....kcllccck....', '....kcccccdk....',
+    '....kcccccfk....', '....kccccffk....', '....kddddffk....', '.....kkkkkk.....',
+  ],
+  costas: [
+    '................', '.....kkkkkk.....', '....kcllccck....', '....kcccccdk....',
+    '....kcccccdk....', '....kdccccdk....', '....kfddddfk....', '.....kkkkkk.....',
+  ],
+};
+const semCapacete = (corpos) => Object.fromEntries(Object.entries(corpos).map(([lado, corpo]) => (
+  [lado, [...CABECA_SEM_CAPACETE[lado], ...corpo.slice(8)]]
+)));
 const BRACO = ['kkkkkkk.', 'kSSkfffk', 'kSSkffFk', 'kkkkkkk.'];
 
 const CABECA_GOBLIN = ['................', '................', '.....kkkkkk.....', '....kggggggk....'];
@@ -370,8 +397,10 @@ export function criarTexturas(cena, simples, tamanhoDirecional) {
   const desenhos = new Map(); // nome do desenho e sua tela, antes de juntar tudo
   const pernasDoGoblin = { S: 'g', m: 'G', T: 'G', n: 'q' };
   for (const [nome, corpos, trocaPernas, cores] of [
-    ['heroi', HEROI, {}, CORES],
-    ...HEROI_SOCANDO.map((corpos, mao) => [`heroi-soco-${mao}`, corpos, {}, CORES]),
+    ...[['heroi', HEROI], ...HEROI_SOCANDO.map((corpos, mao) => [`heroi-soco-${mao}`, corpos])].flatMap(([nome, corpos]) => [
+      [nome, corpos, {}, CORES],
+      [`${nome}-sem-capacete`, semCapacete(corpos), {}, { ...CORES, ...CABELO }],
+    ]),
     ['goblin', GOBLIN, pernasDoGoblin, CORES],
     ...GOBLINS_MUTANTES.map(({ nome, faixa, resistente, firme }) => [
       `goblin-${nome}`, comSinais(...(faixa ? ['faixa'] : []), ...(resistente ? ['resistente'] : []), ...(firme ? ['firme'] : [])),
