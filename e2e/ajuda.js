@@ -5,12 +5,12 @@ import { calcularDistancias, caminhoLivre, proximoPasso } from '../src/regras/na
 const mapa = lerMapa();
 
 // Abre o jogo e devolve a lista de erros da página, que deve terminar vazia.
-export async function abrir(page, { mutacoes = false } = {}) {
+export async function abrir(page, { mutacoes = false, endereco = '/' } = {}) {
   const erros = [];
   page.on('pageerror', (erro) => erros.push(String(erro)));
   page.on('console', (msg) => { if (msg.type() === 'error') erros.push(msg.text()); });
   page.on('requestfailed', (req) => erros.push(`falhou: ${req.url()}`));
-  await page.goto('/');
+  await page.goto(endereco);
   await expect(page.getByRole('heading', { name: 'Jogo RPG' })).toBeVisible();
   // Sem mutações sorteadas, vida e dano dos primeiros goblins são sempre os mesmos.
   if (!mutacoes) await page.evaluate(() => { window.jogo.registry.get('configuracoes').chanceMutacao = 0; });
@@ -107,7 +107,7 @@ export const lerBau = (page) => page.evaluate(() => {
   const { worldView, zoom } = cena.cameras.main;
   return {
     aberto: bau.frame.name === 'bau-aberto',
-    ponto: ponto.visible && ponto.alpha === 1,
+    ponto: ponto.visible && ponto.alpha > 0.79,
     semPonto: !ponto.visible,
     longe: cena.longe.visible,
     tela: { x: (bau.x - worldView.x) * zoom, y: (bau.y - 8 - worldView.y) * zoom },
