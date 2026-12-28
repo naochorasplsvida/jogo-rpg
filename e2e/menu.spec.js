@@ -1167,6 +1167,90 @@ test('inventário: arrastar equipa e desequipa, e um arraste cortado devolve o i
   expect(await reabrirInventario(page)).toMatchObject({ dano: 20 });
 });
 
+test('inventário: ao arrastar, a moldura fica no espaço certo, sem medir a página a cada movimento', async ({ page }, { project }) => {
+  const erros = await abrirInventario(page);
+  const toque = project.name !== 'pc';
+  const acima = toque ? 40 : 0;
+  const cdp = toque && await page.context().newCDPSession(page);
+  const dedo = (type, ponto) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ponto ? [ponto] : [] });
+  const pegar = async ({ x, y }) => {
+    if (toque) return dedo('touchStart', { x, y });
+    await page.mouse.move(x, y);
+    return page.mouse.down();
+  };
+  const mover = ({ x, y }) => (toque ? dedo('touchMove', { x, y: y + acima }) : page.mouse.move(x, y));
+  const soltar = () => (toque ? dedo('touchEnd') : page.mouse.up());
+  const moldura = page.locator('.moldura-alvo');
+  const conferir = async (alvo, opacidade) => {
+    await expect(moldura).toHaveCSS('opacity', opacidade);
+    await expect.poll(async () => {
+      const [a, b] = [await moldura.boundingBox(), await alvo.boundingBox()];
+      return Math.max(...['x', 'y', 'width', 'height'].map((lado) => Math.abs(a[lado] - b[lado])));
+    }).toBeLessThan(0.6);
+  };
+  const espada = casa(page, 'Mochila 1: Espada');
+  const arma = casa(page, 'Arma: vazio');
+  const pernas = casa(page, 'Pernas: vazio');
+  const fora = { x: 3, y: 3 };
+
+  const telas = toque ? [[412, 839], [567, 1120], [1197, 485], [839, 412]] : [[1280, 720], [1920, 1080], [1920, 885]];
+  for (const [width, height] of telas) {
+    await page.setViewportSize({ width, height });
+    await espada.scrollIntoViewIfNeeded();
+    await pegar(await meio(espada));
+    await mover(await meio(casa(page, 'Mochila 7: vazio')));
+    await conferir(casa(page, 'Mochila 7: vazio'), '1');
+    await page.evaluate(() => {
+      window.medidas = 0;
+      for (const [dono, nome] of [[window, 'getComputedStyle'], [document, 'elementFromPoint'], [Element.prototype, 'getBoundingClientRect']]) {
+        const original = dono[nome];
+        dono[nome] = function (...dados) { window.medidas++; return original.apply(this, dados); };
+        window.desfazer = [...(window.desfazer ?? []), () => { dono[nome] = original; }];
+      }
+    });
+    const [naArma, nasPernas] = [await meio(arma), await meio(pernas)];
+    await page.evaluate(() => { window.medidas = 0; });
+    await mover(naArma);
+    await mover(nasPernas);
+    await mover(naArma);
+    await expect(page.locator('.fantasma')).toBeVisible();
+    expect(await page.evaluate(() => window.medidas)).toBeLessThanOrEqual(1); // a do próprio teste
+    await page.evaluate(() => window.desfazer.splice(0).forEach((desfaz) => desfaz()));
+    await conferir(arma, '1');
+    await mover(nasPernas);
+    await conferir(pernas, '0.7'); // ali não serve
+    await mover(fora);
+    await expect(moldura).toHaveCSS('opacity', '0');
+    await soltar();
+    await expect(moldura).toHaveCount(0);
+    await expect(espada).toBeVisible();
+  }
+
+  // A tela muda de tamanho no meio do arraste.
+  await pegar(await meio(espada));
+  await mover(await meio(arma));
+  const [width, height] = telas[0];
+  await page.setViewportSize({ width, height });
+  const depois = await meio(arma);
+  await mover(depois);
+  await conferir(arma, '1');
+  if (!toque) {
+    // Janela baixa: a roda do mouse rola o menu com o item na mão.
+    await page.setViewportSize({ width: 1280, height: 300 });
+    const rolagem = () => page.locator('#personagem').evaluate((janela) => janela.scrollTop);
+    await mover(await meio(casa(page, 'Mochila 7: vazio')));
+    const antes = await rolagem();
+    await page.mouse.wheel(0, antes ? -60 : 60);
+    await expect.poll(rolagem).not.toBe(antes);
+    await mover(await meio(arma));
+    await conferir(arma, '1');
+  }
+  await soltar();
+  await expect(casa(page, 'Arma: Espada')).toBeVisible();
+  await expect(moldura).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
 test('trocar itens só atualiza a partida uma vez, ao abrir a guia Status ou ao fechar o menu', async ({ page }) => {
   const erros = await abrirInventario(page);
   await page.evaluate(() => {
