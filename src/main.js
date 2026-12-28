@@ -49,8 +49,14 @@ window.addEventListener('pagehide', pausarComPainel);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausarComPainel(); });
 
 const menu = criarMenu({
-  aoAbrir: pausar,
+  // A partida já está parada: sem isto, o jogo redesenharia o mesmo quadro o tempo todo atrás do menu.
+  aoAbrir() {
+    if (!pausar()) return false;
+    jogo.pause();
+    return true;
+  },
   aoFechar() {
+    jogo.resume();
     const cena = jogo.scene.getScene('jogo');
     pausado = false;
     cena.scene.resume();
@@ -97,6 +103,21 @@ const jogo = new Phaser.Game({
 // imagem, para uma travada longa não fazer ninguém saltar através de uma parede.
 const MAIOR_PASSO = 100;
 jogo.loop.smoothDelta = (tempo) => Math.min(tempo, MAIOR_PASSO);
+
+// Com o jogo parado, o desenho é refeito uma vez quando o navegador pode ter apagado o anterior:
+// tela de outro tamanho (girar o celular), volta de outra aba ou placa de vídeo reiniciada.
+jogo.events.once(Phaser.Core.Events.READY, () => {
+  const redesenhar = () => {
+    if (!jogo.isPaused) return;
+    jogo.resume();
+    jogo.step(jogo.loop.time, 0);
+    jogo.pause();
+  };
+  // Só depois que a câmera e o direcional se ajustaram ao tamanho novo.
+  jogo.scale.on(Phaser.Scale.Events.RESIZE, () => queueMicrotask(redesenhar));
+  jogo.events.on(Phaser.Core.Events.VISIBLE, redesenhar);
+  jogo.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, redesenhar);
+});
 
 medirFps(jogo, interfaceDoJogo.mostrarFps);
 criarDiagnostico(jogo, configuracoes);

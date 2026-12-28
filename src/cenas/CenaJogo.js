@@ -300,6 +300,7 @@ export default class CenaJogo extends Phaser.Scene {
       this.tamanhoDaHud = Number(getComputedStyle(document.documentElement).getPropertyValue('--hud')) || 1;
       const menorLado = Math.min(this.scale.width, this.scale.height);
       camera.setZoom(Math.max(2, Math.round(menorLado / (QUADRADOS_VISIVEIS * TILE))));
+      camera.centerOn(this.heroi.x, this.heroi.y); // ao girar o celular, o herói já aparece no lugar
     };
     ajustar();
     camera.setBounds(
