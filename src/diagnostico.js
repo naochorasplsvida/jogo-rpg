@@ -16,7 +16,7 @@ const LINHAS = [
 ];
 
 export function criarDiagnostico(jogo, configuracoes) {
-  const { PRE_STEP, POST_RENDER, VISIBLE } = Phaser.Core.Events;
+  const { PRE_STEP, POST_RENDER, RESUME } = Phaser.Core.Events;
   let painel = null;
   let agora; // medidas do meio segundo atual
   let piores;
@@ -99,13 +99,13 @@ export function criarDiagnostico(jogo, configuracoes) {
     zerar();
     jogo.events.on(PRE_STEP, aoComecarImagem);
     jogo.events.on(POST_RENDER, aoTerminarImagem);
-    jogo.events.on(VISIBLE, aoVoltar);
+    jogo.events.on(RESUME, aoVoltar);
     for (const tipo of EVENTOS) window.addEventListener(tipo, aoTocar, ESCUTA);
   };
   const desligar = () => {
     jogo.events.off(PRE_STEP, aoComecarImagem);
     jogo.events.off(POST_RENDER, aoTerminarImagem);
-    jogo.events.off(VISIBLE, aoVoltar);
+    jogo.events.off(RESUME, aoVoltar);
     for (const tipo of EVENTOS) window.removeEventListener(tipo, aoTocar, ESCUTA);
     painel.remove();
     painel = null;
