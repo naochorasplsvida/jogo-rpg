@@ -1490,6 +1490,17 @@ test('instalar: o navegador aceita o jogo como aplicativo, e o botão ensina o c
   expect(installabilityErrors.filter(({ errorId }) => errorId !== 'in-incognito')).toEqual([]);
 
   const instalar = botao(page, 'Instalar o jogo');
+  // Celular deitado: os botões ficam lado a lado, e a ajuda inteira aparece sem rolar.
+  const tela = page.viewportSize();
+  for (const [width, height] of [[1197, 485], [863, 360], [640, 360], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    const topos = [];
+    for (const nome of ['Jogar', 'Configurações', 'Instalar o jogo']) topos.push((await botao(page, nome).boundingBox()).y);
+    expect(new Set(topos).size, `${width}x${height}`).toBe(1);
+    const ajuda = await page.locator('#painel .ajuda:visible').boundingBox();
+    expect(ajuda.y + ajuda.height, `${width}x${height}`).toBeLessThanOrEqual(height);
+  }
+  await page.setViewportSize(tela);
   await page.evaluate(() => { // um pedido de antes, se já chegou, não atrapalha
     window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => { window.pediu = (window.pediu ?? 0) + 1; } }));
   });
