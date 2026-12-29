@@ -1180,7 +1180,10 @@ test('a descrição de cada item é o que ele muda na partida, também com ponto
   }
   assert.equal(efeitoDosItens(p, 'forca'), 10);
   assert.equal(efeitoDosItens(p, 'constituicao'), 15);
-  // A Sorte para de contar em 22 pontos: perto disso, a guia Status mostra o que o anel ainda soma.
-  p.status.sorte = 21;
-  assert.equal(efeitoDosItens(p, 'sorte'), 2);
+  // A Sorte para de contar em 22 pontos: perto disso, o Status e o inventário mostram o que o anel ainda soma.
+  for (const [pontos, soma] of [[19, 6], [20, 4], [21, 2], [22, 0]]) {
+    p.status.sorte = pontos;
+    assert.equal(efeitoDosItens(p, 'sorte'), soma);
+    assert.deepEqual(efeitosDoItem('anel', p.status), [['sorte', soma]]);
+  }
 });

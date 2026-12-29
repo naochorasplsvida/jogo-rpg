@@ -56,11 +56,12 @@ export function efeitoDosItens(personagem, nome, rascunho) {
   const valor = (dono) => valorDe(dono, nome, totalDe(dono, nome, rascunho));
   return valor(personagem) - valor(semItens);
 }
-// O que um item muda sozinho, em quem não usa mais nada: [nome do status, quanto].
-export function efeitosDoItem(item) {
+// O que um item muda na partida: [nome do status, quanto]. Os pontos distribuídos contam, porque perto do
+// máximo de um status ele soma menos.
+export function efeitosDoItem(item, status = semPontos()) {
   const espaco = NOMES_ESPACOS.find((nome) => cabe(item, nome));
-  const personagem = { status: semPontos(), equipados: { [espaco]: item }, armaEscolhida: 'arma' };
-  return NOMES_STATUS.map((nome) => [nome, efeitoDosItens(personagem, nome)]).filter(([, valor]) => valor);
+  const personagem = { status, equipados: { [espaco]: item }, armaEscolhida: 'arma' };
+  return NOMES_STATUS.filter((nome) => ITENS[item].bonus[nome]).map((nome) => [nome, efeitoDosItens(personagem, nome)]);
 }
 
 // O que vale na partida, com os pontos já confirmados e os itens equipados.

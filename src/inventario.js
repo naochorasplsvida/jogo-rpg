@@ -47,7 +47,7 @@ export function criarInventario({ janela, icones, criar, aoMudar }) {
 
   // O efeito na partida, e não os pontos de status: é o que muda nos números ao equipar.
   const descrever = (item) => ITENS[item].texto
-    ?? efeitosDoItem(item).map(([nome, valor]) => `${STATUS[nome].efeito} +${valor}${STATUS[nome].unidade}`).join(', ');
+    ?? efeitosDoItem(item, personagem.status).map(([nome, valor]) => `${STATUS[nome].efeito} +${valor}${STATUS[nome].unidade}`).join(', ');
   const avisar = (texto, alerta = false) => {
     el('dica').textContent = texto;
     el('faixa').classList.toggle('alerta', alerta);
