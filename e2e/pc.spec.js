@@ -442,6 +442,7 @@ test('a espada gira sempre do lado para onde o herói ataca', async ({ page }) =
     jogo.loop.stop();
     const cena = jogo.scene.getScene('jogo');
     cena.atualizarGoblins = () => {};
+    cena.goblins.forEach((goblin) => goblin.setVelocity(0, 0)); // senão deslizam, e a mira vira para quem chega perto
     let atacar = false;
     Object.assign(cena.entrada, { direcao: () => ({ x: 0, y: 0 }), mira: () => null, querAtacar: () => atacar, toqueNovo: () => atacar });
     let tempo = performance.now();
