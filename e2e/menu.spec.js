@@ -1666,6 +1666,37 @@ test('atualizando: com internet lenta, a partida não volta; se falhar ou demora
   await page.clock.fastForward(21_000); // parou de chegar
   await destravado();
 
+  // O Cancelar só aparece depois de 5 segundos, e devolve a mesma partida.
+  const cancelar = botao(page, 'Cancelar');
+  await prender();
+  await tocar(botao(page, 'Atualizar'));
+  await travado();
+  await page.clock.fastForward(3000);
+  await expect(cancelar).toBeHidden();
+  await page.clock.fastForward(2000);
+  await expect(cancelar).toBeVisible();
+  const tela = page.viewportSize();
+  for (const [width, height] of [[1197, 485], [568, 320], [567, 1120], [360, 640], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    const { x, y, width: largura, height: altura } = await cancelar.boundingBox();
+    expect(x >= 0 && x + largura <= width && y + altura <= height && altura >= 44, `${width}x${height}`).toBe(true);
+  }
+  await page.setViewportSize(tela);
+  // Um toque duplo ou dois Enter: o segundo não aperta o botão que ficou no lugar, nem volta para a luta.
+  await cancelar.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    el.click();
+    document.elementFromPoint(x + width / 2, y + height / 2).click();
+    document.activeElement.click();
+  });
+  await page.keyboard.press('Enter');
+  await expect(aviso).toContainText('Há uma versão nova do jogo');
+  await expect(continuar).toBeVisible();
+  expect(await pausada()).toBe(true);
+  await expect(cancelar).toBeHidden();
+  await expect(botao(page, 'Depois')).toBeEnabled();
+  await destravado('Há uma versão nova do jogo');
+
   // O site ainda entrega a mesma versão: recarregar perderia a partida à toa.
   await page.unroute('**/');
   await tocar(botao(page, 'Atualizar'));
@@ -1695,6 +1726,6 @@ test('atualizando: com internet lenta, a partida não volta; se falhar ou demora
   });
   await expect.poll(() => paginas, { timeout: 30_000 }).toBe(1);
   await expect.poll(() => page.evaluate(() => window.passos), { timeout: 30_000 })
-    .toEqual(['Atualizando… true', 'Não deu para atualizar. Verifique a internet. false']);
+    .toEqual(['Atualizando… true', 'Não deu para atualizar. Verifique a internet. true']); // destrava meio segundo depois
   await destravado();
 });
