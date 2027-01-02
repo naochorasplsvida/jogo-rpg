@@ -226,6 +226,7 @@ export function criarMenu({ aoAbrir, aoFechar, aoMudar }) {
   }, true);
 
   return {
+    fechar,
     marcarPontos,
     marcarItemNovo() {
       itemNovo = true;

@@ -185,11 +185,11 @@ html, body {
 }
 /* Tela inicial: o título fica solto sobre o cenário, sem a caixa dos avisos. */
 #painel[data-tipo="inicio"] { background: linear-gradient(rgb(26 20 35 / .9), rgb(26 20 35 / .6) 45%, rgb(26 20 35 / .9)); }
-#painel[data-tipo="inicio"] .caixa { background: none; border: 0; box-shadow: none; color: var(--papel); }
+#painel[data-tipo="inicio"] .caixa { padding-inline: 0; background: none; border: 0; box-shadow: none; color: var(--papel); }
 #painel[data-tipo="inicio"] h1 { font-size: 60px; text-shadow: 0 4px 0 var(--escuro); }
 #painel[data-tipo="inicio"] .botoes { margin: 28px auto; }
 #painel[data-tipo="inicio"] .ajuda { opacity: .85; }
-#painel:not([data-tipo="inicio"], [data-tipo="pausa"]) #abrir-configuracoes { display: none; }
+#painel:not([data-tipo="inicio"], [data-tipo="pausa"]) #abrir-configuracoes, #painel:not([data-tipo="inicio"]) #instalar { display: none; }
 .tela-inicial #placar, .tela-inicial #fps, .tela-inicial:not(.ajustando) #atacar, .tela-inicial #pausar, .tela-inicial #abrir-personagem, .tela-inicial #diagnostico, .tela-inicial #diagnostico button { visibility: hidden; }
 .caixa {
   width: min(400px, 100%);
@@ -397,7 +397,7 @@ kbd {
   .caixa { width: min(560px, 100%); padding: 12px 20px; }
   .caixa p { margin: 6px 0; }
   h1, #painel[data-tipo="inicio"] h1, #configuracoes h1 { font-size: 30px; }
-  #painel[data-tipo="inicio"] .botoes { grid-template-columns: 1fr 1fr; width: min(440px, 100%); margin: 12px auto; }
+  #painel[data-tipo="inicio"] .botoes { margin: 12px auto; }
   .guias { margin-top: 6px; }
   .paineis > div, .paineis > [hidden] { display: grid !important; align-content: start; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   #configuracoes .caixa { width: min(680px, 100%); }
@@ -406,6 +406,10 @@ kbd {
 }
 /* Celular deitado: a janela de configurações fica 7% menor, e o painel de medidas vai para o lado do Atacar. */
 @media (orientation: landscape) and (max-height: 600px) {
+  /* Os botões da tela inicial em uma linha só, para a ajuda caber embaixo. */
+  #painel[data-tipo="inicio"] .caixa { width: min(620px, 100%); }
+  #painel[data-tipo="inicio"] .botoes { grid-auto-flow: column; grid-auto-columns: minmax(0, 200px); justify-content: center; width: 100%; }
+  #painel[data-tipo="inicio"] .botoes .botao { padding: 0 6px; }
   #configuracoes .caixa { zoom: .93; }
   .opcao { padding: 6px 0; }
   #nascimento .caixa { width: min(960px, 100%); padding: 10px 20px; }

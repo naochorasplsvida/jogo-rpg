@@ -11,7 +11,7 @@ export async function abrir(page, { mutacoes = false, endereco = '/' } = {}) {
   page.on('console', (msg) => { if (msg.type() === 'error') erros.push(msg.text()); });
   page.on('requestfailed', (req) => erros.push(`falhou: ${req.url()}`));
   await page.goto(endereco);
-  await expect(page.getByRole('heading', { name: 'Jogo RPG' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Skyflags RPG' })).toBeVisible();
   // Sem mutações sorteadas, vida e dano dos primeiros goblins são sempre os mesmos.
   if (!mutacoes) await page.evaluate(() => { window.jogo.registry.get('configuracoes').chanceMutacao = 0; });
   return erros;
