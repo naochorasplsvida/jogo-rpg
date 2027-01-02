@@ -1645,8 +1645,8 @@ test('atualizando: com internet lenta, a partida não volta; se falhar ou demora
     await expect(continuar).toBeVisible();
     expect(await pausada()).toBe(true);
   };
-  const destravado = async () => {
-    await expect(aviso).toContainText('Não deu para atualizar');
+  const destravado = async (motivo = 'Não deu para atualizar') => {
+    await expect(aviso).toContainText(motivo);
     await tocar(continuar);
     await expect(continuar).toBeHidden();
     await expect.poll(pausada).toBe(false);
@@ -1663,14 +1663,25 @@ test('atualizando: com internet lenta, a partida não volta; se falhar ou demora
   await prender();
   await tocar(botao(page, 'Atualizar'));
   await travado();
-  await page.clock.fastForward(21_000); // demorou demais
+  await page.clock.fastForward(21_000); // parou de chegar
   await destravado();
 
-  // A conferência responde, mas a página nova demora: também trava, e o prazo cancela a troca de página.
-  let paginas = 0;
+  // O site ainda entrega a mesma versão: recarregar perderia a partida à toa.
   await page.unroute('**/');
+  await tocar(botao(page, 'Atualizar'));
+  await destravado('A versão nova ainda não chegou');
+
+  // A página nova chega, mas a internet cai durante o download do jogo.
+  await site(page, 'abc123');
+  await page.route('**/assets/*.js', (rota) => rota.abort());
+  await tocar(botao(page, 'Atualizar'));
+  await destravado();
+  await page.unroute('**/assets/*.js');
+
+  // Tudo chega, mas a troca de página demora: também trava, e o prazo a cancela.
+  let paginas = 0;
   await page.route('**/', (rota) => {
-    if (rota.request().resourceType() === 'fetch') return rota.continue();
+    if (rota.request().resourceType() === 'fetch') return rota.fallback();
     paginas++;
     return undefined; // nunca responde
   });

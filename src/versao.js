@@ -2,19 +2,38 @@
 // pergunta ao site qual é a atual e mostra o aviso nos painéis, nunca durante a luta nem atualizando sozinho.
 const ENTRE_CONFERENCIAS = 60_000;
 const SILENCIO = 6 * 60 * 60_000; // depois de tocar em "Depois", mesmo que saiam outras versões
-const LIMITE = 20_000; // para atualizar: passou disso, desiste e devolve a partida
+const PARADO = 20_000; // para atualizar: tempo sem chegar nada até desistir e devolver a partida
+const LIMITE = 60_000; // e o máximo de tudo, mesmo chegando aos poucos
 
 const daPagina = document.querySelector('meta[name="versao"]'); // posta na página por vite.config.js
 
-// A versão que está no site, ou null se não deu para saber. `no-cache` confere com o site em vez de usar
-// a cópia guardada, e deixa guardada a página nova, que é a que o navegador abre ao atualizar.
-async function buscarVersao(signal) {
+// A página que está no site, ou null se não deu para saber. `no-cache` confere com o site em vez de usar
+// a cópia guardada, e deixa guardada a página nova.
+async function buscarPagina(signal) {
   try {
     const resposta = await fetch(window.location.pathname, { cache: 'no-cache', signal });
     if (!resposta.ok) return null;
-    return (await resposta.text()).match(/<meta name="versao" content="(\w+)"/)?.[1] ?? null;
+    const html = await resposta.text();
+    const versao = html.match(/<meta name="versao" content="(\w+)"/)?.[1];
+    return versao ? { html, versao } : null;
   } catch {
     return null; // sem internet, ou demorou demais
+  }
+}
+
+// Baixa o jogo da página nova, que fica guardado no navegador: a troca de página não depende mais da internet.
+async function baixarJogo(html, signal, aoChegar) {
+  try {
+    const arquivos = [...html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)].map(([, endereco]) => endereco);
+    await Promise.all(arquivos.map(async (endereco) => {
+      const resposta = await fetch(endereco, { signal });
+      if (!resposta.ok) throw new Error(endereco);
+      const leitor = resposta.body.getReader();
+      while (!(await leitor.read()).done) aoChegar();
+    }));
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -32,8 +51,8 @@ export function criarAvisoDeVersao() {
     const agora = Date.now();
     if (document.hidden || !aviso.hidden || agora - ultima < ENTRE_CONFERENCIAS || agora - calado < SILENCIO) return;
     ultima = agora;
-    const nova = await buscarVersao();
-    if (!nova || nova === atual) return;
+    const nova = await buscarPagina();
+    if (!nova || nova.versao === atual) return;
     texto.textContent = 'Há uma versão nova do jogo.';
     aviso.hidden = false;
   }
@@ -52,22 +71,33 @@ export function criarAvisoDeVersao() {
     travar(true);
     texto.textContent = 'Atualizando…';
     const busca = new AbortController();
-    let desistiu = false;
-    const desistir = () => {
-      desistiu = true;
-      clearTimeout(prazo);
+    const desistir = (motivo) => {
+      if (busca.signal.aborted) return;
+      clearTimeout(parado);
+      clearTimeout(limite);
       busca.abort();
       window.stop(); // se a página nova ainda estava vindo, não interrompe mais a partida
       travar(false);
-      texto.textContent = 'Não deu para atualizar. Verifique a internet.';
+      texto.textContent = motivo;
       el('botao-painel').focus();
     };
-    const prazo = setTimeout(desistir, LIMITE);
-    // Sem internet, recarregar trocaria o jogo por uma página de erro: confere de novo antes.
-    const chegou = await buscarVersao(busca.signal);
-    if (desistiu) return;
-    if (chegou) window.location.reload();
-    else desistir();
+    const falhar = () => desistir('Não deu para atualizar. Verifique a internet.');
+    const limite = setTimeout(falhar, LIMITE);
+    let parado = 0;
+    const chegou = () => {
+      clearTimeout(parado);
+      if (!busca.signal.aborted) parado = setTimeout(falhar, PARADO);
+    };
+    chegou();
+    const nova = await buscarPagina(busca.signal);
+    chegou();
+    // O site pode levar uns minutos para entregar a versão nova a todos: recarregar agora perderia a partida à toa.
+    if (nova?.versao === atual) desistir('A versão nova ainda não chegou. Tente daqui a pouco.');
+    else if (!nova || !await baixarJogo(nova.html, busca.signal, chegou)) falhar();
+    if (busca.signal.aborted) return;
+    chegou();
+    // `reload` conferiria a página com o site outra vez; assim vale a que acabou de ser guardada.
+    window.location.replace(window.location.pathname);
   });
 
   document.addEventListener('visibilitychange', conferir);
