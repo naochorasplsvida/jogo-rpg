@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ARREMESSO, buscarArma, cancelarArremesso, chaoLivre, criarArremesso, decidirBusca, mirarArremesso, oQueArremessa, perceberFuga, podeArremessar,
-  seguirArremesso,
+  seguirArremesso, sortearIntervalo,
 } from '../src/regras/arremesso.js';
 import { mapaDaFlecha, moverFlecha } from '../src/regras/arco.js';
 import { atividade } from '../src/regras/busca.js';
@@ -112,4 +112,11 @@ test('arremesso: primeiro a arma, depois o escudo com metade da durabilidade ou 
   goblin.escudo = 20;
   decidirBusca(goblin, { x: 0, y: 0 }, 0, 0);
   assert.equal(oQueArremessa(goblin, 'punho'), null); // antes vai buscar a arma
+});
+
+test('arremesso: o tempo até o próximo é sorteado, sem ritmo fixo', () => {
+  const { menor, maior } = ARREMESSO.entreGoblins;
+  assert.equal(sortearIntervalo(0), menor);
+  assert.equal(sortearIntervalo(1), maior);
+  assert.ok(sortearIntervalo(0.5) > menor && sortearIntervalo(0.5) < maior);
 });

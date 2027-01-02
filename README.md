@@ -29,7 +29,7 @@ Na guia Status, **Resetar Status** volta os quatro status ao início (nível, XP
 
 Para testes, Configurações > Desenvolvimento tem o **herói invisível** (os goblins não o percebem; atingidos, ficam confusos e saem do local, e derrotá-los não dá XP) e a **visão dos goblins** (alcance, o que cada um faz e quem ele avisa).
 
-Goblins com faca ou adaga a arremessam em quem só corre, ou corre atacando. O **!** avisa: desvie para o lado, ou acerte o goblin para cancelar. Depois ele vai buscar a arma ou a abandona e luta com socos. Com o escudo pela metade ou menos, pode arremessá-lo também: tira 10 de vida e não atordoa.
+Goblins com faca ou adaga a arremessam em quem só corre, ou corre atacando. O **!** avisa: desvie para o lado, ou acerte o goblin para cancelar. Depois ele vai buscar a arma ou a abandona e luta com socos. O tempo até o próximo arremesso, de qualquer goblin, é sorteado de 5 a 40 segundos. Com o escudo pela metade ou menos, pode arremessá-lo também: tira 10 de vida e não atordoa.
 
 Trocar de aplicativo, de aba ou de janela pausa a partida.
 
