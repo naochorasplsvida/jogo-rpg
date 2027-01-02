@@ -234,6 +234,8 @@ kbd {
 /* Aviso de versão nova: uma faixa no alto dos painéis, longe dos botões deles. O painel abre espaço para ela. */
 #versao-nova { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; justify-content: center; gap: 8px 12px; width: max-content; max-width: calc(100vw - 16px); padding: 8px 12px; border: 2px solid #dba53c; background: var(--escuro); color: #fff; font-size: 16px; line-height: 1.3; text-align: center; transform: translateX(-50%); }
 #versao-nova p { margin: 0; }
+.caixa[inert] .botao { opacity: .55; }
+.caixa[inert] ~ #versao-nova .perde { display: none; }
 #versao-nova .botao { flex: none; padding: 0 16px; font-size: 17px; }
 [data-tipo="inicio"] .perde, [data-tipo="derrota"] .perde { display: none; }
 #painel:has(#versao-nova:not([hidden])) { padding-top: 84px; }

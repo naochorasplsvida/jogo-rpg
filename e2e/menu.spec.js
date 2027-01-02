@@ -1604,7 +1604,7 @@ test('versão nova: sem internet não mostra erro nem perde a partida, e "Atuali
   await site(page, null);
   await page.evaluate(() => { window.mesmaPagina = true; });
   await tocar(botao(page, 'Atualizar'));
-  await expect(aviso).toContainText('Sem internet');
+  await expect(aviso).toContainText('Não deu para atualizar');
   expect(await page.evaluate(() => window.mesmaPagina)).toBe(true);
 
   await site(page, 'abc123');
@@ -1612,4 +1612,89 @@ test('versão nova: sem internet não mostra erro nem perde a partida, e "Atuali
   await page.waitForFunction(() => !window.mesmaPagina);
   await expect(page.getByRole('heading', { name: 'Skyflags RPG' })).toBeVisible();
   expect(quebras).toEqual([]);
+});
+
+test('atualizando: com internet lenta, a partida não volta; se falhar ou demorar, o Continuar destrava', async ({ page }) => {
+  await page.clock.install();
+  await site(page, 'abc123');
+  await abrir(page);
+  await tocar(botao(page, 'Jogar'));
+  await page.keyboard.press('Escape');
+  const aviso = page.locator('#versao-nova');
+  const continuar = page.locator('#botao-painel');
+  const pausada = () => page.evaluate(() => window.jogo.scene.isPaused('jogo'));
+  await expect(aviso).toBeVisible();
+  await page.evaluate(() => { window.mesmaPagina = true; });
+
+  // A resposta do site fica presa até o teste soltar.
+  let soltar;
+  const prender = async () => {
+    await page.unroute('**/');
+    await page.route('**/', async (rota) => {
+      const falhar = await new Promise((resolve) => { soltar = resolve; });
+      return (falhar ? rota.abort() : rota.continue()).catch(() => {}); // a página pode já ter desistido
+    });
+  };
+  const travado = async () => {
+    await expect(aviso).toContainText('Atualizando…');
+    await expect(botao(page, 'Depois')).toBeDisabled();
+    const { x, y, width, height } = await continuar.boundingBox();
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    await expect(continuar).toBeVisible();
+    expect(await pausada()).toBe(true);
+  };
+  const destravado = async (motivo = 'Não deu para atualizar') => {
+    await expect(aviso).toContainText(motivo);
+    await tocar(continuar);
+    await expect(continuar).toBeHidden();
+    await expect.poll(pausada).toBe(false);
+    expect(await page.evaluate(() => window.mesmaPagina)).toBe(true);
+    await page.keyboard.press('Escape');
+  };
+
+  await prender();
+  await tocar(botao(page, 'Atualizar'));
+  await travado();
+  soltar(true); // a internet caiu
+  await destravado();
+
+  await prender();
+  await tocar(botao(page, 'Atualizar'));
+  await travado();
+  await page.clock.fastForward(21_000); // parou de chegar
+  await destravado();
+
+  // O site ainda entrega a mesma versão: recarregar perderia a partida à toa.
+  await page.unroute('**/');
+  await tocar(botao(page, 'Atualizar'));
+  await destravado('A versão nova ainda não chegou');
+
+  // A página nova chega, mas a internet cai durante o download do jogo.
+  await site(page, 'abc123');
+  await page.route('**/assets/*.js', (rota) => rota.abort());
+  await tocar(botao(page, 'Atualizar'));
+  await destravado();
+  await page.unroute('**/assets/*.js');
+
+  // Tudo chega, mas a troca de página demora: também trava, e o prazo a cancela.
+  let paginas = 0;
+  await page.route('**/', (rota) => {
+    if (rota.request().resourceType() === 'fetch') return rota.fallback();
+    paginas++;
+    return undefined; // nunca responde
+  });
+  // Com a troca pendente, o Playwright só volta a ler a página quando ela acaba, e o prazo corre de verdade (20 s):
+  // a própria página anota por onde passou.
+  await page.evaluate(() => {
+    const texto = document.getElementById('texto-versao');
+    window.passos = [];
+    new MutationObserver(() => window.passos.push(`${texto.textContent} ${document.querySelector('#painel .caixa').inert}`)).observe(texto, { childList: true });
+    setTimeout(() => document.getElementById('atualizar').click(), 100);
+  });
+  await expect.poll(() => paginas, { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.passos), { timeout: 30_000 })
+    .toEqual(['Atualizando… true', 'Não deu para atualizar. Verifique a internet. false']);
+  await destravado();
 });

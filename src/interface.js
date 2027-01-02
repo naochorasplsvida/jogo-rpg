@@ -182,7 +182,7 @@ export function criarInterface({ configuracoes, aoConfirmar, aoPausar }) {
     else if (!nascimento.hidden) mostrarNascimento(false);
     else if (!ajustes.hidden) mostrarAjustes(false);
     else if (painel.hidden) aoPausar();
-    else if (painel.dataset.tipo === 'pausa') botao.click();
+    else if (painel.dataset.tipo === 'pausa' && !botao.closest('[inert]')) botao.click(); // travado enquanto atualiza
   });
 
   // Mostra os controles de toque em telas de toque ou assim que alguém encostar o dedo.
