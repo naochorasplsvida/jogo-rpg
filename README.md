@@ -1,8 +1,8 @@
-# jogo-rpg
+# Skyflags RPG
 
 RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primeira versão jogável: um mapa, um herói e goblins que perseguem e atacam.
 
-**Jogar:** https://naochorasplsvida.github.io/jogo-rpg/
+**Jogar:** https://naochorasplsvida.github.io/Skyflags-RPG/
 
 ## Instalar como aplicativo
 
