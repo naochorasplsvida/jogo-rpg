@@ -12,7 +12,7 @@ import { feridasDoCoracao } from './regras/progresso.js';
 const ESPERA_BOTAO = 600; // evita reiniciar sem querer ao apertar atacar na hora da derrota
 
 const PAINEIS = {
-  inicio: { titulo: 'Jogo RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Jogar' },
+  inicio: { titulo: 'Skyflags RPG', texto: 'Goblins tomaram as ruínas e as estradas. Derrote todos.', botao: 'Jogar' },
   pausa: { titulo: 'Pausa', texto: 'A partida está parada. Nada acontece até você continuar.', botao: 'Continuar' },
   derrota: { titulo: 'Você caiu', texto: 'Recue quando aparecer o "!" sobre o goblin: é o aviso do golpe.', botao: 'Tentar de novo' },
   vitoria: { titulo: 'Vitória', texto: 'Todos os goblins foram derrotados. Se continuar, novos vão aparecer aos poucos.', botao: 'Continuar jogando' },

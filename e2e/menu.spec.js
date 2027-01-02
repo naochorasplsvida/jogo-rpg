@@ -1484,7 +1484,7 @@ test('instalar: o navegador aceita o jogo como aplicativo, e o botão ensina o c
   const cdp = await page.context().newCDPSession(page);
   const { errors, data } = await cdp.send('Page.getAppManifest');
   expect(errors).toEqual([]);
-  expect(JSON.parse(data)).toMatchObject({ short_name: 'Jogo RPG', display: 'standalone' });
+  expect(JSON.parse(data)).toMatchObject({ short_name: 'Skyflags RPG', display: 'standalone' });
   expect(JSON.parse(data).orientation).toBeUndefined(); // quem trava é a opção em Configurações
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
   expect(installabilityErrors.filter(({ errorId }) => errorId !== 'in-incognito')).toEqual([]);

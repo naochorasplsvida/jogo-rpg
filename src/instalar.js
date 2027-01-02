@@ -11,7 +11,7 @@ function caminho() {
     return 'No botão Compartilhar do navegador, toque em "Adicionar à Tela de Início".';
   }
   if (/Android/.test(userAgent)) return 'No menu do navegador (⋮), toque em "Adicionar à tela inicial" ou "Instalar".';
-  return 'No Chrome ou no Edge, abra o menu do navegador e procure "Instalar Jogo RPG".';
+  return 'No Chrome ou no Edge, abra o menu do navegador e procure "Instalar Skyflags RPG".';
 }
 
 export function criarInstalacao(botao, texto) {

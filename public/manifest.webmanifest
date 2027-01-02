@@ -1,7 +1,7 @@
 {
   "id": "/jogo-rpg/",
-  "name": "Jogo RPG",
-  "short_name": "Jogo RPG",
+  "name": "Skyflags RPG",
+  "short_name": "Skyflags RPG",
   "description": "RPG medieval 2D em tempo real, para PC e celular.",
   "lang": "pt-BR",
   "start_url": "./",
