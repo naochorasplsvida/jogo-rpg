@@ -1332,14 +1332,16 @@ test('com o menu do personagem aberto, o mapa não é redesenhado à toa, e o fu
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
   await expect.poll(desenhos).toBeGreaterThan(0);
-  const girada = await page.evaluate(() => {
+  const lerGirada = () => page.evaluate(() => {
     const cena = window.jogo.scene.getScene('jogo');
     const { worldView, midPoint, width: largura, height: altura } = cena.cameras.main;
     const { x, y } = cena.heroi;
     const { base } = window.jogo.scene.getScene('direcional');
     return { x: x - midPoint.x, y: y - midPoint.y, dentro: worldView.contains(x, y), largura, altura, direcional: base.visible && base.y };
   });
-  expect(girada).toMatchObject({ dentro: true, largura: height, altura: width });
+  // No celular simulado, a página às vezes avisa da mudança uma vez ainda com o tamanho antigo.
+  await expect.poll(lerGirada).toMatchObject({ dentro: true, largura: height, altura: width });
+  const girada = await lerGirada();
   expect(Math.abs(girada.x)).toBeLessThan(1);
   if (project.name !== 'pc') expect(girada.direcional).toBe(width - 84);
   expect((await page.evaluate(() => window.cor)).slice(0, 3)).not.toEqual([0, 0, 0]);
