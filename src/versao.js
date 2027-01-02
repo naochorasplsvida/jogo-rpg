@@ -4,6 +4,8 @@ const ENTRE_CONFERENCIAS = 60_000;
 const SILENCIO = 6 * 60 * 60_000; // depois de tocar em "Depois", mesmo que saiam outras versões
 const PARADO = 20_000; // para atualizar: tempo sem chegar nada até desistir e devolver a partida
 const LIMITE = 60_000; // e o máximo de tudo, mesmo chegando aos poucos
+const CANCELAR = 5000; // só aparece se demorar
+const HA_NOVA = 'Há uma versão nova do jogo.';
 
 const daPagina = document.querySelector('meta[name="versao"]'); // posta na página por vite.config.js
 
@@ -53,7 +55,7 @@ export function criarAvisoDeVersao() {
     ultima = agora;
     const nova = await buscarPagina();
     if (!nova || nova.versao === atual) return;
-    texto.textContent = 'Há uma versão nova do jogo.';
+    texto.textContent = HA_NOVA;
     aviso.hidden = false;
   }
   el('depois').addEventListener('click', () => {
@@ -66,7 +68,15 @@ export function criarAvisoDeVersao() {
   const travar = (sim) => {
     el('painel').querySelector('.caixa').inert = sim;
     el('atualizar').disabled = el('depois').disabled = sim;
+    mostrarCancelar(false);
   };
+  // Toma o lugar do "Depois", para a faixa não mudar de tamanho.
+  const mostrarCancelar = (sim) => {
+    el('depois').hidden = sim;
+    el('cancelar-atualizacao').hidden = !sim;
+  };
+  let cancelar = () => {};
+  el('cancelar-atualizacao').addEventListener('click', () => cancelar());
   el('atualizar').addEventListener('click', async () => {
     travar(true);
     texto.textContent = 'Atualizando…';
@@ -75,6 +85,7 @@ export function criarAvisoDeVersao() {
       if (busca.signal.aborted) return;
       clearTimeout(parado);
       clearTimeout(limite);
+      clearTimeout(demora);
       busca.abort();
       window.stop(); // se a página nova ainda estava vindo, não interrompe mais a partida
       travar(false);
@@ -82,7 +93,9 @@ export function criarAvisoDeVersao() {
       el('botao-painel').focus();
     };
     const falhar = () => desistir('Não deu para atualizar. Verifique a internet.');
+    cancelar = () => desistir(HA_NOVA); // a partida continua parada na pausa, de onde estava
     const limite = setTimeout(falhar, LIMITE);
+    const demora = setTimeout(() => mostrarCancelar(true), CANCELAR);
     let parado = 0;
     const chegou = () => {
       clearTimeout(parado);
