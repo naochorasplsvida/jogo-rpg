@@ -1531,3 +1531,83 @@ test('no aplicativo, o botão voltar fecha o menu e pausa em vez de sair da part
   await expect(page.locator('#personagem')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Pausa' })).toBeVisible();
 });
+
+// Faz o site parecer ter outra versão, ou nenhuma (sem internet). A página aberta continua a mesma.
+const site = async (page, versao) => {
+  await page.unroute('**/');
+  await page.route('**/', async (rota) => {
+    if (rota.request().resourceType() !== 'fetch') return rota.continue();
+    if (!versao) return rota.abort();
+    const resposta = await rota.fetch();
+    return rota.fulfill({ response: resposta, body: (await resposta.text()).replace(/(name="versao" content=")\w+/, `$1${versao}`) });
+  });
+};
+const voltarAoJogo = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+test('versão nova: avisa só nos painéis, diz que a partida recomeça e respeita o "Depois"', async ({ page }) => {
+  await page.clock.install();
+  await site(page, 'abc123');
+  await abrir(page);
+  const aviso = page.locator('#versao-nova');
+  await expect(aviso).toHaveText(/Há uma versão nova do jogo/);
+  await expect(aviso.locator('.perde')).toBeHidden(); // ainda não há partida
+  const tela = page.viewportSize();
+  for (const [width, height] of [[1197, 485], [863, 360], [640, 360], [568, 320], [567, 1120], [360, 640], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    const faixa = await aviso.boundingBox();
+    const titulo = await page.locator('#titulo-painel').boundingBox();
+    // Em pé e muito pequeno, a ajuda pode ficar para quem rolar; os botões, não.
+    const ultimo = await (height === 640 ? botao(page, 'Instalar o jogo') : page.locator('#painel .ajuda:visible')).boundingBox();
+    const nome = `${width}x${height}`;
+    expect(faixa.x, nome).toBeGreaterThanOrEqual(0);
+    expect(faixa.x + faixa.width, nome).toBeLessThanOrEqual(width);
+    expect(titulo.y, nome).toBeGreaterThanOrEqual(faixa.y + faixa.height);
+    expect(ultimo.y + ultimo.height, nome).toBeLessThanOrEqual(height);
+  }
+  await page.setViewportSize(tela);
+
+  await tocar(botao(page, 'Jogar'));
+  await expect(aviso).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(aviso).toContainText('Atualizar recomeça a partida.');
+  await expect(aviso.locator('.perde')).toBeVisible();
+  await tocar(botao(page, 'Depois'));
+  await expect(aviso).toBeHidden();
+  await site(page, 'def456'); // outra versão logo depois não insiste
+  await page.clock.fastForward('02:00:00');
+  await voltarAoJogo(page);
+  await page.waitForTimeout(300);
+  await expect(aviso).toBeHidden();
+  await page.clock.fastForward('05:00:00');
+  await voltarAoJogo(page);
+  await expect(aviso).toBeVisible();
+});
+
+test('versão nova: sem internet não mostra erro nem perde a partida, e "Atualizar" abre o jogo de novo', async ({ page }) => {
+  await page.clock.install();
+  const quebras = [];
+  page.on('pageerror', (erro) => quebras.push(String(erro)));
+  await site(page, null);
+  await abrir(page);
+  const aviso = page.locator('#versao-nova');
+  await tocar(botao(page, 'Configurações'));
+  await expect(page.locator('#versao')).toHaveText(/^Versão [0-9a-f]{6}/);
+  await tocar(botao(page, 'Voltar'));
+  await expect(aviso).toBeHidden();
+
+  await site(page, 'abc123');
+  await page.clock.fastForward('00:02:00');
+  await voltarAoJogo(page);
+  await expect(aviso).toBeVisible();
+  await site(page, null);
+  await page.evaluate(() => { window.mesmaPagina = true; });
+  await tocar(botao(page, 'Atualizar'));
+  await expect(aviso).toContainText('Sem internet');
+  expect(await page.evaluate(() => window.mesmaPagina)).toBe(true);
+
+  await site(page, 'abc123');
+  await tocar(botao(page, 'Atualizar'));
+  await page.waitForFunction(() => !window.mesmaPagina);
+  await expect(page.getByRole('heading', { name: 'Skyflags RPG' })).toBeVisible();
+  expect(quebras).toEqual([]);
+});

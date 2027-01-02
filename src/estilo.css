@@ -10,7 +10,7 @@
 @media (pointer: fine) and (min-width: 1200px) and (min-height: 640px) { :root { --hud: 1.5; } }
 @media (pointer: fine) and (min-width: 1700px) and (min-height: 960px) { :root { --hud: 2; } }
 @media (pointer: fine) and (min-width: 1600px) and (min-height: 800px) {
-  .janela, #painel[data-tipo="pausa"] .caixa, #configuracoes .caixa, #nascimento .caixa { zoom: 1.5; }
+  .janela, #painel[data-tipo="pausa"] .caixa, #configuracoes .caixa, #nascimento .caixa, #versao-nova { zoom: 1.5; }
 }
 @media (orientation: landscape) and (max-height: 600px) { :root { --atacar: calc(112px * var(--tamanho-atacar, 1)); } }
 * { box-sizing: border-box; }
@@ -230,6 +230,17 @@ kbd {
 .botao.secundario:hover { background: #3a3149; }
 .botao:focus-visible, .opcao input:focus-visible { outline: 3px solid #c79a4b; outline-offset: 3px; }
 .botao:disabled { opacity: .55; cursor: default; }
+
+/* Aviso de versão nova: uma faixa no alto dos painéis, longe dos botões deles. O painel abre espaço para ela. */
+#versao-nova { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; justify-content: center; gap: 8px 12px; width: max-content; max-width: calc(100vw - 16px); padding: 8px 12px; border: 2px solid #dba53c; background: var(--escuro); color: #fff; font-size: 16px; line-height: 1.3; text-align: center; transform: translateX(-50%); }
+#versao-nova p { margin: 0; }
+#versao-nova .botao { flex: none; padding: 0 16px; font-size: 17px; }
+[data-tipo="inicio"] .perde, [data-tipo="derrota"] .perde { display: none; }
+#painel:has(#versao-nova:not([hidden])) { padding-top: 84px; }
+@media (pointer: fine) and (min-width: 1600px) and (min-height: 800px) { #painel:has(#versao-nova:not([hidden])) { padding-top: 124px; } }
+@media (max-width: 600px) and (orientation: portrait) { #versao-nova { flex-wrap: wrap; width: calc(100vw - 16px); } #versao-nova p { width: 100%; } #painel:has(#versao-nova:not([hidden])) { padding-top: 136px; } }
+#configuracoes .caixa { position: relative; }
+#versao { position: absolute; bottom: 8px; left: 12px; font: 11px/1.3 system-ui, sans-serif; text-align: left; white-space: pre; opacity: .75; }
 
 /* Menu do personagem, com a moldura das HUDs. */
 #personagem {

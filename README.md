@@ -6,7 +6,9 @@ RPG medieval 2D em tempo real, no navegador, para PC e celular. Esta é a primei
 
 ## Instalar como aplicativo
 
-O botão **Instalar o jogo**, na tela inicial, cria um ícone na tela inicial do celular ou na área de trabalho do PC. O jogo abre em uma janela própria, sem a barra do navegador. Se o navegador ainda não oferecer a instalação, o botão ensina o caminho pelo menu dele. O jogo instalado precisa de internet e vem sempre do site, por isso recebe as atualizações sozinho.
+O botão **Instalar o jogo**, na tela inicial, cria um ícone na tela inicial do celular ou na área de trabalho do PC. O jogo abre em uma janela própria, sem a barra do navegador. Se o navegador ainda não oferecer a instalação, o botão ensina o caminho pelo menu dele. O jogo instalado precisa de internet e vem sempre do site.
+
+Se sair uma versão nova com o jogo aberto, um aviso aparece na tela inicial, na pausa e no fim da partida, com **Atualizar** e **Depois**. Ele nunca atualiza sozinho, porque atualizar recomeça a partida. O número da versão fica em Configurações.
 
 ## Como jogar
 
