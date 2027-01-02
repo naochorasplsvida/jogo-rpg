@@ -18,7 +18,7 @@ import { AVISO, alturaDosAvisos } from '../src/regras/avisos.js';
 import { AJUSTES, NASCIMENTO, avisosDosAjustes, chanceSemArma, escolherNascimento, sortearTipo } from '../src/regras/nascimento.js';
 import {
   STATUS, resetarStatus, vidaDoRascunho, calcularAtributos, confirmarRascunho, criarPersonagem, criarRascunho, manterProporcao, podeSomar, pontosLivres,
-  sortearGolpe,
+  sortearGolpe, efeitoDosItens, efeitosDoItem,
 } from '../src/regras/atributos.js';
 import {
   ITENS, TAMANHO_MOCHILA, armaEmUso, armaReserva, destinoNatural, guardarItem, moverItem, trocarArma,
@@ -1159,4 +1159,31 @@ test('resetar status: volta tudo ao início, mantendo ou perdendo os pontos, sem
   assert.equal(vidaDoRascunho(p, { ...criarRascunho(), constituicao: 3 }), 3 * vida);
   const salvo = criarPersonagem(JSON.parse(JSON.stringify(p)));
   assert.equal(pontosLivres(salvo), 3);
+});
+
+test('a descrição de cada item é o que ele muda na partida, também com pontos distribuídos', () => {
+  assert.deepEqual(efeitosDoItem('espada'), [['forca', 10]]); // 4 da base sobre o soco e 6 da Força
+  assert.deepEqual(efeitosDoItem('escudoDeMadeira'), [['constituicao', 9]]);
+  assert.deepEqual(efeitosDoItem('capacete'), [['constituicao', 6]]);
+  assert.deepEqual(efeitosDoItem('anel'), [['sorte', 6]]);
+
+  const p = criarPersonagem();
+  assert.equal(calcularAtributos(p).dano, 26);
+  p.nivel = 20;
+  Object.assign(p.status, { forca: 7, constituicao: 4 });
+  const espacos = { espada: 'arma', escudoDeMadeira: 'escudo', capacete: 'cabeca' };
+  for (const [item, espaco] of Object.entries(espacos)) {
+    const sem = { ...p, equipados: { ...p.equipados, [espaco]: null } };
+    const [[nome, valor]] = efeitosDoItem(item);
+    const campo = nome === 'forca' ? 'dano' : 'vidaMaxima';
+    assert.equal(calcularAtributos(p)[campo] - calcularAtributos(sem)[campo], valor);
+  }
+  assert.equal(efeitoDosItens(p, 'forca'), 10);
+  assert.equal(efeitoDosItens(p, 'constituicao'), 15);
+  // A Sorte para de contar em 22 pontos: perto disso, o Status e o inventário mostram o que o anel ainda soma.
+  for (const [pontos, soma] of [[19, 6], [20, 4], [21, 2], [22, 0]]) {
+    p.status.sorte = pontos;
+    assert.equal(efeitoDosItens(p, 'sorte'), soma);
+    assert.deepEqual(efeitosDoItem('anel', p.status), [['sorte', soma]]);
+  }
 });

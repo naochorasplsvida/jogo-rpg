@@ -133,6 +133,7 @@ const ALGARISMOS = { // 4 x 7
   '8': '.ww. w..w w..w .ww. w..w w..w .ww.',
   '9': '.ww. w..w w..w .www ...w ...w .ww.',
   '/': '...w ...w ..w. ..w. .w.. .w.. w...',
+  '%': 'ww..w ww..w ...w. ..w.. .w... w..ww w..ww',
   ' ': '. . . . . . .',
 };
 const ALGARISMOS_PEQUENOS = { // 3 x 5
