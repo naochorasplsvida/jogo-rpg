@@ -121,6 +121,11 @@
         <button id="instalar" class="botao secundario" type="button">Instalar o jogo</button>
       </div>
     </div>
+    <div id="versao-nova" hidden>
+      <p role="status"><span id="texto-versao"></span> <span class="perde">Atualizar recomeça a partida.</span></p>
+      <button id="atualizar" class="botao" type="button">Atualizar</button>
+      <button id="depois" class="botao secundario" type="button">Depois</button>
+    </div>
   </div>
 
   <div id="configuracoes" role="dialog" aria-labelledby="titulo-configuracoes" hidden>
@@ -191,6 +196,7 @@
         </div>
       </div>
       <button id="fechar-configuracoes" class="botao" type="button">Voltar</button>
+      <small id="versao"></small>
     </div>
   </div>
   <div id="tamanhos" role="dialog" aria-labelledby="titulo-tamanhos" hidden>

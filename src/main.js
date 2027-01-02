@@ -10,6 +10,7 @@ import { criarInstalacao, segurarVoltar } from './instalar.js';
 import { criarInterface } from './interface.js';
 import { criarMenu } from './menu.js';
 import { criarOrientacao } from './orientacao.js';
+import { criarAvisoDeVersao } from './versao.js';
 
 const configuracoes = criarConfiguracoes();
 const entrada = criarEntrada({
@@ -51,6 +52,7 @@ const pausarComPainel = () => { if (pausar()) interfaceDoJogo.mostrarPainel('pau
 // Sem a tela cheia, a tela pode girar no meio da luta.
 const orientacao = criarOrientacao(configuracoes, interfaceDoJogo.avisar, pausarComPainel);
 criarInstalacao(document.getElementById('instalar'), document.getElementById('texto-painel'));
+criarAvisoDeVersao();
 // O voltar fecha o menu do personagem, se estiver aberto, e pausa a partida.
 const prenderVoltar = segurarVoltar(() => {
   menu.fechar();
