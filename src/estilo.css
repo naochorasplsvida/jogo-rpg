@@ -185,7 +185,7 @@ html, body {
 }
 /* Tela inicial: o título fica solto sobre o cenário, sem a caixa dos avisos. */
 #painel[data-tipo="inicio"] { background: linear-gradient(rgb(26 20 35 / .9), rgb(26 20 35 / .6) 45%, rgb(26 20 35 / .9)); }
-#painel[data-tipo="inicio"] .caixa { background: none; border: 0; box-shadow: none; color: var(--papel); }
+#painel[data-tipo="inicio"] .caixa { padding-inline: 0; background: none; border: 0; box-shadow: none; color: var(--papel); }
 #painel[data-tipo="inicio"] h1 { font-size: 60px; text-shadow: 0 4px 0 var(--escuro); }
 #painel[data-tipo="inicio"] .botoes { margin: 28px auto; }
 #painel[data-tipo="inicio"] .ajuda { opacity: .85; }
@@ -409,7 +409,7 @@ kbd {
   /* Os botões da tela inicial em uma linha só, para a ajuda caber embaixo. */
   #painel[data-tipo="inicio"] .caixa { width: min(620px, 100%); }
   #painel[data-tipo="inicio"] .botoes { grid-auto-flow: column; grid-auto-columns: minmax(0, 200px); justify-content: center; width: 100%; }
-  #painel[data-tipo="inicio"] .botao { padding: 0 6px; }
+  #painel[data-tipo="inicio"] .botoes .botao { padding: 0 6px; }
   #configuracoes .caixa { zoom: .93; }
   .opcao { padding: 6px 0; }
   #nascimento .caixa { width: min(960px, 100%); padding: 10px 20px; }
