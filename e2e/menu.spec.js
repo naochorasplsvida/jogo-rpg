@@ -1682,7 +1682,17 @@ test('atualizando: com internet lenta, a partida não volta; se falhar ou demora
     expect(x >= 0 && x + largura <= width && y + altura <= height && altura >= 44, `${width}x${height}`).toBe(true);
   }
   await page.setViewportSize(tela);
-  await tocar(cancelar);
+  // Um toque duplo ou dois Enter: o segundo não aperta o botão que ficou no lugar, nem volta para a luta.
+  await cancelar.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    el.click();
+    document.elementFromPoint(x + width / 2, y + height / 2).click();
+    document.activeElement.click();
+  });
+  await page.keyboard.press('Enter');
+  await expect(aviso).toContainText('Há uma versão nova do jogo');
+  await expect(continuar).toBeVisible();
+  expect(await pausada()).toBe(true);
   await expect(cancelar).toBeHidden();
   await expect(botao(page, 'Depois')).toBeEnabled();
   await destravado('Há uma versão nova do jogo');
@@ -1716,6 +1726,6 @@ test('atualizando: com internet lenta, a partida não volta; se falhar ou demora
   });
   await expect.poll(() => paginas, { timeout: 30_000 }).toBe(1);
   await expect.poll(() => page.evaluate(() => window.passos), { timeout: 30_000 })
-    .toEqual(['Atualizando… true', 'Não deu para atualizar. Verifique a internet. false']);
+    .toEqual(['Atualizando… true', 'Não deu para atualizar. Verifique a internet. true']); // destrava meio segundo depois
   await destravado();
 });

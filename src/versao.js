@@ -5,6 +5,7 @@ const SILENCIO = 6 * 60 * 60_000; // depois de tocar em "Depois", mesmo que saia
 const PARADO = 20_000; // para atualizar: tempo sem chegar nada até desistir e devolver a partida
 const LIMITE = 60_000; // e o máximo de tudo, mesmo chegando aos poucos
 const CANCELAR = 5000; // só aparece se demorar
+const RESPIRO = 500; // os botões mudam de lugar ao parar: um toque duplo não pode apertar outro
 const HA_NOVA = 'Há uma versão nova do jogo.';
 
 const daPagina = document.querySelector('meta[name="versao"]'); // posta na página por vite.config.js
@@ -80,6 +81,7 @@ export function criarAvisoDeVersao() {
   el('atualizar').addEventListener('click', async () => {
     travar(true);
     texto.textContent = 'Atualizando…';
+    aviso.classList.add('atualizando');
     const busca = new AbortController();
     const desistir = (motivo) => {
       if (busca.signal.aborted) return;
@@ -88,9 +90,13 @@ export function criarAvisoDeVersao() {
       clearTimeout(demora);
       busca.abort();
       window.stop(); // se a página nova ainda estava vindo, não interrompe mais a partida
-      travar(false);
       texto.textContent = motivo;
-      el('botao-painel').focus();
+      aviso.classList.remove('atualizando');
+      mostrarCancelar(false);
+      setTimeout(() => {
+        travar(false);
+        el('botao-painel').focus();
+      }, RESPIRO);
     };
     const falhar = () => desistir('Não deu para atualizar. Verifique a internet.');
     cancelar = () => desistir(HA_NOVA); // a partida continua parada na pausa, de onde estava
